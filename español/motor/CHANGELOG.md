@@ -1,5 +1,22 @@
 # Cambios
 
+## 1.6.8
+
+- **Interruptor «Subir uxyngraphar a git» en cada proyecto**: en la cabecera del proyecto (panel) o con
+  `uxyngraphar git [ignorar|subir] [--repo RUTA]`. Apagado añade al `.gitignore` un bloque marcado
+  (`# >>> uxyngraphar … # <<< uxyngraphar`) que deja fuera `uxyngraphar/`; encendido lo quita. Solo se toca ese bloque
+  (se conservan tu contenido y tus saltos de línea) y repetirlo no cambia nada. Si git ya seguía esos archivos, el
+  panel ofrece sacarlos del índice (`--dejar-de-seguir`; no se borra nada del disco).
+- **Respaldo en GitHub (Conexiones › GitHub)**: URL del repositorio, token y frecuencia (tras cada cambio, diaria,
+  semanal o manual), con **Probar conexión**, **Respaldar ahora** y el estado del último respaldo. Guarda todos tus
+  sistemas (`sistemas/<id>/`) y tus flujos (`flujos/<id>.json`) en un único commit por respaldo, por la API de GitHub
+  (sin git instalado), solo con lo que cambió. Nunca sube secretos (`.env`, llaves ni archivos con algo que parezca un
+  token) y solo borra del repositorio lo que subió él. El token se guarda privado (como la sesión del kit) y nunca se
+  vuelve a enseñar. CLI: `uxyngraphar respaldo [ver|configurar|probar|ahora|quitar] [--sistema ID]`.
+- **Repositorio propio por sistema**: «Mis sistemas › ⋯ › Respaldo en GitHub…» da a un sistema su propio repositorio,
+  token y frecuencia (el sistema va en la raíz y sale del respaldo general); «Usar la configuración general» lo devuelve.
+- Lo programado se hace mientras el panel está abierto y, al usar la CLI, en segundo plano (sin hacerte esperar).
+
 ## 1.6.7
 
 - **Flujos de nuevo a la vista en el panel**: en 1.5.12, al reordenar el menú (Taller · Proyectos · Mercado · Cuenta), «Flujos guardados» salió de la barra lateral y dejó de verse, aunque las pantallas, la API y el CLI seguían ahí. Los flujos son un concepto central (los sistemas solo se encadenan a través de un flujo), así que **Flujos** vuelve al menú, entre Proyectos y Mercado. La ayuda de `uxyngraphar flujos-guardados` cita también `publicar` y `traer`.

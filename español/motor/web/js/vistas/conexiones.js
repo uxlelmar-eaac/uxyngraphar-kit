@@ -1,15 +1,17 @@
-// Conexiones: tus agentes de IA y la IA del Creador. Conectar un agente a un proyecto le da las instrucciones de
+// Conexiones: tus agentes de IA, la IA del Creador y el respaldo en GitHub (github.js). Conectar un agente a un proyecto le da las instrucciones de
 // uxyngraphar y registra uxyngraphar como servidor MCP (solo lectura) para que consulte tus sistemas por sí mismo.
 
 import { obtener, enviar, nombreDe } from "../api.js";
 import { h, vaciar, cabecera, boton, insignia, avisar, dialogo, elegirVarios, confirmar } from "../ui.js";
+import { seccionGithub } from "./github.js";
 
 export async function vista(params, { recargar }) {
-  const [datos, lista, cuenta, subs] = await Promise.all([
+  const [datos, lista, cuenta, subs, github] = await Promise.all([
     obtener("/api/conexiones"),
     obtener("/api/proyectos"),
     obtener("/api/cuenta").catch(() => null),
     obtener("/api/ia/suscripciones").catch(() => null),
+    seccionGithub({ recargar }).catch((e) => h("div", { class: "banda mal", texto: `GitHub: ${e.message}` })),
   ]);
   const existentes = lista.filter((p) => p.existe);
 
@@ -178,6 +180,7 @@ export async function vista(params, { recargar }) {
       h("p", { class: "tenue", texto: cuenta?.tipo === "sesion"
         ? `Usa tu cuenta ${cuenta.usuario || ""}: tu clave de IA o la IA incluida. uxyn está en «Creador de sistemas».`
         : "Inicia sesión en «Cuenta» para usar uxyn, el agente del Creador. Sin cuenta, el chat puede usar Ollama, LM Studio o tus suscripciones de este equipo." })),
+    github,
     seccionSuscripciones,
     h("h2", { texto: "Tus agentes" }),
     detectados.length ? h("div", { class: "rejilla" }, detectados.map(tarjetaAgente))

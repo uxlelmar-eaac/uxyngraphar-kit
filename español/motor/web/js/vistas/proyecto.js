@@ -4,11 +4,13 @@ import { obtener, enviar, catalogo, nombreDe } from "../api.js";
 import { h, vaciar, boton, insignia, confirmar, avisar, dialogo, pestanas, vacio } from "../ui.js";
 import { pestanaFlujo, pestanaSalud, pestanaOpciones } from "./proyecto-pestanas.js";
 import { pestanaMemorias } from "./proyecto-memorias.js";
+import { interruptorGit } from "./github.js";
 
 export async function vista(params, nav) {
   const ruta = params.ruta;
   if (!ruta) { nav.ir("proyectos"); return h("div"); }
   const estado = await obtener("/api/repo/estado", { repo: ruta });
+  const git = await interruptorGit(estado.ruta, estado.registrado);
   const ctx = { ruta, estado, ...nav };
   const cuerpo = h("div");
   const elegir = (id) => {
@@ -18,7 +20,7 @@ export async function vista(params, nav) {
   };
   const cabeza = h("div", { class: "cabecera" }, h("div", {},
     h("div", { class: "migas" }, h("a", { href: "#/proyectos", texto: "Mis proyectos" }), " / ", nombreDe(ruta)),
-    h("h1", { texto: estado.nombre }), h("p", {}, h("code", { texto: estado.ruta }))));
+    h("h1", { texto: estado.nombre }), h("p", {}, h("code", { texto: estado.ruta })), git));
   const noRegistrado = !estado.registrado ? h("div", { class: "banda acento", style: "margin-bottom:16px" }, "Este proyecto no está en tu lista.",
     h("span", { class: "espacio" }), boton("Añadirlo a mis proyectos", async () => { await enviar("/api/proyectos/agregar", { rutas: [estado.ruta] }); avisar("Añadido"); nav.recargar(); }, { clase: "primario pequeno" })) : null;
   const inicial = params.pestana || "sistemas";

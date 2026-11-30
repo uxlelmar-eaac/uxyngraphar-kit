@@ -65,11 +65,14 @@ Repo (RUTA = raíz de la app; por defecto, el directorio actual):
   integracion [agregar|quitar workflow|precommit] [--repo RUTA]   workflow de CI y gancho pre-commit de «verificar» (opcionales)
   deshacer [--repo RUTA] [--lista] [--respaldo NOMBRE]   devuelve el proyecto a antes del último cambio (o del elegido)
   retirar [--repo RUTA] [--con-trabajo]      quita uxyngraphar del proyecto (el trabajo propio se conserva)
+  git [ignorar|subir] [--repo RUTA] [--dejar-de-seguir]   subir o no la carpeta uxyngraphar/ a git (sin acción: cómo está)
 
 Este equipo:
   proyectos [agregar RUTA…|quitar RUTA [--todo] [--si]|buscar RUTA]   proyectos que gestiona el panel
                                              quitar: solo de la lista; con --todo retira además lo que puso uxyngraphar
   flujos-guardados [guardar NOMBRE --repo RUTA|aplicar ID RUTA…|borrar ID|exportar ID|importar ARCHIVO|publicar ID|traer EDITOR/FLUJO]   flujos reutilizables y publicables
+  respaldo [ver|configurar|probar|ahora|quitar] [--sistema ID] [--repo URL] [--frecuencia cambio|diaria|semanal|manual]
+                                             respaldo en GitHub de tus sistemas y flujos (token: se pide o UXYNGRAPHAR_GITHUB_TOKEN)
   accesos [menu,escritorio,barra|--quitar]   accesos directos al panel (sin argumentos: los disponibles)
   panel [--puerto N] [--no-abrir] [--mantener] [--primer-plano] [--cerrar]   panel del navegador, independiente de la terminal
                                              (se cierra solo sin pestañas abiertas; --cerrar lo cierra)
@@ -538,6 +541,80 @@ def cmd_conexiones(a) -> int:
     return 0
 
 
+def cmd_git(a) -> int:
+    import git_ignorar
+    raiz = Path(a.repo).resolve()
+    if a.accion in ("ignorar", "subir"):
+        r = git_ignorar.cambiar(raiz, a.accion == "ignorar", a.dejar_de_seguir)
+        print(("Listo: " if r["cambiado"] else "Ya estaba así: ")
+              + (f"git ignora {r['carpeta']}/ (bloque en {r['archivo']})" if r["ignorado"] else f"{r['carpeta']}/ se sube a git"))
+        if r["dejados_de_seguir"]:
+            print(f"{r['dejados_de_seguir']} archivo(s) dejan de seguirse en git (siguen en tu disco); haz commit para aplicarlo.")
+    else:
+        r = git_ignorar.estado(raiz)
+        print(f"{r['carpeta']}/: " + ("git la ignora (no se sube)" if r["ignorado"] else "se sube a git"))
+    if r["ignorado"] and r.get("seguidos"):
+        print(f"Aviso: git ya seguía {r['seguidos']} archivo(s) de {r['carpeta']}/; para que dejen de subirse: "
+              f"uxyngraphar git ignorar --dejar-de-seguir --repo {raiz}")
+    if not r["git"]:
+        print("(Esta carpeta aún no es un repositorio git: el ajuste se aplicará cuando lo sea.)")
+    return 0
+
+
+def _token_github() -> str | None:
+    if os.environ.get("UXYNGRAPHAR_GITHUB_TOKEN"):
+        return os.environ["UXYNGRAPHAR_GITHUB_TOKEN"]
+    if sys.stdin.isatty():
+        import getpass
+        return getpass.getpass("Token de GitHub (Enter para conservar el guardado): ").strip() or None
+    texto = sys.stdin.readline().strip()
+    return texto or None
+
+
+def cmd_respaldo(a) -> int:
+    import respaldo_github as rg
+    destino = a.sistema or rg.GENERAL
+    nombre = "general" if destino == rg.GENERAL else f"de «{destino}»"
+    if a.accion == "ver":
+        c = rg.configuracion()
+        filas = ([("general", c["general"], c["estado_general"])] if c["general"] else []) + [
+            (f"sistema {pid}", cfg, cfg.get("estado")) for pid, cfg in c["sistemas"].items()]
+        if not filas:
+            print("Sin respaldo en GitHub. Configúralo: uxyngraphar respaldo configurar --repo https://github.com/tu-usuario/mis-sistemas")
+        for titulo, cfg, estado in filas:
+            est = estado or {}
+            print(f"{titulo}: {cfg['repo']} · {rg.FRECUENCIAS[cfg['frecuencia']].lower()} · token …{cfg['token_final'] or '****'}")
+            if est.get("resultado") == "error":
+                print(f"  último intento con error ({est.get('intento')}): {est.get('error')}")
+            elif est.get("ultimo_ok"):
+                print(f"  último respaldo: {est['ultimo_ok']}" + (f" · {est['url']}" if est.get("url") else ""))
+        return 0
+    if a.accion == "configurar":
+        if not a.repo:
+            raise ValueError("indica --repo https://github.com/tu-usuario/tu-repositorio")
+        rg.guardar(destino, a.repo, _token_github(), a.frecuencia or "cambio", a.rama or "")
+        print(f"Respaldo {nombre} guardado. Pruébalo: uxyngraphar respaldo probar" + (f" --sistema {destino}" if a.sistema else ""))
+        return 0
+    if a.accion == "probar":
+        r = rg.probar(destino)
+        print(f"Conexión correcta con {r['repo']} (rama {r['rama']})." + (f" {r['aviso']}" if r["aviso"] else ""))
+        return 0
+    if a.accion == "quitar":
+        rg.quitar(destino)
+        print(f"Respaldo {nombre} quitado." + (" El sistema vuelve a ir en el respaldo general." if a.sistema else ""))
+        return 0
+    if a.accion == "si-toca":
+        for r in rg.si_toca():
+            if not r["ok"]:
+                print(f"respaldo {r['destino']}: {r['error']}", file=sys.stderr)
+        return 0
+    r = rg.respaldar(destino, "manual")
+    print(f"Respaldo {nombre} hecho: {r['url']}" if r["commit"] else f"Respaldo {nombre}: sin cambios desde el último.")
+    if r["omitidos"]:
+        print(f"Omitidos por seguridad (parecen secretos o son demasiado grandes): {', '.join(r['omitidos'])}")
+    return 0
+
+
 def analizador() -> argparse.ArgumentParser:
     casa.ar.traducir_argparse()
     p = argparse.ArgumentParser(prog="uxyngraphar", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -757,6 +834,18 @@ def analizador() -> argparse.ArgumentParser:
                     help="por defecto, ver")
     cx.add_argument("agente", nargs="?")
     cx.add_argument("proyectos", nargs="*")
+    gi = sub.add_parser("git", help="subir o no la carpeta de uxyngraphar a git en un proyecto")
+    gi.add_argument("accion", nargs="?", default="ver", choices=("ver", "ignorar", "subir"), help="por defecto, ver")
+    gi.add_argument("--repo", default=".")
+    gi.add_argument("--dejar-de-seguir", action="store_true",
+                    help="con «ignorar»: además saca del índice de git lo que ya seguía (no borra nada del disco)")
+    rs = sub.add_parser("respaldo", help="respaldo en GitHub de tus sistemas de gobernanza y tus flujos")
+    rs.add_argument("accion", nargs="?", default="ver", choices=("ver", "configurar", "probar", "ahora", "quitar", "si-toca"),
+                    help="por defecto, ver")
+    rs.add_argument("--sistema", help="el respaldo propio de este sistema (sin él, el general)")
+    rs.add_argument("--repo", help="URL del repositorio de GitHub")
+    rs.add_argument("--frecuencia", choices=("cambio", "diaria", "semanal", "manual"))
+    rs.add_argument("--rama", help="rama (por defecto, la principal del repositorio)")
     pa = sub.add_parser("panel")
     p.comandos = list(sub.choices)
     pa.add_argument("--puerto", type=int, default=0)
@@ -1120,7 +1209,20 @@ def main(argv: list[str] | None = None) -> int:
         return _no_reconocidos(p, a, sobrantes)
     accion = ("nomenclatura migrar" if a.cmd == "nomenclatura" and getattr(a, "accion", None) == "migrar" and a.aplicar
               else "flujo" if a.cmd == "flujo" and (a.modo or a.leer or a.secuencia or a.trabajar_con)
+              else f"git {a.accion}" if a.cmd == "git" and a.accion != "ver"
               else a.cmd if a.cmd in CAMBIAN else "")
+    try:
+        return _con_auditoria(a, accion)
+    finally:
+        if a.cmd not in SIN_RESPALDO_AUTO and not a.cmd.startswith("_"):
+            # si toca respaldo en GitHub (lo cambiado desde el último), se hace en otro proceso: no hace esperar
+            __import__("respaldo_github").lanzar_en_fondo()
+
+
+SIN_RESPALDO_AUTO = {"respaldo", "mcp", "panel", "completado", "version", "autoactualizar", "usar", "reparar", "desinstalar"}
+
+
+def _con_auditoria(a, accion: str) -> int:
     if not accion:
         return _main(a)
     import auditoria
@@ -1249,7 +1351,7 @@ def _main(a) -> int:
         else:
             return {"generar": cmd_generar, "creador": cmd_creador, "reportar": cmd_reportar, "estado": cmd_estado, "verificar": cmd_verificar, "flujo": cmd_flujo, "andamiar": cmd_andamiar,
                     "panel": cmd_panel, "proyectos": cmd_proyectos, "mcp": cmd_mcp, "conexiones": cmd_conexiones,
-                    "flujos-guardados": cmd_flujos_guardados, "accesos": cmd_accesos}[a.cmd](a)
+                    "git": cmd_git, "respaldo": cmd_respaldo, "flujos-guardados": cmd_flujos_guardados, "accesos": cmd_accesos}[a.cmd](a)
     except (ValueError, FileNotFoundError, FileExistsError, transaccion.ProyectoOcupado,
             remoto.SinServidor, remoto.NoEncontrado) as e:
         _imprimir_error(e)

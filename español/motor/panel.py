@@ -465,6 +465,8 @@ def servir(puerto: int = 0, abrir: bool = True, bienvenida: bool = False, manten
     if abrir:
         _abrir(url)
     rutas_panel.sincronizar_en_fondo()
+    if not os.environ.get("UXYNGRAPHAR_SIN_RESPALDO_AUTO"):
+        __import__("respaldo_github").vigilar()
     servidor.vigilar()
     try:
         servidor.serve_forever()

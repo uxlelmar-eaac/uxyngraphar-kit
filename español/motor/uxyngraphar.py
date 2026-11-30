@@ -36,7 +36,7 @@ import herramienta  # noqa: E402
 HERRAMIENTA = ("version", "autoactualizar", "usar", "reparar", "desinstalar", "_autocomprobar", "_casa")
 MODULOS = ("andamiaje", "artefacto", "auditoria", "casa", "catalogo", "cli", "completado", "desinstalacion", "diagnostico", "entrada", "especificacion", "flujos_guardados",
            "fuentes", "generador", "generar", "grupos", "herramienta", "integracion", "nomenclatura", "panel", "piezas", "procesos", "protecciones", "vocabulario", "proyectos", "remoto", "reparacion", "repo",
-           "rutas_panel", "transaccion", "memorias_repo", "accesos", "arranque")
+           "rutas_panel", "transaccion", "memorias_repo", "git_ignorar", "respaldo_github", "accesos", "arranque")
 ALCANCES = ("todo", "herramienta", "proyectos", "accesos")   # los de desinstalacion.ALCANCES
 DESCRIPCIONES = {
     "version": "Versión activa de la herramienta y versiones guardadas. (Con <id> mayor|menor|parche sube la versión de "

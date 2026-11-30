@@ -8,6 +8,7 @@
 import { obtener, enviar } from "../api.js";
 import { h, vaciar, cabecera, boton, insignia, vacio, confirmar, avisar, avisarConAccion, dialogo, icono, menu } from "../ui.js";
 import { descargarZipSistema, instalarEnProyecto, FAMILIAS } from "./creador-editor.js";
+import { dialogoGithubSistema } from "./github.js";
 
 const PREFERENCIAS = "uxyn-mis-sistemas";
 const RAIZ = "_raiz";
@@ -334,6 +335,7 @@ export async function vista(params, { ir }) {
     { texto: "Revisar archivos", icono: "lista", accion: () => ir("revision", { id: s.id }) },
     { texto: "Instalar en un proyecto…", icono: "proyectos", accion: async () => { await instalarEnProyecto(s.id, s.titulo); proyectos = await obtener("/api/proyectos").catch(() => proyectos); pintar(); } },
     { texto: "Descargar como zip", icono: "descargar", accion: () => descargarZipSistema(s.id).catch((e) => avisar(e.message, "mal")) },
+    { texto: "Respaldo en GitHub…", icono: "subir", accion: () => dialogoGithubSistema(s.id, s.titulo).catch((e) => avisar(e.message, "mal")) },
     "-",
     { texto: "Mover a…", icono: "carpeta", accion: () => moverDialogo([s.id]) },
     { texto: "Duplicar…", icono: "copiar", accion: () => duplicar(s).catch((e) => avisar(e.message, "mal")) },

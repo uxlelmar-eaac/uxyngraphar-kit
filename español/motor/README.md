@@ -114,7 +114,8 @@ está fuera de alcance, deriva), las memorias (`MEMORIAS.md` y las vigentes del 
 - **Proyectos**: añade carpetas con el explorador. En cada proyecto: instalar, actualizar, reparar o
   quitar sistemas; memorias; flujo del asistente; revisión. Los **flujos guardados** se abren desde aquí.
 - **Mercado**: busca sistemas publicados en el servidor, tráelos e instálalos.
-- **Cuenta**: herramienta y sesión, conexiones (agentes IDE), borradores web y logs del panel.
+- **Cuenta**: herramienta y sesión, conexiones (agentes IDE y respaldo en GitHub de tus sistemas y flujos), borradores web y logs del panel.
+- **Proyecto**: interruptor «Subir uxyngraphar a git» (bloque marcado en `.gitignore`; `uxyngraphar git`).
 
 Solo escucha en `127.0.0.1`. La URL que se abre lleva un código de un solo uso (vale 60 s) que la pestaña canjea por una
 cookie `HttpOnly`; rechaza otro `Host` u `Origin` y envía CSP en todas las respuestas. Hay un panel por equipo: abrirlo otra vez reabre el mismo. Corre en su
