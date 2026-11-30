@@ -197,7 +197,10 @@ class _Cliente:
                 texto = r.read().decode() or "{}"
                 return r.status, json.loads(texto)
         except urllib.error.HTTPError as e:
-            texto = e.read().decode(errors="replace")
+            try:
+                texto = e.read().decode(errors="replace")
+            finally:
+                e.close()   # sin esto, Python 3.14 avisa (ResourceWarning) al recoger el error
             try:
                 cuerpo_error = json.loads(texto or "{}")
             except ValueError:

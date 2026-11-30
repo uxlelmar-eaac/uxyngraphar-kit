@@ -214,7 +214,7 @@ class ConGitHubFalso(unittest.TestCase):
         c = self.cat / pid
         c.mkdir(parents=True)
         (c / "sistema.json").write_text(json.dumps({"id": pid, "version": "1.0.0", "titulo": pid}), encoding="utf-8")
-        (c / "SISTEMA.md").write_text(f"# {pid}\n", encoding="utf-8")
+        (c / "SISTEMA.md").write_bytes(f"# {pid}\n".encode())
         return c
 
     def servir(self, gh: GitHubFalso):
@@ -307,7 +307,7 @@ class PruebasRespaldo(ConGitHubFalso):
         self.servir(self.gh)
         rg.guardar("general", "https://github.com/yo/respaldo", TOKEN, "manual")
         rg.respaldar("general")
-        (self.cat / "demo" / "SISTEMA.md").write_text("# demo v2\n", encoding="utf-8")
+        (self.cat / "demo" / "SISTEMA.md").write_bytes(b"# demo v2\n")
         shutil.rmtree(self.cat / "otro")
         r = rg.respaldar("general")
         self.assertEqual((r["cambiados"] >= 1, r["borrados"]), (True, 2))
