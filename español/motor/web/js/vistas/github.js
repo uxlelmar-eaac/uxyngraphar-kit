@@ -17,6 +17,50 @@ export function estadoRespaldo(est) {
     texto: `Último respaldo: ${fecha(est.ultimo_ok)}${est.resultado === "sin_cambios" ? " (sin cambios)" : ""}.` };
 }
 
+// Página de GitHub para crear el token con todo listo: nombre, descripción, caducidad (1 año) y el permiso
+// «Contents: Read and write» (y el dueño del repositorio si ya se pegó la URL). GitHub no deja marcar el repositorio
+// desde la URL: la persona lo elige en «Repository access › Only select repositories». Igual que `url_token` del kit.
+const URL_REPO = /^(?:https?:\/\/)?(?:www\.)?(?:git@)?github\.com[/:]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/;
+export function urlToken(repo, destino = GENERAL) {
+  const m = URL_REPO.exec(String(repo || "").trim());
+  const [dueno, nombre] = m ? [m[1], m[2]] : ["", ""];
+  const hoy = new Date().toISOString().slice(0, 10);
+  const base = `uxyngraphar ${nombre || (destino === GENERAL ? "respaldo" : destino)}`;
+  const q = new URLSearchParams({
+    name: `${base.slice(0, 40 - hoy.length - 1)} ${hoy}`,
+    description: `${nombre ? `Respaldo de uxyngraphar en ${dueno}/${nombre}. ` : "Respaldo de uxyngraphar. "}Dale acceso solo a ese repositorio (Only select repositories).`,
+    expires_in: "366",
+    contents: "write",
+    metadata: "read",
+  });
+  if (dueno) q.set("target_name", dueno);
+  return `https://github.com/settings/personal-access-tokens/new?${q.toString().replace(/\+/g, "%20")}`;
+}
+
+// Ayuda del token: botón a GitHub, 3 pasos y el aviso de dar acceso solo a ese repositorio.
+function ayudaToken(url, destino) {
+  const enlace = h("a", { class: "boton pequeno", target: "_blank", rel: "noopener noreferrer", texto: "Crear token en GitHub ↗" });
+  const repoTexto = h("b");
+  const actualizar = () => {
+    enlace.href = urlToken(url.value, destino);
+    const m = URL_REPO.exec(url.value.trim());
+    repoTexto.textContent = m ? `${m[1]}/${m[2]}` : "el repositorio del respaldo";
+  };
+  url.addEventListener("input", actualizar);
+  actualizar();
+  return h("div", { class: "pila" },
+    h("div", { class: "fila" }, enlace,
+      h("span", { class: "tenue", texto: "Se abre con el nombre, la caducidad y el permiso «Contents: Read and write» ya puestos." })),
+    h("ol", { class: "tenue" },
+      h("li", {}, "En «Repository access» elige «Only select repositories» y marca solo ", repoTexto,
+        " (GitHub no deja dejarlo marcado desde aquí)."),
+      h("li", { texto: "Pulsa «Generate token», cópialo y pégalo aquí abajo." })),
+    h("div", { class: "banda aviso", role: "note", style: "display:block" },
+      h("b", { texto: "Recomendado: " }),
+      "da acceso al token SOLO al repositorio donde se guardarán tus sistemas de uxyngraphar, no a todos tus repositorios. ",
+      "Si el token se filtrara, no expondría nada más."));
+}
+
 // Formulario de un destino: «general» o el id de un sistema. `alCambiar` se llama tras guardar, quitar o respaldar.
 export function formularioGithub({ destino = GENERAL, cfg, estado, frecuencias, alCambiar }) {
   const esGeneral = destino === GENERAL;
@@ -26,6 +70,7 @@ export function formularioGithub({ destino = GENERAL, cfg, estado, frecuencias, 
     placeholder: cfg?.token_guardado ? `Guardado (termina en ${cfg.token_final || "····"}). Déjalo vacío para conservarlo` : "github_pat_…" });
   const frecuencia = h("select", { "aria-label": "Frecuencia" },
     (frecuencias || []).map((f) => h("option", { value: f.id, texto: f.nombre, selected: (cfg?.frecuencia || "cambio") === f.id })));
+  const conexion = h("div", { "aria-live": "polite" });
   const resultado = h("div");
   const pintarEstado = (est) => {
     const e = estadoRespaldo(est);
@@ -34,21 +79,36 @@ export function formularioGithub({ destino = GENERAL, cfg, estado, frecuencias, 
   };
   if (cfg) pintarEstado(estado);
 
+  // Resultado de «Probar conexión» a la vista (no solo un aviso que se va): qué pasa y qué hacer.
+  const pintarConexion = (r, error) => vaciar(conexion, error
+    ? h("div", { class: "banda mal", role: "alert", style: "display:block" }, h("b", { texto: "La conexión falla: " }), error)
+    : h("div", { class: `banda ${r.aviso ? "aviso" : "bien"}`, style: "display:block" },
+      h("b", { texto: `Conexión correcta con ${r.repo}` }),
+      ` (${r.privado ? "privado" : "público"}): ${r.escritura ? "puede leer y escribir" : "puede leer"}.`,
+      r.aviso ? ` ${r.aviso}` : ""));
   const datos = () => ({ destino, repo: url.value.trim(), token: token.value.trim(), frecuencia: frecuencia.value });
+  const comprobar = async (cuerpo) => {
+    try {
+      pintarConexion(await enviar("/api/github/probar", cuerpo));
+      return true;
+    } catch (e) {
+      pintarConexion(null, e.message);
+      return false;
+    }
+  };
   const guardar = async () => {
     if (!url.value.trim()) return avisar("Pega la URL de tu repositorio de GitHub", "mal");
     if (!cfg?.token_guardado && !token.value.trim()) return avisar("Pega el token de GitHub", "mal");
     await enviar("/api/github/guardar", datos());
     token.value = "";
-    avisar("Respaldo guardado", "bien");
-    alCambiar?.();
+    const ok = await comprobar({ destino });   // con lo recién guardado
+    avisar(ok ? "Respaldo guardado y conexión comprobada" : "Guardado, pero la conexión falla: mira el detalle", ok ? "bien" : "mal");
+    if (ok) alCambiar?.();
   };
   const probar = async () => {
     if (!url.value.trim()) return avisar("Pega la URL de tu repositorio de GitHub", "mal");
-    try {
-      const r = await enviar("/api/github/probar", datos());
-      avisar(`Conexión correcta con ${r.repo}${r.aviso ? `. ${r.aviso}` : ""}`, r.aviso ? "" : "bien");
-    } catch (e) { avisar(e.message, "mal"); }
+    if (!cfg?.token_guardado && !token.value.trim()) return avisar("Pega el token de GitHub", "mal");
+    await comprobar(datos());
   };
   const respaldar = async () => {
     try {
@@ -71,17 +131,18 @@ export function formularioGithub({ destino = GENERAL, cfg, estado, frecuencias, 
 
   return h("div", { class: "pila" },
     h("label", { class: "campo" }, "Repositorio de GitHub", url,
-      h("span", { class: "tenue", texto: esGeneral ? "Mejor uno privado y solo para esto: se guardan tus sistemas en sistemas/ y tus flujos en flujos/."
+      h("span", { class: "tenue", texto: esGeneral ? "Mejor uno privado y solo para esto: se guardan tus sistemas en sistemas/ y tus flujos en flujos/. Público o privado, funciona igual."
         : "Este sistema se guardará en la raíz de este repositorio y dejará de ir en el respaldo general." })),
+    ayudaToken(url, destino),
     h("label", { class: "campo" }, "Token", token,
-      h("span", { class: "tenue" }, "Un token de GitHub con permiso «Contents: Read and write» en ese repositorio. ",
-        h("a", { href: "https://github.com/settings/personal-access-tokens/new", target: "_blank", rel: "noopener noreferrer", texto: "Crear token" }))),
+      h("span", { class: "tenue", texto: "Se guarda solo en este equipo (privado) y no se vuelve a mostrar." })),
     h("label", { class: "campo" }, "Cuándo respaldar", frecuencia),
     h("div", { class: "acciones" },
       boton("Guardar", guardar, { clase: "primario pequeno" }),
       boton("Probar conexión", probar, { clase: "pequeno" }),
       cfg ? boton("Respaldar ahora", respaldar, { clase: "pequeno", icono: "subir" }) : null,
       cfg ? boton(esGeneral ? "Quitar" : "Usar la configuración general", quitar, { clase: esGeneral ? "peligro pequeno" : "pequeno fantasma" }) : null),
+    conexion,
     resultado);
 }
 

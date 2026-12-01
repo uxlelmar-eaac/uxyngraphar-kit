@@ -1,5 +1,22 @@
 # Cambios
 
+## Sin publicar
+
+- **Respaldo en GitHub con repositorios privados**: ya no falla sin explicación. GitHub responde «404 Not Found» (no
+  «sin permiso») cuando el token no tiene acceso a un repositorio privado, que es lo que pasaba con un token creado
+  con las opciones por defecto (solo repositorios públicos, sin permiso de escritura) o con un token clásico sin
+  «repo». Ahora se averigua el motivo y se dice qué hacer: marcar el repositorio en «Repository access › Only select
+  repositories», dar «Contents: Read and write», crear el token con la organización como «Resource owner», autorizar el
+  SSO de la organización o esperar si GitHub limitó las peticiones.
+- **Probar conexión comprueba de verdad leer y escribir** (público o privado, también vacío) sin dejar nada en el
+  repositorio. Antes miraba el permiso de la persona en el repositorio, no el del token, y podía dar «correcto» con un
+  token que luego no podía escribir. **Guardar** comprueba la conexión al momento y el resultado queda a la vista.
+- **«Crear token en GitHub» con todo listo**: abre la página de GitHub con el nombre, la descripción, la caducidad
+  (1 año), el dueño del repositorio y el permiso «Contents: Read and write» ya puestos; solo queda marcar el
+  repositorio (GitHub no deja hacerlo desde un enlace) y generar. Con los pasos al lado y el aviso de dar acceso al
+  token **solo** al repositorio del respaldo. CLI: `uxyngraphar respaldo token [--repo URL]`; `respaldo configurar`
+  enseña el enlace y comprueba la conexión al guardar.
+
 ## 1.6.8
 
 - **Interruptor «Subir uxyngraphar a git» en cada proyecto**: en la cabecera del proyecto (panel) o con
