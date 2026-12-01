@@ -191,6 +191,7 @@ nav svg, .boton svg { width: 18px; height: 18px; flex: none; }
 .pie-lateral { display: flex; flex-direction: column; gap: 10px; padding: 0 6px; }
 main { padding: 32px 40px 80px; max-width: 1180px; width: 100%; outline: none; }
 .cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+.cabecera-acciones { justify-content: flex-end; align-items: center; }
 .cabecera p { color: var(--tenue); margin: 0; }
 .migas { font-size: var(--font-size-sm); margin-bottom: 6px; }
 .tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 20px; box-shadow: var(--sombra); }

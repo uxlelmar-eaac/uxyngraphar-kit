@@ -1,7 +1,7 @@
 // Bienvenida tras instalar o actualizar: lo que hizo el instalador, comando en la terminal, accesos directos y primeros pasos.
 
 import { obtener, enviar } from "../api.js";
-import { h, cabecera, boton, avisar } from "../ui.js";
+import { h, boton, avisar } from "../ui.js";
 import { agregarProyectos } from "../explorador.js";
 import { tarjetaAccesos } from "./herramienta.js";
 
@@ -14,7 +14,11 @@ export async function vista(_params, { ir }) {
     h("div", {}, boton("Sí, añadir el comando", async () => avisar(await enviar("/api/herramienta/path")), { clase: "primario" }))) : null;
 
   return h("div", { class: "pila" },
-    cabecera(titulo, b.anterior ? `Antes tenías la versión ${b.anterior}. Tus proyectos siguen como estaban.` : "Unos ajustes rápidos y empiezas."),
+    h("div", { class: "seccion" },
+      h("h2", { texto: titulo }),
+      h("p", { class: "tenue", texto: b.anterior
+        ? `Antes tenías la versión ${b.anterior}. Tus proyectos siguen como estaban.`
+        : "Unos ajustes rápidos y empiezas." })),
     path,
     await tarjetaAccesos({ titulo: "Accesos directos", explicacion: "Para abrir el panel sin terminal. Elige dónde quieres tenerlo.", marcarPorDefecto: !b.accesos_preguntados }),
     h("div", { class: "tarjeta pila" }, h("h2", { texto: "Primeros pasos" }),

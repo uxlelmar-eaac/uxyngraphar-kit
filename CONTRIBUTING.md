@@ -9,10 +9,11 @@ No hay dependencias que instalar: el kit usa solo la biblioteca estándar de Pyt
 ```bash
 python3 motor/uxyngraphar.py sincronizar-comun
 python3 motor/uxyngraphar.py validar
-python3 -W error::ResourceWarning -m unittest discover -s motor/pruebas -t motor/pruebas
+./probar          # suite de pruebas (progreso por bloques; silencio salvo fallo)
+./panel           # GUI del kit desde este árbol (cierra: ./panel --cerrar)
 ```
 
-`sincronizar-comun` crea en cada sistema la copia local de `scripts/comun/` (git no la versiona: la fuente única es `sistemas-de-gobernanza/_base/scripts/comun/`). Las pruebas usan una carpeta de uxyngraphar temporal: no tocan tu instalación.
+`sincronizar-comun` crea en cada sistema la copia local de `scripts/comun/` (git no la versiona: la fuente única es `sistemas-de-gobernanza/_base/scripts/comun/`). Las pruebas usan una carpeta de uxyngraphar temporal: no tocan tu instalación. `./panel` sí usa `~/.uxyngraphar` (o `UXYNGRAPHAR_HOME` si la defines).
 
 Opcional, como en CI (`.github/workflows/pruebas.yml`): `ruff check español/motor español/sistemas-de-gobernanza/_base`, `mypy` sobre los módulos de la lista de CI (configuración en `pyproject.toml`) y la cobertura con su suelo (`motor/pruebas/cobertura.py`).
 

@@ -121,9 +121,11 @@ export const vacio = (titulo, texto, ...acciones) => h("div", { class: "vacio" }
   h("span", { class: "vacio-icono", "aria-hidden": "true" }, icono("carpeta")),
   h("h3", { texto: titulo }), h("p", { texto }), h("div", { class: "fila vacio-acciones" }, acciones));
 
-export function cabecera(titulo, descripcion, ...acciones) {
-  return h("div", { class: "cabecera" }, h("div", {}, h("h1", { texto: titulo }), descripcion ? h("p", { texto: descripcion }) : null),
-    h("div", { class: "fila" }, acciones));
+// Título y descripción de página son redundantes con el menú lateral: solo se pintan las acciones (si las hay).
+export function cabecera(_titulo, _descripcion, ...acciones) {
+  const botones = acciones.filter(Boolean);
+  if (!botones.length) return null;
+  return h("div", { class: "cabecera cabecera-acciones" }, h("div", { class: "fila" }, botones));
 }
 
 // Diálogo genérico. `acciones`: [{ texto, clase, accion }]; si `accion` devuelve algo distinto de false, se cierra

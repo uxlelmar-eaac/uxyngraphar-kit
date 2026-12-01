@@ -97,7 +97,16 @@ class Entorno(unittest.TestCase):
         return Path(json.loads((self.uxy / "instalacion.json").read_text(encoding="utf-8"))["perfil"])
 
     def uxyngraphar(self, *args: str) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(self.lanzador()), *args], capture_output=True, text=True, env=self.env, encoding="utf-8")
+        # stdin=DEVNULL: sin heredar la TTY del desarrollador (si no, «desinstalar» cree que puede preguntar y
+        # no devuelve 2 como en CI). Misma semántica que un agente o un pipeline.
+        return subprocess.run(
+            [sys.executable, str(self.lanzador()), *args],
+            capture_output=True,
+            text=True,
+            env=self.env,
+            encoding="utf-8",
+            stdin=subprocess.DEVNULL,
+        )
 
 
 class TestPublicado(Entorno):

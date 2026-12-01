@@ -940,12 +940,7 @@ export async function vista(params, { ir, recargar }) {
   vaciar(zonaAgente, h("p", { class: "tenue", texto: "uxyn" }));
 
   pagina = h("div", { class: "taller-pagina" },
-    idAbierto
-      ? h("div", { class: "taller-arriba" }, zonaCabecera, zonaRuta)
-      : h("header", { class: "cabecera taller-cabecera-inicio" },
-        h("div", {},
-          h("h1", { texto: "Taller" }),
-          h("p", { texto: "Crea y mejora sistemas de gobernanza para tus agentes de IA, paso a paso." }))),
+    idAbierto ? h("div", { class: "taller-arriba" }, zonaCabecera, zonaRuta) : null,
     cuerpo);
 
   anotar({
