@@ -10,6 +10,10 @@ de ese repositorio y deja de ir en el general). Quitar el propio vuelve a usar e
   commit. Los archivos que dejaron de existir se borran del repositorio, pero solo los que subió uxyngraphar (los
   apunta en `.uxyngraphar-respaldo.json`); lo demás del repositorio no se toca.
 - Nunca sube secretos: se omiten `.env`, llaves y archivos con algo que parece un token o una clave privada.
+- Repositorios públicos y privados por igual. GitHub responde 404 cuando el token no ve un repositorio privado: entonces
+  se pregunta quién es el token para decir qué falta (marcar el repositorio, «Contents: Read and write», token clásico
+  sin «repo», organización o SSO). «Probar conexión» comprueba de verdad que el token escribe, sin dejar nada.
+- `url_token()`: la página de GitHub para crear el token con todo puesto salvo el repositorio (GitHub no lo permite).
 - Frecuencia: «cambio» (poco después de cada cambio), «diaria», «semanal» o «manual» (solo con «Respaldar ahora»).
   Lo programado se hace mientras el panel está abierto y al usar la CLI (en segundo plano, sin hacerte esperar).
 """
@@ -179,11 +183,49 @@ def _api_base() -> str:
     return (os.environ.get("UXYNGRAPHAR_GITHUB_API") or "https://api.github.com").rstrip("/")
 
 
+PAGINA_NUEVO_PAT = "https://github.com/settings/personal-access-tokens/new"
+
+
+def url_token(repo: str | None = None, destino: str = GENERAL) -> str:
+    """Página de GitHub para crear el token, con el nombre, la descripción, la caducidad y el permiso
+    «Contents: Read and write» ya puestos (y el dueño, si se sabe el repositorio). GitHub no deja marcar el repositorio
+    desde la URL: eso lo elige la persona en «Repository access › Only select repositories»."""
+    dueno = nombre = ""
+    try:
+        dueno, nombre = repo_de_url(repo or "")
+    except ValueError:
+        pass
+    hoy = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    base = f"uxyngraphar {nombre or ('respaldo' if destino == GENERAL else destino)}"
+    parametros = {
+        "name": f"{base[:40 - len(hoy) - 1]} {hoy}",
+        "description": (f"Respaldo de uxyngraphar en {dueno}/{nombre}. " if nombre else "Respaldo de uxyngraphar. ")
+        + "Dale acceso solo a ese repositorio (Only select repositories).",
+        "expires_in": "366",
+        "contents": "write",
+        "metadata": "read",
+    }
+    if dueno:
+        parametros["target_name"] = dueno
+    return f"{PAGINA_NUEVO_PAT}?{urllib.parse.urlencode(parametros, quote_via=urllib.parse.quote)}"
+
+
+PASOS_NUEVO_PAT = ("1. Pulsa «Crear token en GitHub»: se abre con el nombre, la caducidad y el permiso «Contents: Read and write» "
+               "ya puestos.",
+               "2. En «Repository access» elige «Only select repositories» y marca solo el repositorio del respaldo "
+               "(GitHub no deja dejarlo marcado desde aquí).",
+               "3. Pulsa «Generate token», cópialo y pégalo aquí.")
+AVISO_UN_REPOSITORIO = ("Recomendado: da acceso al token SOLO al repositorio donde se guardarán tus sistemas de uxyngraphar, no a todos "
+               "tus repositorios. Si el token se filtrara, no expondría nada más.")
+
+
 class _Cliente:
     def __init__(self, token: str, dueno: str, nombre: str):
         if os.environ.get("UXYNGRAPHAR_SIN_RED") and not os.environ.get("UXYNGRAPHAR_GITHUB_API"):
             raise ErrorGitHub("sin red (UXYNGRAPHAR_SIN_RED)")
-        self.token, self.ruta = token, f"/repos/{urllib.parse.quote(dueno)}/{urllib.parse.quote(nombre)}"
+        self.token, self.dueno, self.nombre = token, dueno, nombre
+        self.ruta = f"/repos/{urllib.parse.quote(dueno)}/{urllib.parse.quote(nombre)}"
+        self.cabeceras: dict[str, str] = {}   # las de la última respuesta (en minúsculas)
 
     def pedir(self, metodo: str, ruta: str, cuerpo: dict | None = None, permitir: tuple[int, ...] = ()) -> tuple[int, dict]:
         datos = None if cuerpo is None else json.dumps(cuerpo).encode()
@@ -194,10 +236,12 @@ class _Cliente:
         pedido = urllib.request.Request(url, data=datos, method=metodo, headers=cabeceras)  # noqa: S310
         try:
             with urllib.request.urlopen(pedido, timeout=60) as r:  # noqa: S310 - API de GitHub (o la de pruebas)
+                self.cabeceras = {k.lower(): v for k, v in r.headers.items()}
                 texto = r.read().decode() or "{}"
                 return r.status, json.loads(texto)
         except urllib.error.HTTPError as e:
             try:
+                self.cabeceras = {k.lower(): v for k, v in (e.headers or {}).items()}
                 texto = e.read().decode(errors="replace")
             finally:
                 e.close()   # sin esto, Python 3.14 avisa (ResourceWarning) al recoger el error
@@ -205,21 +249,39 @@ class _Cliente:
                 cuerpo_error = json.loads(texto or "{}")
             except ValueError:
                 cuerpo_error = {"message": texto[:200]}
+            if not isinstance(cuerpo_error, dict):
+                cuerpo_error = {}
             if e.code in permitir:
-                return e.code, cuerpo_error if isinstance(cuerpo_error, dict) else {}
-            raise ErrorGitHub(_explicar(e.code, cuerpo_error)) from None
+                return e.code, cuerpo_error
+            raise ErrorGitHub(_explicar(e.code, cuerpo_error, self)) from None
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise ErrorGitHub(f"no se pudo conectar con GitHub: {getattr(e, 'reason', e)}") from None
 
 
-def _explicar(codigo: int, cuerpo) -> str:
+def _repo(c: _Cliente | None) -> str:
+    return f"{c.dueno}/{c.nombre}" if c else "el repositorio"
+
+
+def _sin_escritura(c: _Cliente | None) -> str:
+    return (f"el token puede leer {_repo(c)} pero no escribir en él: en GitHub edita el token y en «Permissions › Repository "
+            "permissions» pon «Contents: Read and write»")
+
+
+def _explicar(codigo: int, cuerpo, c: _Cliente | None = None) -> str:
     detalle = str((cuerpo or {}).get("message") or "") if isinstance(cuerpo, dict) else ""
+    cab = c.cabeceras if c else {}
     if codigo == 401:
-        return "GitHub rechazó el token: revisa que esté bien copiado y no haya caducado"
+        return "GitHub rechazó el token: revisa que esté bien copiado y no haya caducado (si caducó, crea otro)"
+    if codigo in (403, 429) and ("rate limit" in detalle.lower() or cab.get("x-ratelimit-remaining") == "0"):
+        return "GitHub limitó las peticiones por un rato; vuelve a intentarlo en unos minutos"
+    if codigo == 403 and cab.get("x-github-sso"):
+        return ("tu organización exige autorizar el token con SSO: en GitHub › Settings › Personal access tokens, pulsa "
+                "«Configure SSO» › «Authorize» junto a la organización")
     if codigo == 403:
-        return "el token no tiene permiso de escritura en este repositorio (dale «Contents: Read and write»)" + (f" · {detalle}" if detalle else "")
+        return _sin_escritura(c)
     if codigo == 404:
-        return "no encuentro el repositorio: revisa la URL y que el token tenga acceso a él"
+        return (f"GitHub no deja al token ver {_repo(c)}: revisa la URL y que el token tenga acceso a ese repositorio "
+                "(en un repositorio privado, «Repository access › Only select repositories» y márcalo)")
     if codigo == 409:
         return "GitHub dice que el repositorio cambió mientras se respaldaba; vuelve a intentarlo"
     if codigo == 422:
@@ -227,8 +289,54 @@ def _explicar(codigo: int, cuerpo) -> str:
     return f"GitHub respondió {codigo}" + (f": {detalle}" if detalle else "")
 
 
+def _sin_acceso(c: _Cliente, codigo: int) -> ErrorGitHub:
+    """El repositorio dio 403/404: ¿token sin acceso (lo normal en uno privado), URL mal, token clásico sin «repo» o SSO?
+    GitHub responde 404 a propósito cuando el token no ve un repositorio privado, así que se pregunta quién es el token."""
+    if codigo == 403 and c.cabeceras.get("x-github-sso"):
+        return ErrorGitHub(_explicar(403, {}, c))
+    cu, yo = c.pedir("GET", "/user", permitir=(401, 403, 404))
+    if cu == 401:
+        return ErrorGitHub(_explicar(401, {}, c))
+    cuenta = str(yo.get("login") or "") if cu == 200 else ""
+    alcances = c.cabeceras.get("x-oauth-scopes")
+    if c.token.startswith("ghp_") or (alcances is not None and not c.token.startswith("github_pat_")):
+        lista = {a.strip() for a in (alcances or "").split(",") if a.strip()}
+        if "repo" not in lista:
+            return ErrorGitHub(f"es un token clásico sin el permiso «repo», así que no puede ver repositorios privados "
+                               f"como {_repo(c)}: crea uno nuevo con «Crear token en GitHub»")
+    pista = (f" Si {c.dueno} es una organización, el token tiene que crearse con «Resource owner» = {c.dueno} (y quizá lo "
+             "tenga que aprobar)." if cuenta and cuenta.lower() != c.dueno.lower() else "")
+    return ErrorGitHub(f"el token{f' (de {cuenta})' if cuenta else ''} no ve {_repo(c)}: si es privado, en GitHub edita el "
+                       f"token y en «Repository access» elige «Only select repositories» y marca {_repo(c)}; si no, revisa "
+                       f"la URL.{pista}")
+
+
+def _info_repo(c: _Cliente) -> dict:
+    codigo, info = c.pedir("GET", c.ruta, permitir=(403, 404))
+    if codigo in (403, 404):
+        raise _sin_acceso(c, codigo)
+    return info
+
+
+def _puede_escribir(c: _Cliente) -> tuple[bool | None, bool]:
+    """(¿puede escribir?, ¿repositorio vacío?) sin cambiar nada visible: crea un blob suelto (git lo descarta solo, no
+    queda en ninguna rama ni commit). En un repositorio vacío GitHub no admite blobs: se pide crear un archivo sin
+    contenido, que GitHub rechaza (422) si el token puede escribir o con 403/404 si no, y no se escribe nada."""
+    codigo, _ = c.pedir("POST", f"{c.ruta}/git/blobs", {"content": "uxyngraphar: prueba de escritura", "encoding": "utf-8"},
+                        permitir=(403, 404, 409, 422))
+    if codigo in (200, 201):
+        return True, False
+    if codigo in (403, 404):
+        return False, False
+    if codigo != 409:
+        return None, False
+    codigo, _ = c.pedir("PUT", f"{c.ruta}/contents/{LEEME}", {"message": "uxyngraphar: prueba de escritura"},
+                        permitir=(400, 403, 404, 409, 422))
+    return (True if codigo == 422 else False if codigo in (403, 404) else None), True
+
+
 def probar(destino: str = GENERAL, repo: str | None = None, token: str | None = None) -> dict:
-    """Comprueba la URL y el token (los dados o los guardados) sin escribir nada en el repositorio."""
+    """Comprueba la URL y que el token puede leer Y escribir en el repositorio (público o privado) sin dejar nada en él."""
     previo = {}
     try:
         previo = _cfg(destino)
@@ -239,12 +347,21 @@ def probar(destino: str = GENERAL, repo: str | None = None, token: str | None = 
     if not token:
         raise ValueError("falta el token de GitHub")
     cliente = _Cliente(token, dueno, nombre)
-    _, info = cliente.pedir("GET", cliente.ruta)
-    if not (info.get("permissions") or {}).get("push", True):
-        raise ErrorGitHub("el token puede leer el repositorio pero no escribir en él (dale «Contents: Read and write»)")
-    return {"ok": True, "repo": info.get("full_name") or f"{dueno}/{nombre}", "privado": bool(info.get("private")),
-            "rama": info.get("default_branch") or "main",
-            "aviso": "" if info.get("private") else "El repositorio es público: cualquiera podrá ver tus sistemas."}
+    info = _info_repo(cliente)
+    escribe, vacio = _puede_escribir(cliente)
+    if escribe is False:
+        raise ErrorGitHub(_sin_escritura(cliente))
+    privado = bool(info.get("private"))
+    avisos = []
+    if not privado:
+        avisos.append("El repositorio es público: cualquiera podrá ver tus sistemas.")
+    if vacio:
+        avisos.append("Está vacío: el primer respaldo creará LEEME-UXYNGRAPHAR.md.")
+    if escribe is None:
+        avisos.append("No se pudo confirmar el permiso de escritura; se sabrá en el primer respaldo.")
+    return {"ok": True, "repo": info.get("full_name") or f"{dueno}/{nombre}", "privado": privado,
+            "rama": info.get("default_branch") or "main", "vacio": vacio, "escritura": escribe is True,
+            "aviso": " ".join(avisos)}
 
 
 # ── qué se respalda ───────────────────────────────────────────────────────────────────────────────────────────
@@ -352,9 +469,7 @@ def _subir(destino: str, cfg: dict, motivo: str) -> dict:
     nuevos[MANIFIESTO] = (json.dumps({"formato": 1, "origen": "uxyngraphar", "destino": destino, "archivos": manifiesto},
                                      ensure_ascii=False, indent=2) + "\n").encode()
 
-    _, info = c.pedir("GET", c.ruta)
-    if not (info.get("permissions") or {}).get("push", True):
-        raise ErrorGitHub("el token puede leer el repositorio pero no escribir en él (dale «Contents: Read and write»)")
+    info = _info_repo(c)
     rama_defecto = info.get("default_branch") or "main"
     rama = cfg.get("rama") or rama_defecto
     codigo, ref = c.pedir("GET", f"{c.ruta}/git/ref/heads/{urllib.parse.quote(rama)}", permitir=(404, 409))

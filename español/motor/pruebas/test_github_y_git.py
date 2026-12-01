@@ -107,12 +107,15 @@ def _sha(datos: bytes) -> str:
 
 
 class GitHubFalso:
-    def __init__(self, privado=True, vacio=True, push=True):
+    def __init__(self, privado=True, vacio=True, acceso="total", alcances=None, login="yo"):
         self.blobs: dict[str, bytes] = {}
         self.arboles: dict[str, dict[str, str]] = {}
         self.commits: dict[str, dict] = {}
         self.refs: dict[str, str] = {}
-        self.privado, self.push, self.token = privado, push, TOKEN
+        # acceso del TOKEN al repositorio: «total», «lectura» (sin Contents: write) o «ninguno» (no lo ve: 404 si es privado)
+        self.privado, self.acceso, self.token, self.login = privado, acceso, TOKEN, login
+        self.alcances = alcances          # token clásico: su cabecera X-OAuth-Scopes
+        self.sso = False
         self.pedidos: list[str] = []
         if not vacio:
             self._commit({"OTRO.md": self._blob(b"de la persona\n")}, None, "inicio", "main")
@@ -139,15 +142,28 @@ class GitHubFalso:
         arbol = self.arboles[self.commits[self.refs[rama]]["tree"]]
         return {p: self.blobs[s] for p, s in arbol.items()}
 
+    def cabeceras(self) -> dict:
+        return {} if self.alcances is None else {"X-OAuth-Scopes": self.alcances}
+
     def responder(self, metodo: str, ruta: str, cuerpo: dict, token: str):
         self.pedidos.append(f"{metodo} {ruta}")
         if token != f"Bearer {self.token}":
             return 401, {"message": "Bad credentials"}
         partes = urlparse(ruta)
+        if partes.path == "/user":
+            return 200, {"login": self.login}
+        if self.sso:
+            return 403, {"message": "Resource protected by organization SAML enforcement."}, {"X-GitHub-SSO": "required; url=x"}
+        if self.acceso == "ninguno" and self.privado:
+            return 404, {"message": "Not Found"}
         p = partes.path.split("/")[4:]   # /repos/o/r/...
         if not p:
-            return 200, {"full_name": "yo/respaldo", "private": self.privado, "default_branch": "main",
-                         "permissions": {"push": self.push}}
+            return 200, {"full_name": "/".join(partes.path.split("/")[2:4]), "private": self.privado,
+                         "default_branch": "main", "permissions": {"admin": True, "push": True}}   # los de la PERSONA
+        if metodo != "GET" and self.acceso != "total":
+            return 403, {"message": "Resource not accessible by personal access token"}
+        if p[0] == "contents" and metodo == "PUT" and "content" not in cuerpo:
+            return 422, {"message": "Invalid request. \"content\" wasn't supplied."}
         if p[0] == "commits":
             return (409, {"message": "Git Repository is empty."}) if not self.refs else (200, [])
         if p[0] == "contents" and metodo == "PUT":
@@ -167,7 +183,8 @@ class GitHubFalso:
         if tipo == "trees" and metodo == "GET":
             return 200, {"tree": [{"path": k, "sha": v, "type": "blob"} for k, v in self.arboles[resto[0]].items()]}
         if tipo == "blobs" and metodo == "POST":
-            return 201, {"sha": self._blob(base64.b64decode(cuerpo["content"]))}
+            datos = cuerpo["content"].encode() if cuerpo.get("encoding") == "utf-8" else base64.b64decode(cuerpo["content"])
+            return 201, {"sha": self._blob(datos)}
         if tipo == "blobs" and metodo == "GET":
             return 200, {"content": base64.b64encode(self.blobs[resto[0]]).decode()}
         if tipo == "trees" and metodo == "POST":
@@ -225,9 +242,11 @@ class ConGitHubFalso(unittest.TestCase):
             def _todo(self):
                 largo = int(self.headers.get("Content-Length") or 0)
                 cuerpo = json.loads(self.rfile.read(largo) or b"{}") if largo else {}
-                codigo, datos = gh.responder(self.command, self.path, cuerpo, self.headers.get("Authorization", ""))
+                codigo, datos, *extra = gh.responder(self.command, self.path, cuerpo, self.headers.get("Authorization", ""))
                 texto = json.dumps(datos).encode()
                 self.send_response(codigo)
+                for clave, valor in {**gh.cabeceras(), **(extra[0] if extra else {})}.items():
+                    self.send_header(clave, valor)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(texto)))
                 self.end_headers()
@@ -270,13 +289,109 @@ class PruebasConfiguracion(ConGitHubFalso):
     def test_probar(self):
         r = rg.probar("general", "https://github.com/yo/respaldo", TOKEN)
         self.assertTrue(r["ok"])
-        self.assertEqual(r["aviso"], "")
+        self.assertNotIn("público", r["aviso"])
         with self.assertRaises(rg.ErrorGitHub) as e:
             rg.probar("general", "https://github.com/yo/respaldo", "github_pat_malo")
         self.assertIn("token", str(e.exception))
-        self.gh.push = False
-        with self.assertRaises(rg.ErrorGitHub):
+        self.gh.acceso = "lectura"
+        with self.assertRaises(rg.ErrorGitHub) as e:
             rg.probar("general", "https://github.com/yo/respaldo", TOKEN)
+        self.assertIn("Contents: Read and write", str(e.exception))
+
+
+class PruebasRepositorioPrivado(ConGitHubFalso):
+    """Repositorios privados: GitHub responde 404 (no 403) cuando el token no los ve, y el permiso «push» del
+    repositorio es el de la PERSONA, no el del token: la prueba de conexión tiene que comprobar de verdad."""
+
+    REPO = "https://github.com/yo/respaldo"
+
+    def test_privado_vacio_con_acceso_lee_y_escribe(self):
+        r = rg.probar("general", self.REPO, TOKEN)
+        self.assertEqual((r["ok"], r["privado"], r["vacio"], r["escritura"]), (True, True, True, True))
+        self.assertNotIn("público", r["aviso"])
+        self.assertFalse(self.gh.refs)                          # la prueba no dejó nada en el repositorio
+        rg.guardar("general", self.REPO, TOKEN, "manual")
+        self.assertTrue(rg.respaldar("general")["commit"])
+        self.assertIn("sistemas/demo/SISTEMA.md", self.gh.archivos())
+
+    def test_privado_con_contenido_no_cambia_nada_al_probar(self):
+        self.gh = GitHubFalso(vacio=False)
+        self.servir(self.gh)
+        antes = dict(self.gh.refs)
+        r = rg.probar("general", self.REPO, TOKEN)
+        self.assertEqual((r["vacio"], r["escritura"]), (False, True))
+        self.assertEqual(self.gh.refs, antes)
+        self.assertEqual(set(self.gh.archivos()), {"OTRO.md"})
+
+    def test_token_sin_acceso_al_privado_explica_que_hacer(self):
+        self.gh.acceso = "ninguno"
+        with self.assertRaises(rg.ErrorGitHub) as e:
+            rg.probar("general", self.REPO, TOKEN)
+        texto = str(e.exception)
+        self.assertIn("Only select repositories", texto)
+        self.assertIn("yo/respaldo", texto)
+        self.assertIn("(de yo)", texto)
+        self.assertNotIn(TOKEN, texto)
+        rg.guardar("general", self.REPO, TOKEN, "manual")
+        with self.assertRaises(rg.ErrorGitHub):
+            rg.respaldar("general")
+        self.assertIn("Only select repositories", rg.configuracion()["estado_general"]["error"])
+
+    def test_repositorio_de_otra_cuenta_u_organizacion(self):
+        self.gh.acceso = "ninguno"
+        with self.assertRaises(rg.ErrorGitHub) as e:
+            rg.probar("general", "https://github.com/mi-org/respaldo", TOKEN)
+        self.assertIn("Resource owner", str(e.exception))
+
+    def test_token_clasico_sin_repo(self):
+        self.gh.token, self.gh.alcances, self.gh.acceso = "ghp_" + "c" * 36, "public_repo, workflow", "ninguno"
+        with self.assertRaises(rg.ErrorGitHub) as e:
+            rg.probar("general", self.REPO, self.gh.token)
+        self.assertIn("token clásico", str(e.exception))
+        self.gh.alcances, self.gh.acceso = "repo", "total"
+        self.assertTrue(rg.probar("general", self.REPO, self.gh.token)["escritura"])
+
+    def test_solo_lectura_falla_al_probar_y_al_respaldar(self):
+        self.gh = GitHubFalso(vacio=False, acceso="lectura")
+        self.servir(self.gh)
+        with self.assertRaises(rg.ErrorGitHub) as e:
+            rg.probar("general", self.REPO, TOKEN)
+        self.assertIn("no escribir", str(e.exception))
+        rg.guardar("general", self.REPO, TOKEN, "manual")
+        with self.assertRaises(rg.ErrorGitHub):
+            rg.respaldar("general")
+        self.assertIn("Contents: Read and write", rg.configuracion()["estado_general"]["error"])
+
+    def test_solo_lectura_en_repositorio_vacio(self):
+        self.gh.acceso = "lectura"
+        with self.assertRaises(rg.ErrorGitHub):
+            rg.probar("general", self.REPO, TOKEN)
+
+    def test_sso_de_organizacion(self):
+        self.gh.sso = True
+        with self.assertRaises(rg.ErrorGitHub) as e:
+            rg.probar("general", self.REPO, TOKEN)
+        self.assertIn("SSO", str(e.exception))
+
+    def test_publico_avisa(self):
+        self.gh.privado = False
+        self.assertIn("público", rg.probar("general", self.REPO, TOKEN)["aviso"])
+
+
+class PruebasEnlaceToken(unittest.TestCase):
+    def test_url_con_todo_listo(self):
+        from urllib.parse import parse_qs
+        url = rg.url_token("https://github.com/yo/mis-sistemas")
+        self.assertTrue(url.startswith("https://github.com/settings/personal-access-tokens/new?"))
+        q = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
+        self.assertEqual((q["contents"], q["metadata"], q["target_name"], q["expires_in"]), ("write", "read", "yo", "366"))
+        self.assertTrue(q["name"].startswith("uxyngraphar mis-sistemas"))
+        self.assertLessEqual(len(q["name"]), 40)
+        self.assertIn("yo/mis-sistemas", q["description"])
+        sin = {k: v[0] for k, v in parse_qs(urlparse(rg.url_token("")).query).items()}
+        self.assertNotIn("target_name", sin)
+        largo = {k: v[0] for k, v in parse_qs(urlparse(rg.url_token("https://github.com/yo/" + "x" * 90)).query).items()}
+        self.assertLessEqual(len(largo["name"]), 40)
 
 
 class PruebasRespaldo(ConGitHubFalso):
@@ -378,8 +493,23 @@ class PruebasProgramado(ConGitHubFalso):
             self.assertEqual(cli.main(["respaldo"]), 0)
         texto = salida.getvalue()
         self.assertIn("Conexión correcta", texto)
+        self.assertIn("puede leer y escribir", texto)
         self.assertIn("Respaldo general hecho", texto)
         self.assertNotIn(TOKEN, texto)
+
+    def test_cli_token_y_configurar_con_token_sin_acceso(self):
+        salida = io.StringIO()
+        with redirect_stdout(salida):
+            self.assertEqual(cli.main(["respaldo", "token", "--repo", "https://github.com/yo/respaldo"]), 0)
+        self.assertIn("personal-access-tokens/new?", salida.getvalue())
+        self.assertIn("SOLO al repositorio", salida.getvalue())
+        self.gh.acceso = "ninguno"
+        errores = io.StringIO()
+        with redirect_stdout(io.StringIO()), mock.patch("sys.stderr", errores), \
+                mock.patch.dict(os.environ, {"UXYNGRAPHAR_GITHUB_TOKEN": TOKEN}):
+            self.assertEqual(cli.main(["respaldo", "configurar", "--repo", "https://github.com/yo/respaldo"]), 1)
+        self.assertIn("Only select repositories", errores.getvalue())
+        self.assertNotIn(TOKEN, errores.getvalue())
 
     def test_la_cli_lanza_el_respaldo_en_fondo_solo_si_toca(self):
         with mock.patch.object(rg.subprocess, "Popen") as popen:
@@ -393,7 +523,8 @@ class PruebasPanelWeb(unittest.TestCase):
     def test_vistas(self):
         github = (WEB / "js" / "vistas" / "github.js").read_text(encoding="utf-8")
         for texto in ("Probar conexión", "Respaldar ahora", "Usar la configuración general", "Subir uxyngraphar a git",
-                      "/api/github/guardar", "/api/repo/git", 'type: "password"'):
+                      "/api/github/guardar", "/api/repo/git", 'type: "password"', "personal-access-tokens/new",
+                      'contents: "write"', "target_name", "Only select repositories", "SOLO al repositorio", 'target: "_blank"'):
             self.assertIn(texto, github)
         self.assertIn("seccionGithub", (WEB / "js" / "vistas" / "conexiones.js").read_text(encoding="utf-8"))
         self.assertIn("Respaldo en GitHub…", (WEB / "js" / "vistas" / "mis-sistemas.js").read_text(encoding="utf-8"))

@@ -71,7 +71,7 @@ Este equipo:
   proyectos [agregar RUTA…|quitar RUTA [--todo] [--si]|buscar RUTA]   proyectos que gestiona el panel
                                              quitar: solo de la lista; con --todo retira además lo que puso uxyngraphar
   flujos-guardados [guardar NOMBRE --repo RUTA|aplicar ID RUTA…|borrar ID|exportar ID|importar ARCHIVO|publicar ID|traer EDITOR/FLUJO]   flujos reutilizables y publicables
-  respaldo [ver|configurar|probar|ahora|quitar] [--sistema ID] [--repo URL] [--frecuencia cambio|diaria|semanal|manual]
+  respaldo [ver|token|configurar|probar|ahora|quitar] [--sistema ID] [--repo URL] [--frecuencia cambio|diaria|semanal|manual]
                                              respaldo en GitHub de tus sistemas y flujos (token: se pide o UXYNGRAPHAR_GITHUB_TOKEN)
   accesos [menu,escritorio,barra|--quitar]   accesos directos al panel (sin argumentos: los disponibles)
   panel [--puerto N] [--no-abrir] [--mantener] [--primer-plano] [--cerrar]   panel del navegador, independiente de la terminal
@@ -571,6 +571,14 @@ def _token_github() -> str | None:
     return texto or None
 
 
+def _ayuda_token(rg, repo: str | None, destino: str) -> None:
+    print("Crea el token en GitHub (ya lleva el nombre, la caducidad y el permiso «Contents: Read and write»):")
+    print(f"  {rg.url_token(repo, destino)}")
+    for paso in rg.PASOS_NUEVO_PAT[1:]:
+        print(f"  {paso}")
+    print(f"  {rg.AVISO_UN_REPOSITORIO}")
+
+
 def cmd_respaldo(a) -> int:
     import respaldo_github as rg
     destino = a.sistema or rg.GENERAL
@@ -589,15 +597,27 @@ def cmd_respaldo(a) -> int:
             elif est.get("ultimo_ok"):
                 print(f"  último respaldo: {est['ultimo_ok']}" + (f" · {est['url']}" if est.get("url") else ""))
         return 0
+    if a.accion == "token":
+        _ayuda_token(rg, a.repo, destino)
+        return 0
     if a.accion == "configurar":
         if not a.repo:
             raise ValueError("indica --repo https://github.com/tu-usuario/tu-repositorio")
+        if not os.environ.get("UXYNGRAPHAR_GITHUB_TOKEN") and sys.stdin.isatty():
+            _ayuda_token(rg, a.repo, destino)
         rg.guardar(destino, a.repo, _token_github(), a.frecuencia or "cambio", a.rama or "")
-        print(f"Respaldo {nombre} guardado. Pruébalo: uxyngraphar respaldo probar" + (f" --sistema {destino}" if a.sistema else ""))
+        print(f"Respaldo {nombre} guardado. Compruebo el acceso…")
+        try:
+            r = rg.probar(destino)
+        except (rg.ErrorGitHub, ValueError) as e:
+            print(f"Aviso: guardado, pero la conexión falla: {casa.mensaje_de_error(e)}", file=sys.stderr)
+            return 1
+        print(f"Conexión correcta con {r['repo']}: puede leer y escribir." + (f" {r['aviso']}" if r["aviso"] else ""))
         return 0
     if a.accion == "probar":
         r = rg.probar(destino)
-        print(f"Conexión correcta con {r['repo']} (rama {r['rama']})." + (f" {r['aviso']}" if r["aviso"] else ""))
+        print(f"Conexión correcta con {r['repo']} (rama {r['rama']}): puede leer y escribir."
+              + (f" {r['aviso']}" if r["aviso"] else ""))
         return 0
     if a.accion == "quitar":
         rg.quitar(destino)
@@ -840,7 +860,7 @@ def analizador() -> argparse.ArgumentParser:
     gi.add_argument("--dejar-de-seguir", action="store_true",
                     help="con «ignorar»: además saca del índice de git lo que ya seguía (no borra nada del disco)")
     rs = sub.add_parser("respaldo", help="respaldo en GitHub de tus sistemas de gobernanza y tus flujos")
-    rs.add_argument("accion", nargs="?", default="ver", choices=("ver", "configurar", "probar", "ahora", "quitar", "si-toca"),
+    rs.add_argument("accion", nargs="?", default="ver", choices=("ver", "token", "configurar", "probar", "ahora", "quitar", "si-toca"),
                     help="por defecto, ver")
     rs.add_argument("--sistema", help="el respaldo propio de este sistema (sin él, el general)")
     rs.add_argument("--repo", help="URL del repositorio de GitHub")
