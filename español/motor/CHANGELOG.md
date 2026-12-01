@@ -1,6 +1,6 @@
 # Cambios
 
-## Sin publicar
+## 1.6.9
 
 - **Respaldo en GitHub con repositorios privados**: ya no falla sin explicación. GitHub responde «404 Not Found» (no
   «sin permiso») cuando el token no tiene acceso a un repositorio privado, que es lo que pasaba con un token creado
