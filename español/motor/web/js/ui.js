@@ -55,6 +55,8 @@ const TRAZOS = {
   subirArchivo: "M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
   zip: "M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 4v2M11 8v2M11 12v2M10 16h2v2h-2z",
   cerrar: "M6 6l12 12M18 6L6 18",
+  // Chevron hacia la izquierda: contraer el menú (al expandir se gira 180°).
+  plegar: "M15 6l-6 6 6 6",
 };
 
 export function icono(nombre) {

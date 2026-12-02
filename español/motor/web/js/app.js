@@ -72,8 +72,34 @@ async function pintar() {
   window.scrollTo(0, 0);
 }
 
+const CLAVE_LATERAL = "uxyn-lateral-colapsado";
+
+function lateralColapsado() {
+  try { return localStorage.getItem(CLAVE_LATERAL) === "1"; } catch { return false; }
+}
+
+function aplicarLateral(colapsado) {
+  const marco = document.querySelector(".marco");
+  const boton = document.getElementById("plegar-lateral");
+  if (!marco || !boton) return;
+  marco.classList.toggle("lateral-colapsado", colapsado);
+  boton.setAttribute("aria-expanded", colapsado ? "false" : "true");
+  const etiqueta = colapsado ? "Expandir el menú" : "Contraer el menú";
+  boton.title = etiqueta;
+  boton.setAttribute("aria-label", etiqueta);
+  try { localStorage.setItem(CLAVE_LATERAL, colapsado ? "1" : "0"); } catch { /* sin almacenamiento */ }
+}
+
 async function arrancar() {
   for (const a of document.querySelectorAll("#navegacion a")) a.prepend(icono(a.dataset.icono));
+  const plegar = document.getElementById("plegar-lateral");
+  if (plegar) {
+    plegar.replaceChildren(icono("plegar"));
+    plegar.addEventListener("click", () => aplicarLateral(!document.querySelector(".marco")?.classList.contains("lateral-colapsado")));
+    aplicarLateral(lateralColapsado());
+  }
+  const cerrar = document.getElementById("cerrar-panel");
+  if (cerrar && !cerrar.querySelector("svg")) cerrar.prepend(icono("cerrar"));
   try { localStorage.removeItem("uxyn-avanzado"); } catch { /* sin almacenamiento */ }
   document.getElementById("cerrar-panel").addEventListener("click", async () => {
     const r = await confirmar({ titulo: "Cerrar el panel", texto: "Se apagará el panel y se liberará su puerto. Podrás abrirlo de nuevo con el acceso directo o el comando uxyngraphar.", si: "Cerrar" });
@@ -94,7 +120,11 @@ async function arrancar() {
     return;
   }
   document.getElementById("desconectado").hidden = true;
-  document.getElementById("version-lateral").textContent = "versión " + sesion.version;
+  const versionLateral = document.getElementById("version-lateral");
+  if (versionLateral) {
+    versionLateral.textContent = `v${sesion.version}`;
+    versionLateral.title = `uxyngraphar ${sesion.version}`;
+  }
   latir(Math.max(5, Math.min(20, Math.floor((sesion.inactividad || 60) / 4))), sesion.version, { versionNueva: avisarVersionNueva });
   window.addEventListener("hashchange", pintar);
   if (VIENE_CON_CODIGO) history.replaceState(null, "", location.pathname + ((sesion.bienvenida || BIENVENIDA_EN_URL) ? "#/bienvenida" : "#/inicio"));

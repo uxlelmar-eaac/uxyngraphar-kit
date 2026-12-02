@@ -156,6 +156,13 @@
   --icono-lg: 24px;
   --icono-tarjeta: 36px;
   --ancho-contenido: 1200px;
+  --lateral-ancho: 272px;
+  --lateral-colapsado: 64px;
+  --lateral-inline: 1.1rem;
+  --lateral-radio: 10px;
+  --lateral-superficie: color-mix(in srgb, var(--color-edge) 9%, transparent);
+  --lateral-superficie-2: color-mix(in srgb, var(--color-edge) 16%, transparent);
+  --lateral-hairline: color-mix(in srgb, var(--color-edge) 14%, transparent);
   /* Colores de carpetas y etiquetas de «Mis proyectos»: los mismos primitivos de la marca. */
   --etq-oro: var(--color-brand);
   --etq-naranja: var(--color-tone);
@@ -178,18 +185,146 @@ a { color: var(--acento); }
 .saltar { position: absolute; left: -999px; }
 .saltar:focus { left: 8px; top: 8px; z-index: 99; background: var(--superficie); padding: 8px; }
 .tenue { color: var(--tenue); font-size: var(--font-size-sm); }
-.marco { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
-.lateral { background: var(--superficie); border-right: 1px solid var(--borde); padding: 20px 14px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: 0; height: 100vh; }
-.marca { display: flex; gap: 10px; align-items: center; padding: 0 8px; }
-.marca img { border-radius: 8px; flex: none; display: block; }
-.marca div { display: flex; flex-direction: column; line-height: var(--line-height-tight); }
-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; color: var(--texto); text-decoration: none; font-weight: var(--font-weight-medium); }
-nav a:hover { background: var(--superficie-2); }
-nav a.activo { background: var(--acento-suave); color: var(--acento); }
+.marco {
+  display: grid;
+  grid-template-columns: var(--lateral-ancho) minmax(0, 1fr);
+  min-height: 100vh;
+  transition: grid-template-columns var(--dur-normal) var(--curva);
+}
+.marco > main { min-width: 0; width: 100%; }
+
+/* Lateral: atmósfera visible, bloque de menú compacto (sin hueco muerto), pie discreto */
+.lateral {
+  position: sticky; top: 0; height: 100vh; min-width: 0; overflow-x: hidden; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 0; padding: 0;
+  color: var(--texto-2);
+  background:
+    radial-gradient(120% 55% at 50% -5%, color-mix(in srgb, var(--color-edge) 16%, transparent), transparent 60%),
+    radial-gradient(90% 70% at 0% 100%, color-mix(in srgb, var(--color-brand) 18%, transparent), transparent 55%),
+    radial-gradient(70% 50% at 100% 60%, color-mix(in srgb, var(--color-tone) 10%, transparent), transparent 50%),
+    var(--color-depth);
+  border-right: 1px solid var(--lateral-hairline);
+}
+.lateral > * { position: relative; z-index: 1; }
+
+/* Cabecera del lateral (no confundir con mark.marca de revisión) */
+.lateral > .marca {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 2rem;
+  align-items: center;
+  column-gap: 0.7rem;
+  flex: none;
+  padding: 1rem var(--lateral-inline) 0.75rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  overflow: visible;
+  cursor: default;
+}
+.lateral .marca-logo {
+  width: 32px; height: 32px; display: block; object-fit: cover;
+  border-radius: 8px; grid-column: 1;
+}
+.lateral .marca-nombre {
+  grid-column: 2; margin: 0; min-width: 0;
+  overflow: visible; text-overflow: clip;
+  font-family: var(--font-heading); font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold); line-height: var(--line-height-tight); color: var(--texto);
+  letter-spacing: -0.02em; white-space: nowrap;
+}
+.plegar-lateral {
+  grid-column: 3; justify-self: end; align-self: center;
+  box-sizing: border-box;
+  width: 2rem; height: 2rem; min-width: 2rem; min-height: 2rem; padding: 0;
+  border: 1px solid var(--lateral-hairline); border-radius: 8px;
+  background: color-mix(in srgb, var(--color-edge) 5%, transparent); color: var(--texto-2);
+}
+.plegar-lateral:hover, .plegar-lateral:focus-visible {
+  background: var(--lateral-superficie-2);
+  border-color: color-mix(in srgb, var(--color-edge) 30%, transparent);
+  color: var(--texto);
+}
+.plegar-lateral svg { width: 14px; height: 14px; transition: transform var(--dur-normal) var(--curva); }
+
+/* Nav bajo la cabecera; el hueco libre empuja el pie al fondo */
+#navegacion {
+  display: flex; flex-direction: column; gap: 0.15rem; flex: none; min-height: 0;
+  padding: 0.25rem var(--lateral-inline) 0.5rem;
+  overflow: visible;
+}
+#navegacion a {
+  display: flex; align-items: center; gap: 0.8rem;
+  min-height: 2.5rem; padding: 0.55rem 0.9rem;
+  border: 0; border-radius: var(--lateral-radio);
+  color: color-mix(in srgb, var(--color-edge) 70%, transparent); text-decoration: none;
+  font-family: var(--font-body); font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium); line-height: var(--line-height-tight);
+  transition: background-color var(--dur-rapida) var(--curva), color var(--dur-rapida) var(--curva);
+}
+#navegacion a:hover {
+  background: var(--lateral-superficie); color: var(--texto);
+}
+#navegacion a:hover svg.icono { color: var(--texto); }
+#navegacion a.activo {
+  background: color-mix(in srgb, var(--color-edge) 14%, transparent);
+  color: var(--texto); font-weight: var(--font-weight-semibold);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-edge) 10%, transparent);
+}
+#navegacion a svg.icono {
+  width: 18px; height: 18px; flex: none;
+  color: color-mix(in srgb, var(--color-edge) 52%, transparent); stroke-width: 1.75;
+}
+#navegacion a.activo svg.icono { color: var(--texto); }
 nav svg, .boton svg { width: 18px; height: 18px; flex: none; }
-.pie-lateral { display: flex; flex-direction: column; gap: 10px; padding: 0 6px; }
+.nav-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Pie anclado al fondo del lateral */
+.pie-lateral {
+  display: flex; flex-direction: column; align-items: stretch; gap: 0.45rem; flex: none;
+  margin-top: auto; padding: 0.65rem var(--lateral-inline) 1.15rem;
+}
+.marca-version {
+  margin: 0; padding: 0 0.25rem;
+  color: color-mix(in srgb, var(--color-edge) 40%, transparent);
+  font-family: var(--font-mono); font-size: var(--font-size-2xs);
+  letter-spacing: 0.06em; line-height: var(--line-height-none); white-space: nowrap;
+}
+.cerrar-panel {
+  display: flex; align-items: center; justify-content: flex-start; gap: 0.55rem; width: 100%;
+  min-height: 2.25rem; margin: 0; padding: 0.45rem 0.9rem;
+  border-radius: var(--lateral-radio);
+  border: 1px solid transparent;
+  background: transparent; color: color-mix(in srgb, var(--color-edge) 58%, transparent);
+  font-size: var(--font-size-sm); font-weight: var(--font-weight-medium);
+}
+.cerrar-panel:hover {
+  background: var(--mal-suave);
+  border-color: color-mix(in srgb, var(--color-signal) 35%, transparent);
+  color: var(--mal);
+}
+.cerrar-panel svg.icono { width: 16px; height: 16px; }
 main { padding: 32px 40px 80px; max-width: 1180px; width: 100%; outline: none; }
+
+/* Riel colapsado */
+.marco.lateral-colapsado { --lateral-ancho: var(--lateral-colapsado); }
+.marco.lateral-colapsado > .lateral > .marca {
+  grid-template-columns: 1fr; padding: 1rem 0 0.75rem; justify-items: center;
+}
+.marco.lateral-colapsado .marca-nombre, .marco.lateral-colapsado .marca-logo { display: none; }
+.marco.lateral-colapsado .plegar-lateral { grid-column: 1; justify-self: center; }
+.marco.lateral-colapsado .plegar-lateral svg { transform: rotate(180deg); }
+.marco.lateral-colapsado #navegacion { padding-inline: 0.55rem; align-items: center; }
+.marco.lateral-colapsado #navegacion a {
+  justify-content: center; gap: 0; width: 2.55rem; min-height: 2.55rem; padding: 0;
+}
+.marco.lateral-colapsado .nav-texto, .marco.lateral-colapsado .marca-version {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); border: 0; white-space: nowrap;
+}
+.marco.lateral-colapsado .pie-lateral { padding-inline: 0.55rem; align-items: center; }
+.marco.lateral-colapsado .cerrar-panel {
+  width: 2.55rem; min-height: 2.55rem; padding: 0; justify-content: center;
+}
 .cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
 .cabecera-acciones { justify-content: flex-end; align-items: center; }
 .cabecera p { color: var(--tenue); margin: 0; }
@@ -797,16 +932,10 @@ svg.icono { width: var(--icono); height: var(--icono); flex: none; stroke-width:
 .boton.pequeno svg.icono, .insignia svg.icono, .chip svg.icono, .menu-flotante svg.icono { width: var(--icono-sm); height: var(--icono-sm); }
 h2 > svg.icono, h3 > svg.icono { width: var(--icono-md); height: var(--icono-md); vertical-align: -3px; color: var(--acento); margin-right: var(--esp-1); }
 
-/* Barra lateral y navegación (como la de la web: hundida, activo con barra de marca) */
-.lateral { background: var(--hundido); border-right: 1px solid var(--borde); position: sticky; }
-.lateral::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--franja); }
-.marca b { font-family: var(--font-heading); font-weight: var(--font-weight-semibold); letter-spacing: 0.01em; }
-nav a { color: var(--texto-2); border-radius: var(--radio-sm); padding: var(--esp-2) var(--esp-3); min-height: var(--toque); position: relative;
-  transition: background-color var(--dur-rapida) var(--curva), color var(--dur-rapida) var(--curva); }
-nav a:hover { background: var(--flotar); color: var(--texto); }
-nav a.activo { background: var(--acento-suave); color: var(--texto); font-weight: var(--font-weight-semibold); }
-nav a.activo::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: var(--radio-pildora); background: var(--marca); }
-nav a.activo svg.icono { color: var(--acento); }
+/* Foco de la barra lateral: naranja de decisión (igual que la web). */
+.lateral a:focus-visible, .lateral button:focus-visible {
+  outline: 2px solid var(--color-tone); outline-offset: 2px;
+}
 
 /* Contenido: ancho de lectura y cabeceras */
 main { max-width: var(--ancho-contenido); margin-inline: auto; padding: var(--esp-8) var(--esp-10) var(--esp-10); }
@@ -960,10 +1089,30 @@ dialog:has(.asistente-crear) { width: min(880px, 96vw); }
 /* Móvil: navegación como barra desplazable de iconos + texto, sin desbordes */
 @media (max-width: 820px) {
   main { padding: var(--esp-5) var(--esp-4) var(--esp-10); }
-  .lateral { padding: var(--esp-3); gap: var(--esp-2); border-right: 0; border-bottom: 1px solid var(--borde); }
-  nav { flex-wrap: nowrap; overflow-x: auto; gap: var(--esp-1); scrollbar-width: thin; }
-  nav a { flex: none; white-space: nowrap; padding: var(--esp-2) var(--esp-3); }
-  nav a.activo::before { left: 10px; right: 10px; top: auto; bottom: 2px; width: auto; height: 3px; }
+  .lateral {
+    position: static; height: auto; overflow: visible; gap: var(--esp-2); padding: 0;
+    border-right: 0; border-bottom: 1px solid var(--lateral-hairline); box-shadow: none;
+    background: var(--color-depth);
+  }
+  .lateral > .marca {
+    grid-template-columns: auto minmax(0, 1fr); min-height: 0; padding: var(--esp-3);
+  }
+  .plegar-lateral { display: none; }
+  .marco.lateral-colapsado > .lateral > .marca {
+    grid-template-columns: auto minmax(0, 1fr); padding: var(--esp-3); justify-items: stretch;
+  }
+  .marco.lateral-colapsado .marca-nombre, .marco.lateral-colapsado .marca-logo { display: block; }
+  .marco.lateral-colapsado .nav-texto, .marco.lateral-colapsado .marca-version {
+    position: static; width: auto; height: auto; margin: 0; clip: auto; overflow: visible; white-space: nowrap;
+  }
+  .marco.lateral-colapsado #navegacion a {
+    justify-content: flex-start; gap: 0.75rem; width: auto; min-height: 0; padding: var(--esp-2) var(--esp-3);
+  }
+  #navegacion {
+    flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: var(--esp-1);
+    padding: 0 var(--esp-3) var(--esp-3); scrollbar-width: thin;
+  }
+  #navegacion a { flex: none; white-space: nowrap; padding: var(--esp-2) var(--esp-3); }
   .pie-lateral { display: none; }
   .visor-web-cuerpo { grid-template-columns: minmax(0, 1fr); }
   .visor-web-cuerpo .ide-arbol { max-height: 30vh; overflow: auto; border-right: 0; border-bottom: 1px solid var(--borde); }
@@ -1187,10 +1336,11 @@ main:has(.revision) { max-width: none; padding: var(--esp-4) var(--esp-6); }
 .revision-doc { flex: 1 1 auto; overflow: auto; margin: 0; padding: var(--esp-4) var(--esp-6); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-body); font-size: var(--font-size-md); line-height: var(--line-height-relaxed); color: var(--texto); outline: none; }
 .revision-doc::selection, .revision-doc *::selection { background: var(--acento-suave); }
 .revision-pista { margin: 0; padding: var(--esp-2) var(--esp-4); border-top: 1px solid var(--borde); font-size: var(--font-size-xs); }
-.marca { display: inline; color: inherit; border-radius: 3px; padding: 1px 0; cursor: pointer; }
-.marca-resaltado { background: var(--aviso-suave); box-shadow: inset 0 -2px 0 var(--aviso); }
-.marca-nota { background: var(--acento-suave); box-shadow: inset 0 -2px 0 var(--acento); }
-.marca.destacada, .revision-nota.destacada { outline: 2px solid var(--acento); outline-offset: 2px; }
+/* Solo <mark class="marca"> de revisión — no pisar .marca del lateral */
+mark.marca { display: inline; color: inherit; border-radius: 3px; padding: 1px 0; cursor: pointer; }
+mark.marca-resaltado { background: var(--aviso-suave); box-shadow: inset 0 -2px 0 var(--aviso); }
+mark.marca-nota { background: var(--acento-suave); box-shadow: inset 0 -2px 0 var(--acento); }
+mark.marca.destacada, .revision-nota.destacada { outline: 2px solid var(--acento); outline-offset: 2px; }
 .revision-menu { position: absolute; z-index: 20; display: flex; gap: 4px; padding: 4px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie-2); box-shadow: var(--sombra-flotante); }
 .revision-menu[hidden], .revision-flotante[hidden] { display: none; }
 .revision-flotante { position: absolute; z-index: 21; width: min(36rem, calc(100% - 16px)); display: flex; flex-direction: column; gap: var(--esp-2); padding: var(--esp-3); border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie-2); box-shadow: var(--sombra-dialogo); max-height: 70vh; overflow: auto; }

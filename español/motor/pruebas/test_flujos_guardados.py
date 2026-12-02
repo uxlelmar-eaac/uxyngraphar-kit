@@ -74,7 +74,9 @@ class TestNavegacionDelPanel(unittest.TestCase):
         from pathlib import Path
         web = Path(__file__).resolve().parents[1] / "web"
         html = (web / "index.html").read_text(encoding="utf-8")
-        self.assertIn('href="#/flujos" data-seccion="flujos" data-icono="flujos">Flujos</a>', html)
+        self.assertIn('href="#/flujos" data-seccion="flujos" data-icono="flujos"', html)
+        self.assertIn('class="nav-texto">Flujos</span>', html)
+        self.assertIn('id="plegar-lateral"', html)
         # El ítem va entre Proyectos y Mercado, visible en el menú principal.
         self.assertLess(html.index('href="#/proyectos"'), html.index('href="#/flujos"'))
         self.assertLess(html.index('href="#/flujos"'), html.index('href="#/catalogo"'))
