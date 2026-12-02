@@ -26,6 +26,12 @@ ignore = [
 "español/sistemas-de-gobernanza/*/pruebas/*" = ["S", "PLW", "PLR", "B", "E741"]
 "español/motor/distribucion/arranque*.py" = ["UP", "F403", "F405"]   # sintaxis de Python 3.6; el instalador se publica concatenado (import *)
 "español/motor/distribucion/accesos.py" = ["UP"]
+"español/motor/distribucion/publicar.py" = ["E402", "F401", "F403", "F405"]  # shim con path bootstrap
+# Split modules/fachadas: imports tardíos anti-ciclo y reexportes; copias 3.6 del instalador
+# F821/F811: piezas partidas rellenan símbolos con globals().update / imports tardíos (ruff no lo ve)
+"español/motor/modules/**" = ["E402", "F401", "F403", "F405", "F811", "F821", "UP"]
+"español/motor/fachadas/**" = ["E402", "F401", "F403", "F405"]
+"español/motor/*.py" = ["E402", "F401", "F403", "F405"]  # shims de API plana en la raíz del motor
 
 [tool.mypy]
 python_version = "3.10"

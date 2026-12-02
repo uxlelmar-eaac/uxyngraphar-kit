@@ -519,7 +519,8 @@ class PruebasProgramado(ConGitHubFalso):
                 rg.guardar("general", "https://github.com/yo/respaldo", TOKEN, "cambio")
                 self.assertTrue(rg.lanzar_en_fondo())
                 self.assertIn("si-toca", popen.call_args[0][0])
-                self.assertTrue(str(popen.call_args[0][0][1]).endswith("motor/uxyngraphar.py"))
+                self.assertEqual(Path(popen.call_args[0][0][1]).name, "uxyngraphar.py")
+                self.assertEqual(Path(popen.call_args[0][0][1]).parent.name, "motor")
         finally:
             if antes is not None:
                 os.environ["UXYNGRAPHAR_SIN_RESPALDO_AUTO"] = antes
