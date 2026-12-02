@@ -76,10 +76,11 @@ El sistema de referencia es `arquitectura-monolitica-por-capas` (en el servidor:
 
 ```
 mi-repo/
-  AGENTES.md                       bloque generado: cuándo mirar los sistemas
+  AGENTES.md                       bloque generado: protocolo de entrada antes de tocar código
   .uxyngraphar/
     INDICE.md                      sistemas instalados, frases de activación y problemas que cubren (generado)
-    FLUJO.json                     cómo trabaja el agente (lo decide una persona)
+    FLUJO.json                     flujo activo del agente (lo decide una persona)
+    flujos/                        presets nombrados del proyecto (opcional)
     sistemas-de-gobernanza/                      sistemas instalados (inmutables)
       arquitectura-monolitica-por-capas/  readme.uxyn.md  sistema.uxyn.md  memorias.uxyn.md  limites.uxyn.md  permisos.uxyn.md  proceso/  skills/  …  integridad.uxyn.json
     trabajo/                       el trabajo del proyecto
@@ -88,8 +89,9 @@ mi-repo/
       instrucciones-aprobadas/instrucciones/pendientes/INS-20261105-landing.md
 ```
 
-Ningún sistema actúa solo: el agente los usa cuando el pedido dice «usa el sistema X» / «sigue el protocolo X» o cuando
-`FLUJO.json` lo indica. Entonces sigue el bloque de entrada del README del sistema: integridad, `sistema.uxyn.md` (si el pedido
+El agente **pasa primero** por `INDICE.md` y `FLUJO.json` (y los presets de `flujos/` si hay). Prioridad: sistemas
+nombrados en el pedido («usa el sistema X» / «sigue el protocolo X»); si no, el modo del flujo activo; en `manual` (u
+ambigüedad) pregunta. Entonces sigue el bloque de entrada del README del sistema: integridad, `sistema.uxyn.md` (si el pedido
 está fuera de alcance, deriva), las memorias (`memorias.uxyn.md` y las vigentes del proyecto), `limites.uxyn.md` y `permisos.uxyn.md`, las fases de `proceso/` en orden y las skills que cada fase cita.
 
 ## El panel
@@ -110,7 +112,8 @@ está fuera de alcance, deriva), las memorias (`memorias.uxyn.md` y las vigentes
   (GET: vista, `papelera`, `avisos`; POST: `carpeta`, `mover`, `eliminar`, `restaurar`, `vaciar`,
   `duplicar`, `renombrar`).
 - **Proyectos**: añade carpetas con el explorador. En cada proyecto: instalar, actualizar, reparar o
-  quitar sistemas; memorias; flujo del asistente; revisión. Los **flujos guardados** se abren desde aquí.
+  quitar sistemas; memorias; flujo del asistente (activo + **presets** en `.uxyngraphar/flujos/`); revisión.
+  Los **flujos guardados** de la casa (reutilizables entre proyectos) se abren desde aquí.
 - **Mercado**: busca sistemas publicados en el servidor, tráelos e instálalos.
 - **Cuenta**: herramienta y sesión, conexiones (agentes IDE y respaldo en GitHub de tus sistemas y flujos), borradores web y logs del panel.
 - **Proyecto**: interruptor «Subir uxyngraphar a git» (bloque marcado en `.gitignore`; `uxyngraphar git`).
@@ -163,6 +166,8 @@ python3 motor/uxyngraphar.py validar --completitud   # piezas de cada sistema y 
 python3 motor/uxyngraphar.py instalar secretos-y-credenciales instrucciones-aprobadas --repo ../mi-app --base instrucciones-aprobadas
 python3 motor/uxyngraphar.py andamiar arquitectura-monolitica-por-capas modulo-servidor --nombre orders --repo ../mi-app   # simula; --aplicar crea
 python3 motor/uxyngraphar.py flujo --repo ../mi-app --modo leer_por_defecto --leer secretos-y-credenciales
+python3 motor/uxyngraphar.py flujo guardar-como "Desarrollo" --repo ../mi-app   # preset del proyecto
+python3 motor/uxyngraphar.py flujo activar desarrollo --repo ../mi-app         # escribe FLUJO.json activo
 python3 motor/uxyngraphar.py proyectos agregar ../mi-app ../otra-app   # proyectos que gestiona el panel
 python3 motor/uxyngraphar.py flujos-guardados guardar "API con revisión" --repo ../mi-app
 python3 motor/uxyngraphar.py flujos-guardados aplicar api-con-revision ../otra-app

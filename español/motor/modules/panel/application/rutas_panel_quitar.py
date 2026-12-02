@@ -30,6 +30,9 @@ ERRORES_CONFLICTO = (transaccion.ProyectoOcupado,)
 # Rutas POST que cambian algo y van al registro de auditoría (M-11): ruta → nombre de la acción.
 AUDITADAS = {"/api/repo/instalar": "instalar", "/api/sistemas/traer": "traer del servidor", "/api/repo/actualizar": "actualizar", "/api/repo/quitar": "quitar",
              "/api/repo/desinstalar": "retirar", "/api/repo/flujo": "flujo",
+             "/api/repo/flujo/presets/guardar": "guardar preset de flujo",
+             "/api/repo/flujo/presets/activar": "activar preset de flujo",
+             "/api/repo/flujo/presets/borrar": "borrar preset de flujo",
              "/api/repo/deshacer": "deshacer", "/api/repo/nomenclatura": "nomenclatura migrar",
              "/api/repo/integracion": "integración de verificar", "/api/grupos/actualizar": "actualizar grupo",
              "/api/repo/memorias/nueva": "nueva memoria", "/api/repo/memorias/aprobar": "aprobar memoria",

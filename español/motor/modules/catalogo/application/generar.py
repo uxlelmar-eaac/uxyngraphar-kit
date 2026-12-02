@@ -5,6 +5,9 @@ Codex y otros, AGENTS.md) y no se puede confiar en que siga un puntero a otro ar
 from __future__ import annotations
 
 import json
+import re
+import time
+import unicodedata
 from pathlib import Path
 
 import especificacion as esp
@@ -19,23 +22,30 @@ OPCIONALES = (".github/copilot-instructions.md", "GEMINI.md")
 _R = base.CARPETA_RAIZ
 _S = base.CARPETA_SISTEMAS_DE_GOBERNANZA
 _T = base.CARPETA_TRABAJO
+CARPETA_FLUJOS_PROYECTO = f"{_R}/flujos"
+_ID_PRESET = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+FORMATO_PRESET = 1
 
 BLOQUE = f"""{INICIO}
 ## uxyngraphar — sistemas de gobernanza
 
-Este proyecto tiene sistemas de gobernanza en `{_R}/` (índice: `{_R}/INDICE.md`). La persona decide cómo trabajas en `{_R}/FLUJO.json`. Rutas relativas a la carpeta de este archivo.
+Este proyecto tiene gobernanza en `{_R}/` (índice: `{_R}/INDICE.md`). **Antes de editar código del proyecto**, pasa por este protocolo. Rutas relativas a la carpeta de este archivo.
 
-1. **No leas ni apliques ningún sistema** salvo que el pedido diga «usa el sistema de gobernanza <frase>», «usa el sistema <frase>» o «sigue el protocolo <frase>» (frases en `INDICE.md`) o que `FLUJO.json` lo indique. Lee `FLUJO.json` al empezar cada pedido:
-   - `manual`: solo sistemas nombrados en el pedido.
-   - `leer_por_defecto`: lee el `readme.uxyn.md` de esos sistemas en cada pedido; aplica solo los nombrados.
-   - `trabajar_con`: ese es el sistema base: aplícalo en **cada** pedido aunque no lo nombre; si el pedido nombra otros, aplícalos también.
-   - `secuencia`: recorre esos sistemas en orden.
-2. **Al activar un sistema `<id>`:** ejecuta `python3 {_S}/<id>/scripts/comun/verificar-integridad.py`; si falla, detente y avisa. Luego lee `{_S}/<id>/readme.uxyn.md`: dice en qué orden leer su alcance (`sistema.uxyn.md`), sus memorias (`memorias.uxyn.md` y `scripts/comun/memorias.py listar`), sus límites y permisos (`limites.uxyn.md` y `permisos.uxyn.md`), su proceso por fases y sus skills. Si el pedido cae fuera de su alcance, dilo y no lo resuelvas con ese sistema. Ejecuta sus `verificaciones` antes de terminar.
+1. **Entrada obligatoria (cada pedido):** lee `{_R}/INDICE.md`, `{_R}/FLUJO.json` y, si existe, lista `{_R}/flujos/` (presets del proyecto). No empieces a desarrollar hasta saber qué sistemas aplican.
+2. **Qué aplicar (prioridad):**
+   - Si el pedido nombra un sistema o protocolo («usa el sistema de gobernanza <frase>», «usa el sistema <frase>», «sigue el protocolo <frase>»; frases en `INDICE.md`), **activa esos** aunque el flujo diga otra cosa.
+   - Si no nombra ninguno, sigue el modo de `FLUJO.json`:
+     - `trabajar_con`: ese es el sistema base: aplícalo en **cada** pedido aunque no lo nombre; si el pedido nombra otros, aplícalos también.
+     - `secuencia`: recorre esos sistemas en orden.
+     - `leer_por_defecto`: lee el `readme.uxyn.md` de esos sistemas en cada pedido; aplica solo los nombrados (y pregunta si el pedido pide trabajo sin nombrar ninguno).
+     - `manual`: **no inventes un sistema ni codifiques a ciegas.** Pregunta qué sistema o preset usar (recomienda con base en `INDICE.md` y en `{_R}/flujos/`); solo continúa sin gobernanza si la persona lo autoriza de forma explícita en ese pedido.
+   - Si hay varios presets en `{_R}/flujos/` y no está claro, o el pedido pide cambiar de flujo: lista, recomienda, pregunta activar / guardar el actual / quitar. **No escribas** `FLUJO.json` ni `{_R}/flujos/` tú: indica el comando (`uxyngraphar flujo …`) o el panel; lo decide la persona.
+3. **Al activar un sistema `<id>`:** ejecuta `python3 {_S}/<id>/scripts/comun/verificar-integridad.py`; si falla, detente y avisa. Luego lee `{_S}/<id>/readme.uxyn.md`: dice en qué orden leer su alcance (`sistema.uxyn.md`), sus memorias (`memorias.uxyn.md` y `scripts/comun/memorias.py listar`), sus límites y permisos (`limites.uxyn.md` y `permisos.uxyn.md`), su proceso por fases y sus skills. Si el pedido cae fuera de su alcance, dilo y no lo resuelvas con ese sistema. Ejecuta sus `verificaciones` antes de terminar.
    - **Memorias del proyecto** (`{_T}/<id>/memorias/`): aplica las vigentes; lo que valga la pena recordar, propónlo con `memorias.py nueva` (queda «propuesta»). Nunca las apruebes ni las archives: eso lo hace la persona.
-3. **Escribe solo en `{_T}/<id>/`** de los sistemas activos. Nunca crees, edites ni borres nada en `{_S}/`, `{_R}/FLUJO.json`, `{_R}/INDICE.md` ni los `ajustes.json` de `{_T}/`: son de la persona y del panel.
+4. **Escribe solo en `{_T}/<id>/`** de los sistemas activos. Nunca crees, edites ni borres nada en `{_S}/`, `{_R}/FLUJO.json`, `{_R}/flujos/`, `{_R}/INDICE.md` ni los `ajustes.json` de `{_T}/`: son de la persona y del panel.
    - **Si un sistema falla o se queda corto, no lo edites:** escribe una propuesta de mejora con `python3 {_S}/<id>/scripts/comun/mejoras.py nueva …` (o, si ese sistema no trae `mejoras.py`, un `PMS-AAAAMMDD-<slug>.md` en `{_T}/<id>/propuestas-de-mejora/`) y di a la persona que la envíe al autor con `uxyngraphar reportar <id> --mejora <PMS-…>`. Puede llevar un diff de archivos del sistema, nunca código del proyecto.
-4. **Lo que decide una persona lo ejecuta una persona.** Nunca ejecutes las acciones de «Solo una persona» del `permisos.uxyn.md` de cada sistema ni uses `--humano` ni `UXYNGRAPHAR_HUMANO`: deja la ficha lista y di qué comando debe ejecutar la persona.
-5. **Si dos sistemas activos se contradicen, detente y pregunta.**
+5. **Lo que decide una persona lo ejecuta una persona.** Nunca ejecutes las acciones de «Solo una persona» del `permisos.uxyn.md` de cada sistema ni uses `--humano` ni `UXYNGRAPHAR_HUMANO`: deja la ficha lista y di qué comando debe ejecutar la persona.
+6. **Si dos sistemas activos se contradicen, detente y pregunta.**
 {{extra}}{FIN}
 """
 
@@ -44,7 +54,7 @@ def bloque(manifiestos: list[dict] | None = None) -> str:
     """Bloque de AGENTES.md; los sistemas con «al_activar_sistema» añaden un paso a cada activación."""
     pasos = [f"   - `python3 {base.CARPETA_SISTEMAS_DE_GOBERNANZA}/{m['id']}/{m['al_activar_sistema']}` ({m['id']})"
              for m in manifiestos or [] if m.get("al_activar_sistema")]
-    extra = ("6. **Con cada sistema `<id>` que actives**, ejecuta también (sustituye `{id}`) y sigue lo que indique:\n"
+    extra = ("7. **Con cada sistema `<id>` que actives**, ejecuta también (sustituye `{id}`) y sigue lo que indique:\n"
              + "\n".join(pasos) + "\n") if pasos else ""
     return BLOQUE.replace("{extra}", extra)
 
@@ -68,8 +78,11 @@ def instalados(raiz_app: Path) -> list[dict]:
 def indice(raiz_app: Path) -> Path:
     sistemas = instalados(raiz_app)
     lineas = ["# uxyngraphar — sistemas instalados", "",
-              "Generado por el motor; no editar. Cada sistema de gobernanza se activa con «usa el sistema <frase>» (o «usa el sistema de gobernanza <frase>») o «sigue el protocolo <frase>».",
-              "Sistemas: `sistemas-de-gobernanza/<id>/`. Trabajo de cada sistema: `trabajo/<id>/` (memorias del proyecto en `trabajo/<id>/memorias/`). Flujo del agente: `FLUJO.json`.", ""]
+              "Generado por el motor; no editar. El agente lee este índice y `FLUJO.json` antes de tocar código. "
+              "Cada sistema se activa con «usa el sistema <frase>» (o «usa el sistema de gobernanza <frase>») o «sigue el protocolo <frase>», "
+              "o porque el flujo activo lo indica.",
+              "Sistemas: `sistemas-de-gobernanza/<id>/`. Trabajo: `trabajo/<id>/` (memorias en `trabajo/<id>/memorias/`). "
+              "Flujo activo: `FLUJO.json`. Presets del proyecto: `flujos/`.", ""]
     if not sistemas:
         lineas.append("(sin sistemas instalados)")
     else:
@@ -136,18 +149,142 @@ def flujo_inicial(raiz_app: Path) -> Path:
 
 
 def leer_flujo(raiz_app: Path) -> dict:
-    return json.loads(ruta_flujo(raiz_app).read_text(encoding="utf-8"))
+    datos = json.loads(ruta_flujo(raiz_app).read_text(encoding="utf-8"))
+    if "preset" not in datos:
+        datos["preset"] = None
+    return datos
 
 
 def guardar_flujo(raiz_app: Path, flujo: dict) -> list[str]:
-    """Guarda FLUJO.json si valida contra los sistemas instalados; devuelve los errores (vacío = guardado)."""
-    errores = esp.validar_flujo(flujo, {m["id"] for m in instalados(raiz_app)})
+    """Guarda FLUJO.json si valida contra los sistemas instalados; devuelve los errores (vacío = guardado).
+
+    Si el dict no trae «preset», se pone a null: un guardado del activo (panel/CLI) deja de apuntar a un preset.
+    «activar_flujo_proyecto» sí envía «preset».
+    """
+    limpio = {**esp.FLUJO_INICIAL, **flujo}
+    if "preset" not in flujo:
+        limpio["preset"] = None
+    errores = esp.validar_flujo(limpio, {m["id"] for m in instalados(raiz_app)})
     if not errores:
         ruta = ruta_flujo(raiz_app)
         ruta.parent.mkdir(parents=True, exist_ok=True)
-        ruta.write_text(json.dumps(flujo, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        ruta.write_text(json.dumps(limpio, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         registrar_huella_flujo(raiz_app)
     return errores
+
+
+def carpeta_flujos_proyecto(raiz_app: Path) -> Path:
+    return Path(raiz_app) / CARPETA_FLUJOS_PROYECTO
+
+
+def _slug_preset(nombre: str) -> str:
+    plano = unicodedata.normalize("NFKD", nombre).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", plano).strip("-")[:60] or "flujo"
+
+
+def _ruta_preset(raiz_app: Path, fid: str) -> Path:
+    if not _ID_PRESET.match(str(fid or "")):
+        raise ValueError(f"preset de flujo no válido: «{fid}»")
+    return carpeta_flujos_proyecto(raiz_app) / f"{fid}.json"
+
+
+def _id_preset_libre(raiz_app: Path, nombre: str, propio: str | None = None) -> str:
+    base_id, n = _slug_preset(nombre), 1
+    fid = base_id
+    while _ruta_preset(raiz_app, fid).is_file() and fid != propio:
+        n += 1
+        fid = f"{base_id}-{n}"
+    return fid
+
+
+def validar_preset_proyecto(datos: dict, instalados_ids: set[str] | None = None) -> list[str]:
+    errores = []
+    if not isinstance(datos, dict):
+        return ["el preset debe ser un objeto JSON"]
+    if not str(datos.get("nombre") or "").strip():
+        errores.append("ponle un nombre al preset")
+    sistemas = datos.get("sistemas")
+    if not isinstance(sistemas, list) or not all(isinstance(p, str) for p in sistemas):
+        return errores + ["sistemas: lista de ids"]
+    if instalados_ids is not None:
+        faltan = sorted(set(sistemas) - instalados_ids)
+        if faltan:
+            errores.append("sistemas no instalados: " + ", ".join(faltan))
+    errores += esp.validar_flujo(datos.get("flujo"), set(sistemas) if instalados_ids is None else instalados_ids)
+    return errores
+
+
+def listar_flujos_proyecto(raiz_app: Path) -> list[dict]:
+    carpeta = carpeta_flujos_proyecto(raiz_app)
+    salida = []
+    for ruta in sorted(carpeta.glob("*.json")) if carpeta.is_dir() else []:
+        try:
+            datos = json.loads(ruta.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(datos, dict):
+            salida.append({"id": ruta.stem, **datos})
+    activo = None
+    if ruta_flujo(raiz_app).is_file():
+        activo = leer_flujo(raiz_app).get("preset")
+    for f in salida:
+        f["activo"] = f["id"] == activo
+    return sorted(salida, key=lambda f: (str(f.get("nombre", "")).lower(), f["id"]))
+
+
+def leer_flujo_proyecto(raiz_app: Path, fid: str) -> dict:
+    ruta = _ruta_preset(raiz_app, fid)
+    if not ruta.is_file():
+        raise FileNotFoundError(f"no existe el preset de flujo «{fid}»")
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    return {"id": fid, **datos}
+
+
+def guardar_flujo_proyecto(raiz_app: Path, nombre: str, descripcion: str = "", fid: str | None = None) -> str:
+    """Guarda el FLUJO.json activo (y los sistemas instalados) como preset del proyecto. Devuelve el id."""
+    flujo_inicial(raiz_app)
+    ids = [m["id"] for m in instalados(raiz_app)]
+    flujo = {k: v for k, v in leer_flujo(raiz_app).items() if k != "preset"}
+    limpio = {"formato": FORMATO_PRESET, "nombre": str(nombre or "").strip(),
+              "descripcion": str(descripcion or "").strip(), "sistemas": ids,
+              "flujo": {**esp.FLUJO_INICIAL, **flujo, "preset": None},
+              "actualizado": time.strftime("%Y-%m-%d %H:%M")}
+    errores = validar_preset_proyecto(limpio, set(ids))
+    if errores:
+        raise ValueError("; ".join(errores))
+    if fid:
+        _ruta_preset(raiz_app, fid)
+    nuevo_id = fid or _id_preset_libre(raiz_app, limpio["nombre"])
+    ruta = _ruta_preset(raiz_app, nuevo_id)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(limpio, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return nuevo_id
+
+
+def activar_flujo_proyecto(raiz_app: Path, fid: str) -> dict:
+    """Copia el flujo del preset a FLUJO.json y marca «preset». Devuelve el flujo activo."""
+    datos = leer_flujo_proyecto(raiz_app, fid)
+    ids_instalados = {m["id"] for m in instalados(raiz_app)}
+    faltan = sorted(set(datos.get("sistemas") or []) - ids_instalados)
+    if faltan:
+        raise ValueError("faltan sistemas instalados para este preset: " + ", ".join(faltan))
+    activo = {**esp.FLUJO_INICIAL, **(datos.get("flujo") or {}), "preset": fid}
+    errores = guardar_flujo(raiz_app, activo)
+    if errores:
+        raise ValueError("; ".join(errores))
+    return leer_flujo(raiz_app)
+
+
+def borrar_flujo_proyecto(raiz_app: Path, fid: str) -> None:
+    ruta = _ruta_preset(raiz_app, fid)
+    if not ruta.is_file():
+        raise FileNotFoundError(f"no existe el preset de flujo «{fid}»")
+    ruta.unlink()
+    if ruta_flujo(raiz_app).is_file():
+        flujo = leer_flujo(raiz_app)
+        if flujo.get("preset") == fid:
+            flujo["preset"] = None
+            guardar_flujo(raiz_app, flujo)
 
 
 def registrar_huella_flujo(raiz_app: Path) -> None:

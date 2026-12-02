@@ -11,7 +11,8 @@ Validadores: [`especificacion.py`](../fachadas/catalogo/especificacion.py) (sist
   AGENTES.md · AGENTS.md · CLAUDE.md   el mismo bloque generado entre <!-- uxyngraphar:inicio --> y <!-- uxyngraphar:fin -->
   uxyngraphar/                    todo uxyngraphar en una sola carpeta
     INDICE.md                     generado por el motor
-    FLUJO.json                    lo edita solo una persona
+    FLUJO.json                    lo edita solo una persona (activo)
+    flujos/                       presets nombrados del proyecto (opcional)
     sistemas-de-gobernanza/<id>/                un sistema (inmutable; lo escribe solo el motor)
     trabajo/<id>/                 trabajo de cada sistema (editable)
       ajustes.json                opcional: sobrescribe «ajustes» del manifiesto
@@ -237,27 +238,35 @@ más de 50 MB descomprimido, y lo valida como construido. La sha256 del zip es l
 ## 5. `FLUJO.json`
 
 ```json
-{"formato": 1, "modo": "manual", "leer_por_defecto": [], "trabajar_con": null, "secuencia": [], "conflictos": "preguntar"}
+{"formato": 1, "modo": "manual", "leer_por_defecto": [], "trabajar_con": null, "secuencia": [], "conflictos": "preguntar", "preset": null}
 ```
+
+Con uxyngraphar instalado, el agente **lee `INDICE.md`, `FLUJO.json` y los presets de `.uxyngraphar/flujos/` antes de editar código del proyecto**.
 
 | Modo | Comportamiento del agente |
 |------|---------------------------|
-| `manual` | Solo usa sistemas nombrados en el pedido. |
-| `leer_por_defecto` | En cada pedido lee el `readme.uxyn.md` de `leer_por_defecto`; aplica solo los nombrados. |
+| `manual` | Si el pedido no nombra un sistema, **pregunta** qué sistema o preset usar (recomienda; no inventa). Solo continúa sin gobernanza si la persona lo autoriza de forma explícita en ese pedido. |
+| `leer_por_defecto` | En cada pedido lee el `readme.uxyn.md` de `leer_por_defecto`; aplica solo los nombrados. Si el pedido pide trabajo sin nombrar ninguno, pregunta. |
 | `trabajar_con` | Sistema base: aplica `trabajar_con` en cada pedido aunque no lo nombre, y además los que el pedido nombre; también lee `leer_por_defecto`. Se fija al instalar con `--base <id>`. |
 | `secuencia` | Recorre `secuencia` en orden (cada sistema con su `readme.uxyn.md` y sus verificaciones); también lee `leer_por_defecto`. |
 
-- Un sistema nombrado en el pedido siempre se aplica, sea cual sea el modo.
+- **Prioridad:** un sistema nombrado en el pedido siempre se aplica, sea cual sea el modo; si no hay nombre, manda el flujo activo.
+- `preset`: id del preset de `.uxyngraphar/flujos/` materializado en el activo, o `null` (informativo; lo escribe `flujo activar`).
 - `conflictos: "preguntar"`: si dos sistemas activos se contradicen, el agente se detiene y pregunta.
 - Todo id citado debe estar instalado.
+- El agente **no escribe** `FLUJO.json` ni `.uxyngraphar/flujos/`: lo hace la persona (CLI/panel).
 
-### 5.1 Flujos publicados
+### 5.1 Presets del proyecto
+
+`.uxyngraphar/flujos/<id>.json` guarda varios flujos en el mismo repo (nombre, descripción, sistemas, `flujo` anidado). Comandos: `uxyngraphar flujo listar-presets`, `guardar-como NOMBRE`, `activar ID`, `borrar ID`. Activar copia el `flujo` del preset a `FLUJO.json` y pone `preset`. Distinto de los **flujos guardados** de la casa (`~/.uxyngraphar/flujos/`, comando `flujos-guardados`), que son plantillas entre proyectos.
+
+### 5.2 Flujos publicados
 
 Un flujo guardado (`uxyngraphar flujos-guardados guardar`) se publica en el Mercado con `uxyngraphar flujos-guardados publicar <id>` si todos sus sistemas están publicados; viaja solo su nombre, descripción, sistemas (`editor/id`) y `FLUJO.json`. Otros lo traen con `flujos-guardados traer <editor>/<flujo>` (trae también sus sistemas) y lo valoran con estrellas y comentarios, como los sistemas.
 
 ## 6. Activación
 
-El agente activa un sistema cuando el pedido contiene «usa el sistema de gobernanza <frase>», «usa el sistema <frase>» o «sigue el protocolo <frase>», con `<frase>` en `activacion`, o cuando `FLUJO.json` lo indica. El bloque de entrada del README, generado desde el manifiesto, fija el orden:
+El agente activa un sistema cuando el pedido contiene «usa el sistema de gobernanza <frase>», «usa el sistema <frase>» o «sigue el protocolo <frase>», con `<frase>` en `activacion`, o cuando `FLUJO.json` lo indica tras la entrada obligatoria. El bloque de entrada del README, generado desde el manifiesto, fija el orden:
 
 1. `python3 .uxyngraphar/sistemas-de-gobernanza/<id>/scripts/comun/verificar-integridad.py` → si falla, detenerse y avisar.
 2. Leer `sistema.uxyn.md`: si el pedido cae en «Fuera de alcance», decirlo y proponer el sistema indicado.

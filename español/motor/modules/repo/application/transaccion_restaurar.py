@@ -30,6 +30,19 @@ MANIFIESTO = "transaccion.json"
 CANDADO = ".bloqueo"
 _hilo = threading.local()   # por hilo: el panel atiende cada pedido en su propio hilo
 
+
+def carpeta_respaldos(raiz_app: Path) -> Path:
+    raiz_app = Path(raiz_app).resolve()
+    clave = hashlib.sha256(str(raiz_app).encode("utf-8")).hexdigest()[:12]
+    return casa.carpeta() / "respaldos" / "proyectos" / f"{raiz_app.name}-{clave}"
+
+
+# Circular controlado: transaccion.py importa este módulo al final, cuando ya definió estas piezas.
+from .transaccion import (  # noqa: E402
+    ProyectoOcupado, borrar, _copiar, elementos, huella, respaldar, guardar_flujo_bueno,
+)
+
+
 def restaurar(raiz_app: Path, respaldo: Path) -> None:
     """Deja en el proyecto exactamente lo que había al respaldar (lo que no existía, se quita)."""
     raiz_app = Path(raiz_app).resolve()

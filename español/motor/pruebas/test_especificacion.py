@@ -134,6 +134,8 @@ class TestFlujo(unittest.TestCase):
         self.assertTrue(esp.validar_flujo(dict(esp.FLUJO_INICIAL, modo="otro")))
         self.assertTrue(esp.validar_flujo(dict(esp.FLUJO_INICIAL, conflictos="ignorar")))
         self.assertTrue(esp.validar_flujo(dict(esp.FLUJO_INICIAL, secuencia=["a", "a"], modo="secuencia")))
+        self.assertEqual(esp.validar_flujo(dict(esp.FLUJO_INICIAL, preset="mi-flujo"), set()), [])
+        self.assertTrue(esp.validar_flujo(dict(esp.FLUJO_INICIAL, preset="BAD")))
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ valida `piezas.py`; el bloque de entrada del README lo genera `entrada.py`.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -29,7 +30,7 @@ MODOS = ("manual", "leer_por_defecto", "trabajar_con", "secuencia")
 CONFLICTOS = ("preguntar",)
 OBLIGATORIOS = (base.ENTRADA, base.DESCRIPCION, base.MEMORIAS, base.LIMITES, base.PERMISOS)
 FLUJO_INICIAL = {"formato": FORMATO_FLUJO, "modo": "manual", "leer_por_defecto": [], "trabajar_con": None,
-                 "secuencia": [], "conflictos": "preguntar"}
+                 "secuencia": [], "conflictos": "preguntar", "preset": None}
 
 
 def version_tupla(v: str) -> tuple[int, ...]:
@@ -178,6 +179,9 @@ def validar_flujo(flujo, instalados: set[str] | None = None) -> list[str]:
         errores.append("modo trabajar_con: falta «trabajar_con»")
     if modo == "secuencia" and not flujo.get("secuencia"):
         errores.append("modo secuencia: «secuencia» no puede estar vacía")
+    preset = flujo.get("preset")
+    if preset is not None and (not isinstance(preset, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", preset)):
+        errores.append("preset: id de preset del proyecto o null")
     if instalados is not None:
         for pid in sorted(set(citados) - instalados):
             errores.append(f"sistema no instalado: {pid}")

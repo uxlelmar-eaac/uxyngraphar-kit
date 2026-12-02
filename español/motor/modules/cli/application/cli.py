@@ -58,6 +58,8 @@ Repo (RUTA = raíz de la app; por defecto, el directorio actual):
   indice [--repo RUTA]                       regenera INDICE.md, el bloque de AGENTES.md y FLUJO.json si falta
   andamiar <id> [<variante> --nombre N] [--repo RUTA] [--aplicar]   andamiaje del sistema en el proyecto (simula; nunca sobrescribe)
   flujo [--repo RUTA] [--modo M] [--leer a,b] [--trabajar-con id|-] [--secuencia a,b]   ver o cambiar FLUJO.json (persona)
+  flujo listar-presets|guardar-como NOMBRE|activar ID|borrar ID [--repo RUTA] [--descripcion T]
+                                             presets del proyecto (.uxyngraphar/flujos/); activar escribe el FLUJO.json activo
   grupos [guardar NOMBRE RUTA…|borrar NOMBRE|actualizar NOMBRE|verificar NOMBRE|matriz NOMBRE|aplicar-flujo NOMBRE ID]
                                              repos que forman un sistema y se gestionan a la vez
   completado bash|zsh|fish|powershell        script de autocompletado (añádelo al perfil de tu shell)
@@ -125,7 +127,8 @@ def main(argv: list[str] | None = None) -> int:
     if sobrantes:
         return _no_reconocidos(p, a, sobrantes)
     accion = ("nomenclatura migrar" if a.cmd == "nomenclatura" and getattr(a, "accion", None) == "migrar" and a.aplicar
-              else "flujo" if a.cmd == "flujo" and (a.modo or a.leer or a.secuencia or a.trabajar_con)
+              else "flujo" if a.cmd == "flujo" and (a.modo or a.leer or a.secuencia or a.trabajar_con
+                                                    or getattr(a, "accion_flujo", None) in ("guardar-como", "activar", "borrar"))
               else f"git {a.accion}" if a.cmd == "git" and a.accion != "ver"
               else a.cmd if a.cmd in CAMBIAN else "")
     try:

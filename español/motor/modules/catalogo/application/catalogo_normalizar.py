@@ -17,6 +17,12 @@ import nomenclatura
 base = esp.base
 NIVELES = ("mayor", "menor", "parche")
 
+# Circular controlado: catalogo.py importa este módulo al final, cuando ya definió estas piezas.
+from .catalogo import (  # noqa: E402
+    carpeta, _escribir_manifiesto, MAX_VISTA_BINARIO, NOTA_POR_DEFECTO, IMAGENES, _sistemas,
+)
+
+
 def normalizar_extensiones(c: Path) -> bool:
     """«extensiones» como objeto y las carpetas propias sin declarar, declaradas con una frase provisional. Nunca mueve
     ni borra nada: solo reescribe el manifiesto. True si lo cambió."""

@@ -43,6 +43,12 @@ _caido_hasta = 0.0
 MARCA_COMPLETO = ".completo"
 REFERENCIA = re.compile(r"^(?:(?P<editor>[a-z0-9]+(?:-[a-z0-9]+)*)/)?(?P<id>[a-z0-9]+(?:-[a-z0-9]+)*)(?:@(?P<version>\d+\.\d+\.\d+))?$")
 
+# Circular controlado: remoto.py importa este módulo al final, cuando ya definió estas piezas.
+from .remoto import (  # noqa: E402
+    SinServidor, NoEncontrado, cache, servidor, _pedir, _json, indice, resolver,
+)
+
+
 def ficha(ref: str) -> dict:
     r = resolver(ref)
     try:

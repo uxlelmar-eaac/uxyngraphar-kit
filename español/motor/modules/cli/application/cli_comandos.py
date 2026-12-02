@@ -40,13 +40,42 @@ def _repo_inexistente(a) -> str:
 def cmd_flujo(a) -> int:
     raiz = Path(a.repo).resolve()
     generar.flujo_inicial(raiz)
+    accion = getattr(a, "accion_flujo", None) or None
+    if accion == "listar-presets":
+        presets = generar.listar_flujos_proyecto(raiz)
+        if not presets:
+            print("(sin presets de flujo en este proyecto; guarda uno con «uxyngraphar flujo guardar-como NOMBRE»)")
+            return 0
+        for p in presets:
+            marca = "*" if p.get("activo") else "-"
+            print(f"{marca}\t{p['id']}\t{p.get('nombre', '')}\t{p.get('flujo', {}).get('modo', '')}")
+        return 0
+    if accion == "guardar-como":
+        if not a.nombre_o_id:
+            raise ValueError("flujo guardar-como NOMBRE")
+        fid = generar.guardar_flujo_proyecto(raiz, a.nombre_o_id, getattr(a, "descripcion", "") or "")
+        print(fid)
+        return 0
+    if accion == "activar":
+        if not a.nombre_o_id:
+            raise ValueError("flujo activar ID")
+        flujo = generar.activar_flujo_proyecto(raiz, a.nombre_o_id)
+        print(json.dumps(flujo, ensure_ascii=False, indent=2))
+        return 0
+    if accion == "borrar":
+        if not a.nombre_o_id:
+            raise ValueError("flujo borrar ID")
+        generar.borrar_flujo_proyecto(raiz, a.nombre_o_id)
+        print(f"preset borrado: {a.nombre_o_id}")
+        return 0
     flujo = generar.leer_flujo(raiz)
     cambios = {"modo": a.modo, "leer_por_defecto": _lista(a.leer), "secuencia": _lista(a.secuencia)}
     if a.trabajar_con is not None:
         cambios["trabajar_con"] = None if a.trabajar_con == "-" else a.trabajar_con
     cambios = {k: v for k, v in cambios.items() if v is not None}
     if cambios:
-        errores = generar.guardar_flujo(raiz, {**flujo, **cambios})
+        # Cambiar el activo a mano desvincula el preset (sigue en .uxyngraphar/flujos/).
+        errores = generar.guardar_flujo(raiz, {**{k: v for k, v in flujo.items() if k != "preset"}, **cambios})
         if errores:
             print("FLUJO.json no cambió:\n  " + "\n  ".join(errores), file=sys.stderr)
             return 1

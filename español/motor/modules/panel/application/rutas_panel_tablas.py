@@ -13,6 +13,10 @@ from .rutas_panel_ayudas import (  # noqa: F401
     _estado_repo,
     _flujo_sin_escribir,
     _guardar_flujo,
+    _presets_proyecto,
+    _guardar_preset_proyecto,
+    _activar_preset_proyecto,
+    _borrar_preset_proyecto,
     _raiz,
     _retirar,
     _servidor,
@@ -87,6 +91,7 @@ GET = {
     # un proyecto
     "/api/repo/estado": _estado_repo,
     "/api/repo/flujo": lambda d: _flujo_sin_escribir(_raiz(d)),
+    "/api/repo/flujo/presets": _presets_proyecto,
     "/api/repo/respaldos": lambda d: transaccion.listar(_raiz(d)),
     "/api/repo/integracion": lambda d: __import__("integracion").estado(_raiz(d)),
     "/api/repo/memorias": lambda d: __import__("memorias_repo").listar(_raiz(d)),
@@ -181,6 +186,9 @@ POST = {
                                                 bool(d.get("con_trabajo"))),
     "/api/repo/verificar": lambda d: repo.verificar(_escribible(d)),
     "/api/repo/flujo": _guardar_flujo,
+    "/api/repo/flujo/presets/guardar": _guardar_preset_proyecto,
+    "/api/repo/flujo/presets/activar": _activar_preset_proyecto,
+    "/api/repo/flujo/presets/borrar": _borrar_preset_proyecto,
     "/api/repo/nomenclatura": lambda d: __import__("vocabulario").aplicar(_escribible(d, "migrar el vocabulario", destructiva=True)),
     "/api/repo/integracion": lambda d: _integracion(d),  # noqa: PLW0108 - _integracion se define más abajo
     "/api/repo/memorias/nueva": lambda d: {"id": __import__("memorias_repo").crear(

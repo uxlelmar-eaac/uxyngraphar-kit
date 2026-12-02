@@ -29,8 +29,8 @@ export function iconoFlujo(nombre, clase = "") {
 
 // `titulo` y `texto` los usan también otras vistas (Mis proyectos); `icono`, `tono` y `ejemplo` son de esta pieza.
 export const MODOS = {
-  manual: { titulo: "Solo cuando lo pida", texto: "El asistente usa un sistema únicamente si lo nombras en tu pedido.",
-    icono: "mano", tono: "neutro", ejemplo: "Ideal para empezar: tú decides en cada pedido." },
+  manual: { titulo: "Preguntar si no nombras", texto: "Si no nombras un sistema, el asistente pregunta cuál usar (o si autorizas trabajar sin gobernanza).",
+    icono: "mano", tono: "neutro", ejemplo: "Flexible: tú eliges en el chat o activas un preset del proyecto." },
   leer_por_defecto: { titulo: "Tenerlos presentes", texto: "Lee estos sistemas en cada pedido, pero solo aplica los que nombres.",
     icono: "ojo", tono: "bien", ejemplo: "Para que conozca tus normas sin aplicarlas siempre." },
   trabajar_con: { titulo: "Sistema base", texto: "Aplica siempre un sistema base en cada pedido, además de los que nombres.",
@@ -39,7 +39,7 @@ export const MODOS = {
     icono: "pasos", tono: "aviso", ejemplo: "Para un proceso fijo: primero esto, luego aquello." },
 };
 
-export const FLUJO_VACIO = { formato: 1, modo: "manual", leer_por_defecto: [], trabajar_con: null, secuencia: [], conflictos: "preguntar" };
+export const FLUJO_VACIO = { formato: 1, modo: "manual", leer_por_defecto: [], trabajar_con: null, secuencia: [], conflictos: "preguntar", preset: null };
 
 const titulo = (sistemas, id) => (sistemas.find((p) => p.id === id) || {}).titulo || id;
 const enumerar = (xs) => xs.length <= 1 ? (xs[0] || "") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`;
@@ -57,7 +57,7 @@ export function resumen(flujo, sistemas) {
   if (f.modo === "secuencia") return f.secuencia.length
     ? `Seguirá ${f.secuencia.length === 1 ? "un paso" : `${f.secuencia.length} pasos en orden`}: ${nombres(f.secuencia).join(" → ")}.`
     : "Aún no has añadido pasos.";
-  return "Solo usará un sistema cuando lo nombres en tu pedido.";
+  return "Si no nombras un sistema, preguntará cuál usar antes de tocar código.";
 }
 
 const nodo = (texto, { clase = "", detalle = "", icono = "", numero = null } = {}) => h("div", { class: `nodo ${clase}`.trim() },
@@ -68,7 +68,7 @@ const flecha = () => h("span", { class: "flecha" }, iconoFlujo("flecha"));
 export function diagrama(flujo, sistemas, { compacto = false } = {}) {
   const f = { ...FLUJO_VACIO, ...(flujo || {}) };
   const partes = [nodo("Tu pedido", { clase: "extremo", icono: "pedido" })];
-  if (f.modo === "manual") partes.push(flecha(), nodo("Sistemas que nombres", { detalle: "solo si los pides", icono: "mano" }));
+  if (f.modo === "manual") partes.push(flecha(), nodo("Pregunta si no nombras", { detalle: "o el sistema que pidas", icono: "mano" }));
   if (f.modo === "leer_por_defecto") partes.push(flecha(), nodo(`Tiene presentes ${f.leer_por_defecto.length}`,
     { icono: "ojo", detalle: f.leer_por_defecto.map((id) => titulo(sistemas, id)).join(", ") || "ninguno aún" }), flecha(), nodo("Aplica los que nombres", { icono: "mano" }));
   if (f.modo === "trabajar_con") partes.push(flecha(), nodo(f.trabajar_con ? titulo(sistemas, f.trabajar_con) : "Sin elegir",
@@ -132,7 +132,7 @@ export function editorFlujo(flujoInicial, sistemas, alCambiar = () => {}) {
         }, { tipo: "radio" }))));
     }
     if (f.modo === "secuencia") return editorPasos();
-    return h("p", { class: "tenue", texto: "No hace falta nada más: cuando quieras usar un sistema, nómbralo en tu pedido." });
+    return h("p", { class: "tenue", texto: "Si no nombras un sistema en el pedido, el asistente preguntará. Puedes guardar presets del proyecto más abajo." });
   }
 
   function editorPasos() {

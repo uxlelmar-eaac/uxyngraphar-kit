@@ -48,10 +48,6 @@ def borrar(ruta: Path) -> None:
             shutil.rmtree(ruta, onexc=_forzar_escritura)
         else:
             shutil.rmtree(ruta, onerror=_forzar_escritura)
-def carpeta_respaldos(raiz_app: Path) -> Path:
-    raiz_app = Path(raiz_app).resolve()
-    clave = hashlib.sha256(str(raiz_app).encode("utf-8")).hexdigest()[:12]
-    return casa.carpeta() / "respaldos" / "proyectos" / f"{raiz_app.name}-{clave}"
 def _enlazar(origen: str, destino: str) -> None:
     """Enlace duro si el sistema de archivos lo permite; si no, copia. Solo para sistemas instalados: son de solo
     lectura y el motor los sustituye por renombrado, nunca escribiendo encima, así que el respaldo conserva su contenido."""
@@ -131,5 +127,8 @@ def respaldar(raiz_app: Path, motivo: str, sistemas: list[str] | None = None) ->
              "fecha": time.strftime("%Y-%m-%dT%H:%M:%S")}
     (carpeta / MANIFIESTO).write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return carpeta
-from .transaccion_restaurar import restaurar, _cerrar, _orden, respaldos, guardados, _podar, listar, deshacer, interrumpida, ultimo, _de_este_hilo, _abandonado, ocupado, candado, transaccion, _hilo  # noqa: E402
+from .transaccion_restaurar import (  # noqa: E402
+    restaurar, _cerrar, _orden, respaldos, guardados, _podar, listar, deshacer, interrumpida, ultimo,
+    _de_este_hilo, _abandonado, ocupado, candado, transaccion, _hilo, carpeta_respaldos,
+)
 

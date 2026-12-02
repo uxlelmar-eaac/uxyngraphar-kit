@@ -1,5 +1,19 @@
 # Cambios
 
+## 1.6.10
+
+- **Gobernanza obligatoria del agente**: el bloque de `AGENTES.md` / `AGENTS.md` / `CLAUDE.md` exige leer
+  `INDICE.md`, `FLUJO.json` y los presets del proyecto **antes** de tocar código. Prioridad: sistemas nombrados en el
+  pedido; si no, el flujo activo. En modo `manual` el agente pregunta (recomienda) y solo sigue sin gobernanza con
+  autorización explícita de la persona.
+- **Presets de flujo por proyecto** (`.uxyngraphar/flujos/`): varios flujos en el mismo repo, distintos de los
+  flujos guardados de la casa. CLI `uxyngraphar flujo listar-presets|guardar-como|activar|borrar`; panel en la
+  pestaña Flujo; API `/api/repo/flujo/presets…`. Campo informativo `preset` en `FLUJO.json`. Las protecciones deny
+  de Claude cubren también `flujos/**`.
+- **Especificación y README** alineados (prioridad pedido → flujo, semántica de `manual`, presets vs flujos de casa).
+- **Importaciones rotas tras el split de módulos** (transacciones, catálogo, remoto): símbolos que el motor necesita
+  para instalar y validar vuelven a resolverse entre los módulos partidos.
+
 ## 1.6.9
 
 - **Respaldo en GitHub con repositorios privados**: ya no falla sin explicación. GitHub responde «404 Not Found» (no

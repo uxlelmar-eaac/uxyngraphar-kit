@@ -10,11 +10,13 @@ export function pestanaFlujo({ ruta, estado, ir, recargar }) {
   let cambiado = false;
   const guardarBtn = boton("Guardar cambios", guardar, { clase: "primario" });
   const editor = editorFlujo(estado.flujo, sistemas, () => { cambiado = true; });
+  const presetsNodo = h("div", { class: "pila" });
 
   async function guardar() {
     await enviar("/api/repo/flujo", { repo: ruta, flujo: editor.valor() });
     cambiado = false;
     avisar("Flujo guardado. El asistente lo usará desde su próximo pedido.");
+    await pintarPresets();
   }
 
   async function comoPlantilla() {
@@ -26,11 +28,51 @@ export function pestanaFlujo({ ruta, estado, ir, recargar }) {
     avisar("Flujo guardado en tu biblioteca");
   }
 
+  async function comoPreset() {
+    const datos = await pedirDatos({ titulo: "Guardar preset de este proyecto", explicacion: "Queda en .uxyngraphar/flujos/ de este repo. El asistente puede recomendarte activarlo; solo tú lo activas.",
+      campos: [{ nombre: "nombre", etiqueta: "Nombre", ayuda: "Ej.: Desarrollo, Revisión", obligatorio: true }, { nombre: "descripcion", etiqueta: "Descripción (opcional)" }] });
+    if (!datos) return;
+    if (cambiado) await guardar();
+    await enviar("/api/repo/flujo/presets/guardar", { repo: ruta, ...datos });
+    avisar("Preset guardado en este proyecto");
+    await pintarPresets();
+  }
+
+  async function pintarPresets() {
+    let lista = [];
+    try { lista = await obtener("/api/repo/flujo/presets", { repo: ruta }); } catch (_) { lista = []; }
+    if (!lista.length) {
+      return vaciar(presetsNodo,
+        h("p", { class: "tenue", texto: "Aún no hay presets en este proyecto. Guarda el flujo activo para poder cambiar entre varios." }));
+    }
+    vaciar(presetsNodo, h("ul", { class: "lista" }, lista.map((p) => h("li", { class: "fila separada" },
+      h("span", {}, h("b", { texto: p.nombre || p.id }),
+        h("div", { class: "tenue", texto: `${p.id} · ${p.flujo?.modo || "?"}` })),
+      h("span", { class: "fila" },
+        p.activo ? insignia("activo", "bien") : boton("Activar", async () => {
+          if (cambiado && !(await confirmar({ titulo: "Hay cambios sin guardar", texto: "Activar un preset sustituye el flujo activo. ¿Seguir sin guardar el editor?" }))) return;
+          await enviar("/api/repo/flujo/presets/activar", { repo: ruta, id: p.id });
+          avisar(`Preset «${p.nombre || p.id}» activado`);
+          recargar();
+        }, { clase: "pequeno" }),
+        boton("Borrar", async () => {
+          if (!(await confirmar({ titulo: "Borrar preset", texto: `¿Borrar «${p.nombre || p.id}» de este proyecto?` }))) return;
+          await enviar("/api/repo/flujo/presets/borrar", { repo: ruta, id: p.id });
+          avisar("Preset borrado");
+          await pintarPresets();
+          if (p.activo) recargar();
+        }, { clase: "pequeno fantasma" })))));
+  }
+  pintarPresets().catch(() => {});
+
   return h("div", { class: "pila" },
-    h("p", { class: "tenue", texto: "Decide cómo usa el asistente de IA los sistemas de este proyecto. Solo tú lo cambias; el asistente lo lee en cada pedido." }),
+    h("p", { class: "tenue", texto: "El asistente lee este flujo en cada pedido antes de tocar código. Solo tú lo cambias (o activas un preset)." }),
     h("div", { class: "tarjeta" }, editor.nodo),
-    h("div", { class: "fila" }, guardarBtn, boton("Guardar como flujo reutilizable", comoPlantilla, { icono: "flujos" }),
+    h("div", { class: "fila" }, guardarBtn, boton("Guardar preset del proyecto", comoPreset, { icono: "flujos" }),
+      boton("Guardar como flujo reutilizable", comoPlantilla, { clase: "fantasma" }),
       h("span", { class: "espacio" }), boton("Ver mis flujos guardados", () => ir("flujos"), { clase: "fantasma" })),
+    h("div", { class: "tarjeta pila" }, h("h3", { texto: "Presets de este proyecto" }),
+      h("p", { class: "tenue", texto: "Varios flujos en .uxyngraphar/flujos/. Activar uno escribe el FLUJO.json activo." }), presetsNodo),
     !estado.sistemas.length ? h("p", { class: "tenue" }, "Consejo: instala sistemas en la pestaña «Sistemas» para poder usarlos en el flujo.",
       " ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recargar(); }, texto: "Recargar" })) : null);
 }

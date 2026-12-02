@@ -210,6 +210,11 @@ def analizador() -> argparse.ArgumentParser:
         elif nombre == "retirar":
             s.add_argument("--con-trabajo", action="store_true")
         elif nombre == "flujo":
+            s.add_argument("accion_flujo", nargs="?",
+                           choices=("listar-presets", "guardar-como", "activar", "borrar"),
+                           help="presets del proyecto en .uxyngraphar/flujos/ (sin acción: ver o editar FLUJO.json)")
+            s.add_argument("nombre_o_id", nargs="?", help="nombre (guardar-como) o id (activar|borrar)")
+            s.add_argument("--descripcion", default="", help="descripción al guardar-como")
             s.add_argument("--modo", choices=esp.MODOS)
             s.add_argument("--leer")
             s.add_argument("--trabajar-con")

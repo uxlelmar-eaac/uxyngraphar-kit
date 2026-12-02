@@ -21,6 +21,9 @@ ERRORES_USUARIO = (ValueError, FileNotFoundError, FileExistsError, PermissionErr
 ERRORES_CONFLICTO = (transaccion.ProyectoOcupado,)
 AUDITADAS = {"/api/repo/instalar": "instalar", "/api/sistemas/traer": "traer del servidor", "/api/repo/actualizar": "actualizar", "/api/repo/quitar": "quitar",
              "/api/repo/desinstalar": "retirar", "/api/repo/flujo": "flujo",
+             "/api/repo/flujo/presets/guardar": "guardar preset de flujo",
+             "/api/repo/flujo/presets/activar": "activar preset de flujo",
+             "/api/repo/flujo/presets/borrar": "borrar preset de flujo",
              "/api/repo/deshacer": "deshacer", "/api/repo/nomenclatura": "nomenclatura migrar",
              "/api/repo/integracion": "integración de verificar", "/api/grupos/actualizar": "actualizar grupo",
              "/api/repo/memorias/nueva": "nueva memoria", "/api/repo/memorias/aprobar": "aprobar memoria",
@@ -183,6 +186,25 @@ def _guardar_flujo(d: dict) -> dict:
     if errores:
         raise ValueError("; ".join(errores))
     return {"errores": []}
+
+
+def _presets_proyecto(d: dict) -> list:
+    return generar.listar_flujos_proyecto(_raiz(d))
+
+
+def _guardar_preset_proyecto(d: dict) -> dict:
+    fid = generar.guardar_flujo_proyecto(
+        _escribible(d), _campo(d, "nombre", str), str(d.get("descripcion") or ""), d.get("id") or None)
+    return {"id": fid}
+
+
+def _activar_preset_proyecto(d: dict) -> dict:
+    return generar.activar_flujo_proyecto(_escribible(d), _campo(d, "id", str))
+
+
+def _borrar_preset_proyecto(d: dict) -> dict:
+    generar.borrar_flujo_proyecto(_escribible(d), _campo(d, "id", str))
+    return {"ok": True}
 def _bienvenida(_d: dict) -> dict:
     datos = casa.leer_json("ultima-instalacion.json", {})
     home = str(casa.carpeta())
