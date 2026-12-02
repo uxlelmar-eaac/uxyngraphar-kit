@@ -31,4 +31,4 @@ python3 instalar-uxyngraphar.py
 
 En Windows (PowerShell): `iwr <misma URL> -OutFile instalar-uxyngraphar.py`, el mismo `gh attestation verify` y `py instalar-uxyngraphar.py`. Después, el instalador comprueba el zip por su cuenta.
 
-Las Actions de los workflows van fijadas por SHA completo y Dependabot propone las actualizaciones; el zip es reproducible (fecha fija, orden estable y permisos normalizados), así que cualquiera puede regenerar su huella desde la etiqueta con `python3 español/motor/distribucion/publicar.py`.
+Las Actions de los workflows van fijadas por SHA completo y Dependabot propone las actualizaciones; el zip es reproducible (fecha fija, orden estable y permisos normalizados), así que cualquiera puede regenerar su huella desde la etiqueta con `python3 spanish/motor/distribucion/publicar.py`.

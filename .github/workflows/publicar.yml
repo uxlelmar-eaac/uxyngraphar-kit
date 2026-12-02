@@ -36,7 +36,7 @@ jobs:
       attestations: write
     defaults:
       run:
-        working-directory: español
+        working-directory: spanish
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -48,9 +48,9 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            español/dist/uxyngraphar-*.zip
-            español/dist/instalar-uxyngraphar.py
-            español/dist/SHA256SUMS
+            spanish/dist/uxyngraphar-*.zip
+            spanish/dist/instalar-uxyngraphar.py
+            spanish/dist/SHA256SUMS
       - name: Crear la release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,7 +61,7 @@ jobs:
             dist/instalar-uxyngraphar.py \
             dist/SHA256SUMS \
             --title "uxyngraphar ${version}" \
-            --notes "Instalar en una línea: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/instalar-uxyngraphar.py (ver README). Cambios: español/motor/CHANGELOG.md." \
+            --notes "Instalar en una línea: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/instalar-uxyngraphar.py (ver README). Cambios: spanish/motor/CHANGELOG.md." \
             --verify-tag \
             --latest
       - name: Comprobar la release publicada (si falla, vuelve a borrador y nadie la instala)

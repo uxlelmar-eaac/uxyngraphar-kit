@@ -38,7 +38,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: español
+        working-directory: spanish
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -61,9 +61,9 @@ jobs:
       - name: Herramientas (solo en CI; el kit no tiene dependencias)
         run: python -m pip install --disable-pip-version-check "ruff==0.17.4" "mypy==2.4.1"
       - name: ruff
-        run: ruff check español/motor español/sistemas-de-gobernanza/_base
+        run: ruff check spanish/motor spanish/sistemas-de-gobernanza/_base
       - name: mypy (módulos incorporados; la lista crece de forma gradual)
-        working-directory: español/motor
+        working-directory: spanish/motor
         run: >-
           mypy --config-file ../../pyproject.toml
           transaccion.py repo.py panel.py rutas_panel.py procesos.py casa.py vocabulario.py
@@ -76,7 +76,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: español
+        working-directory: spanish
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -96,5 +96,5 @@ jobs:
         with:
           name: cobertura
           path: |
-            español/cobertura.txt
-            español/cobertura-html
+            spanish/cobertura.txt
+            spanish/cobertura-html

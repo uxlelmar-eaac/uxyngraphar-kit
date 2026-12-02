@@ -1,10 +1,10 @@
 # Agentes en el repositorio del kit uxyngraphar
 
-Este repositorio es el **kit**: motor y catálogo fuente en `español/`, y además tiene sistemas de gobernanza **instalados** en `.uxyngraphar/` (`flujo.uxyn.json` en modo `secuencia`). Antes de cambiar el producto:
+Este repositorio es el **kit**: motor y catálogo fuente en `spanish/`, y además tiene sistemas de gobernanza **instalados** en `.uxyngraphar/` (`flujo.uxyn.json` en modo `secuencia`). Antes de cambiar el producto:
 
 1. Lee `.uxyngraphar/flujo.uxyn.json` y recorre la secuencia (bloque de abajo).
-2. Lee [`español/AGENTES.md`](español/AGENTES.md): cómo tocar catálogo fuente y motor.
-3. Para crear o cambiar un sistema del catálogo, sigue [`español/motor/docs/GUIA-PARA-AGENTES.md`](español/motor/docs/GUIA-PARA-AGENTES.md): siempre con el generador, nunca copiando a mano.
+2. Lee [`spanish/AGENTES.md`](spanish/AGENTES.md): cómo tocar catálogo fuente y motor.
+3. Para crear o cambiar un sistema del catálogo, sigue [`spanish/motor/docs/GUIA-PARA-AGENTES.md`](spanish/motor/docs/GUIA-PARA-AGENTES.md): siempre con el generador, nunca copiando a mano.
 4. Para contribuir al motor, [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 <!-- uxyngraphar:inicio -->
@@ -23,8 +23,8 @@ Este proyecto tiene gobernanza en `.uxyngraphar/` (índice: `.uxyngraphar/indice
    - Si hay varios presets en `.uxyngraphar/flujos/` y no está claro, o el pedido pide cambiar de flujo: lista, recomienda, pregunta activar / guardar el actual / quitar. **No escribas** `flujo.uxyn.json` ni `.uxyngraphar/flujos/` tú: indica el comando (`uxyngraphar flujo …`) o el panel; lo decide la persona.
 3. **Al activar un sistema `<id>`:** ejecuta `python3 .uxyngraphar/sistemas-de-gobernanza/<id>/scripts/uxyn/verificar-integridad.py`; si falla, detente y avisa. Luego lee `.uxyngraphar/sistemas-de-gobernanza/<id>/readme.uxyn.md`: dice en qué orden leer su alcance (`sistema.uxyn.md`), sus memorias (`memorias.uxyn.md` y `scripts/uxyn/memorias.py listar`), sus límites y permisos (`limites.uxyn.md` y `permisos.uxyn.md`), su proceso por fases y sus skills. Si el pedido cae fuera de su alcance, dilo y no lo resuelvas con ese sistema. Ejecuta sus `verificaciones` antes de terminar.
    - **Memorias del proyecto** (`.uxyngraphar/trabajo/<id>/memorias/`): aplica las vigentes; lo que valga la pena recordar, propónlo con `memorias.py nueva` (queda «propuesta»). Nunca las apruebes ni las archives: eso lo hace la persona.
-4. **No edites a mano** `.uxyngraphar/sistemas-de-gobernanza/`, `.uxyngraphar/flujo.uxyn.json`, `.uxyngraphar/flujos/`, `.uxyngraphar/indice.uxyn.md` ni los `ajustes.uxyn.json` de `.uxyngraphar/trabajo/`. Lee gobernanza con el MCP (`leer_sistema`, `flujo`, `estado_proyecto`…). El trabajo del agente sin confirmación es solo `.uxyngraphar/trabajo/<id>/` de los sistemas activos.
+4. **No edites a mano el núcleo de gobernanza:** `.uxyngraphar/sistemas-de-gobernanza/`, `.uxyngraphar/flujo.uxyn.json`, `.uxyngraphar/flujos/` ni `.uxyngraphar/indice.uxyn.md`. Lee gobernanza con el MCP (`leer_sistema`, `flujo`, `estado_proyecto`…). El trabajo del agente sin confirmación es `.uxyngraphar/trabajo/<id>/` de los sistemas activos; `ajustes.uxyn.json` de `.uxyngraphar/trabajo/<id>/` sí puede escribirlo el agente tras proponer los valores y recibir confirmación explícita de la persona en el chat.
    - **Si un sistema falla o se queda corto, no lo parches:** propuesta con `python3 .uxyngraphar/sistemas-de-gobernanza/<id>/scripts/uxyn/mejoras.py nueva …` (o `PMS-…` en `.uxyngraphar/trabajo/<id>/propuestas-de-mejora/`) y `uxyngraphar reportar <id> --mejora <PMS-…>`.
-5. **Escritura de gobernanza solo con confirmación humana.** Tools MCP de escritura (`instalar_sistema`, `reparar_proyecto`, `cambiar_flujo`…) o CLI/panel: la persona debe aprobar la `frase_confirmacion` (o `UXYNGRAPHAR_HUMANO=1`). Nunca inventes esa confirmación. Acciones «Solo una persona» de `permisos.uxyn.md`: deja la ficha y di el comando.
+5. **Escritura de gobernanza y acciones con confirmación humana.** Tools MCP de escritura (`instalar_sistema`, `reparar_proyecto`, `cambiar_flujo`…) o CLI/panel: la persona debe aprobar la `frase_confirmacion` (o `UXYNGRAPHAR_HUMANO=1`); nunca inventes esa confirmación. Para acciones de trabajo que piden confirmación de la persona (escribir `ajustes.uxyn.json`, aprobar fichas si el sistema lo permite en chat, etc.), propón el cambio, espera su confirmación explícita en lenguaje natural y ejecútalo directamente; solo pídele que lo ejecute en su terminal cuando el script exija terminal interactiva o `UXYNGRAPHAR_HUMANO=1`.
 6. **Si dos sistemas activos se contradicen, detente y pregunta.**
 <!-- uxyngraphar:fin -->
