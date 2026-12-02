@@ -134,7 +134,9 @@ def migrar_carpeta_raiz(raiz: str | Path) -> Path:
 
 def migrar_nucleo(sistema: str | Path) -> Path:
     """Renombra en la carpeta del sistema los archivos del núcleo con nombre anterior a `*.uxyn.*`.
-    Solo toca archivos sueltos en la raíz del sistema (no `config/README.md` ni similares)."""
+    Solo toca archivos sueltos en la raíz del sistema (no `config/README.md` ni similares).
+    Si hay integridad, reescribe las claves del mapa a los nombres nuevos y actualiza el hash del
+    manifiesto si hubo que corregir «entrada» (así no queda «alterado» solo por la migración)."""
     sistema = Path(sistema)
     for anterior, nuevo in NUCLEO_ANTERIOR.items():
         origen = sistema / anterior
@@ -142,15 +144,44 @@ def migrar_nucleo(sistema: str | Path) -> Path:
         if origen.is_file() and not destino.exists():
             origen.rename(destino)
     manifiesto = sistema / MANIFIESTO
+    entrada_corregida = False
     if manifiesto.is_file():
         try:
-            datos = json.loads(manifiesto.read_text(encoding="utf-8"))
+            datos_m = json.loads(manifiesto.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return sistema
-        if datos.get("entrada") != ENTRADA:
-            datos["entrada"] = ENTRADA
-            manifiesto.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            datos_m = None
+        if isinstance(datos_m, dict) and datos_m.get("entrada") != ENTRADA:
+            datos_m["entrada"] = ENTRADA
+            manifiesto.write_text(json.dumps(datos_m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            entrada_corregida = True
+    integridad = sistema / INTEGRIDAD
+    if integridad.is_file():
+        try:
+            datos = json.loads(integridad.read_text(encoding="utf-8"))
+            archivos = datos.get("archivos")
+        except (OSError, ValueError):
+            archivos = None
+        if isinstance(archivos, dict):
+            nuevos = {NUCLEO_ANTERIOR.get(rel, rel): h for rel, h in archivos.items()}
+            if entrada_corregida and MANIFIESTO in nuevos:
+                nuevos[MANIFIESTO] = sha256(manifiesto)
+            if nuevos != archivos:
+                datos["archivos"] = nuevos
+                integridad.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return sistema
+
+
+def tiene_manifiesto(sistema: str | Path) -> bool:
+    """True si la carpeta es un sistema (manifiesto actual o el nombre anterior). Migra el núcleo si hace falta."""
+    sistema = Path(sistema)
+    if not sistema.is_dir():
+        return False
+    if (sistema / MANIFIESTO).is_file():
+        return True
+    if (sistema / "sistema.json").is_file() or any((sistema / a).is_file() for a in NUCLEO_ANTERIOR):
+        migrar_nucleo(sistema)
+        return (sistema / MANIFIESTO).is_file()
+    return False
 
 
 def carpeta_sistema(desde: str | Path) -> Path:
@@ -588,6 +619,7 @@ def calcular_integridad(sistema: Path) -> dict:
 def comprobar_integridad(sistema: Path) -> dict:
     """{"alterados": [...], "faltantes": [...], "añadidos": [...], "errores": [...]}; todo vacío = íntegro."""
     sistema = Path(sistema)
+    migrar_nucleo(sistema)
     informe = {"alterados": [], "faltantes": [], "añadidos": [], "errores": []}
     try:
         registro = json.loads((sistema / INTEGRIDAD).read_text(encoding="utf-8"))

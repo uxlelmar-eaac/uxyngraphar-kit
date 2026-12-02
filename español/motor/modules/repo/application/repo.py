@@ -129,7 +129,7 @@ def quitar(raiz_app: Path, pid: str, con_trabajo: bool = False) -> None:
     with transaccion.transaccion(raiz_app, "quitar", sistemas=[pid]):
         raiz_app = Path(raiz_app).resolve()
         carpeta = carpeta_instalada(raiz_app, pid)
-        if not (carpeta / base.MANIFIESTO).is_file():
+        if not base.tiene_manifiesto(carpeta):
             raise FileNotFoundError(f"«{pid}» no está instalado")
         anteriores = [base.leer_manifiesto(carpeta)]
         borrar_arbol(carpeta)

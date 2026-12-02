@@ -195,7 +195,7 @@ def _agente_turno(d: dict) -> dict:
     import agente
     import creador
     pid = d.get("id") or None
-    if pid and (catalogo.catalogo() / str(pid) / catalogo.base.MANIFIESTO).is_file():
+    if pid and catalogo.base.tiene_manifiesto(catalogo.catalogo() / str(pid)):
         # Solo si está en este equipo: un borrador que solo vive en la web se mejora allí directamente.
         try:
             creador.subir(str(pid))

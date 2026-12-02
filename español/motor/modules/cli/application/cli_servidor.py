@@ -276,7 +276,7 @@ def cmd_mis_sistemas(a) -> int:
     elif a.cmd in ("archivar", "desarchivar"):
         ms.archivar(a.ids, a.cmd == "archivar")
         for pid in a.ids:
-            local = (catalogo.catalogo() / pid / esp.base.MANIFIESTO).is_file()
+            local = esp.base.tiene_manifiesto(catalogo.catalogo() / pid)
             if a.cmd == "desarchivar":
                 print(f"{pid}: de vuelta en el Taller")
             elif local:

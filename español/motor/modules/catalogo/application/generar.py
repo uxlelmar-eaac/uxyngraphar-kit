@@ -67,7 +67,7 @@ def instalados(raiz_app: Path) -> list[dict]:
         return []
     salida = []
     for c in sorted(carpeta.iterdir()):
-        if c.is_dir() and not c.name.startswith(".") and (c / base.MANIFIESTO).is_file():
+        if c.is_dir() and not c.name.startswith(".") and base.tiene_manifiesto(c):
             try:
                 salida.append(base.leer_manifiesto(c))
             except ValueError:

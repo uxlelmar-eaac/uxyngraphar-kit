@@ -196,7 +196,7 @@ def _carpeta_local(slug: str, cat: Path | None = None) -> Path:
 
 
 def _local(slug: str, cat: Path | None = None) -> dict[str, str]:
-    return leer(catalogo.catalogo(cat), slug) if (_carpeta_local(slug, cat) / base.MANIFIESTO).is_file() else {}
+    return leer(catalogo.catalogo(cat), slug) if base.tiene_manifiesto(_carpeta_local(slug, cat)) else {}
 
 
 def _cambiado_en_local(slug: str, local: dict[str, str]) -> bool:
@@ -213,7 +213,7 @@ def borradores(cat: Path | None = None) -> list[dict]:
     filas = cuerpo.get("borradores", []) if isinstance(cuerpo, dict) else []
     for f in filas:
         r = _recordado(f.get("slug", ""))
-        f["en_equipo"] = (_carpeta_local(f.get("slug", ""), cat) / base.MANIFIESTO).is_file()
+        f["en_equipo"] = base.tiene_manifiesto(_carpeta_local(f.get("slug", ""), cat))
         f["revision_equipo"] = r.get("revision")
     return filas
 

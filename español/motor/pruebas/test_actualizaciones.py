@@ -24,11 +24,19 @@ def romper_arranque(motor: Path) -> None:
         f.write("\nraise RuntimeError('release rota a propósito')\n")
 
 
-def formato_2(motor: Path) -> None:
+def formato_siguiente(motor: Path) -> None:
+    """Simula una release con FORMATO_CASA + 1 (para probar vuelta atrás / datos más nuevos)."""
     casa = motor / "modules" / "equipo" / "application" / "casa.py"
     texto = casa.read_text(encoding="utf-8")
-    texto = texto.replace("FORMATO_CASA = 2\n", "FORMATO_CASA = 3\n").replace("MIGRACIONES = {1: _a_1, 2: _a_2}",
-                                                                          "MIGRACIONES = {1: _a_1, 2: _a_2, 3: lambda: None}")
+    actual = int(re.search(r"^FORMATO_CASA = (\d+)$", texto, re.M).group(1))
+    texto = texto.replace(f"FORMATO_CASA = {actual}\n", f"FORMATO_CASA = {actual + 1}\n")
+    # Añade un paso vacío al mapa de migraciones para que la release «futura» active el formato nuevo.
+    texto = re.sub(
+        r"MIGRACIONES = \{([^}]*)\}",
+        lambda m: f"MIGRACIONES = {{{m.group(1).rstrip()}, {actual + 1}: lambda: None}}",
+        texto,
+        count=1,
+    )
     casa.write_text(texto, encoding="utf-8")
 
 
@@ -129,7 +137,7 @@ class TestActualizaciones(Entorno):
     def test_volver_a_una_version_con_datos_mas_nuevos(self):
         self.servir()
         self.instalar()
-        self.servir(SIGUIENTE, cambiar=formato_2)
+        self.servir(SIGUIENTE, cambiar=formato_siguiente)
         self.instalar(SIGUIENTE)
         self.assertEqual(json.loads((self.uxy / "casa.json").read_text())["formato"], FORMATO_CASA + 1)
         r = self.uxyngraphar("usar", VERSION)

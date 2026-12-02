@@ -20,7 +20,7 @@ if str(DISTRIBUCION) not in sys.path:
 import arranque as ar  # noqa: E402
 
 ARCHIVO_FORMATO = "casa.json"
-FORMATO_CASA = 2
+FORMATO_CASA = 3
 
 
 def carpeta() -> Path:
@@ -87,7 +87,34 @@ def _a_2() -> None:
             escribir_json(f"flujos/{ruta.name}", datos)
 
 
-MIGRACIONES = {1: _a_1, 2: _a_2}   # formato de destino -> paso desde el anterior
+def _a_3() -> None:
+    """Formato 3: el núcleo del catálogo y de los sistemas instalados pasa de `sistema.json`/`README.md`/…
+    a `sistema.uxyn.json`/`readme.uxyn.md`/… (sello .uxyn). Sin esto Mis sistemas no veía el catálogo local
+    (solo borradores web) y los proyectos con nombres viejos quedaban «sin sistemas» o alterados."""
+    import especificacion as esp  # noqa: PLC0415 — solo al migrar; evita ciclo en import de casa
+    base = esp.base
+
+    def _migrar_en(raiz: Path) -> None:
+        if not raiz.is_dir():
+            return
+        for d in sorted(raiz.iterdir()):
+            if d.is_dir() and not d.name.startswith(("_", ".", "!")):
+                base.migrar_nucleo(d)
+
+    _migrar_en(Path(ar.carpeta_catalogo_autor(str(carpeta()))))
+    papelera = carpeta() / "papelera"
+    if papelera.is_dir():
+        for entrada in sorted(papelera.iterdir()):
+            if entrada.is_dir():
+                _migrar_en(entrada)
+    datos = leer_json("proyectos.json", {})
+    rutas = datos.get("proyectos", []) if isinstance(datos, dict) else []
+    for ruta in rutas:
+        if isinstance(ruta, str):
+            _migrar_en(Path(ruta) / ".uxyngraphar" / "sistemas-de-gobernanza")
+
+
+MIGRACIONES = {1: _a_1, 2: _a_2, 3: _a_3}   # formato de destino -> paso desde el anterior
 
 
 def _respaldo_compatible() -> str:

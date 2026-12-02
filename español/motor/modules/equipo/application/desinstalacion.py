@@ -111,11 +111,11 @@ def sistemas_de_autor(home: str) -> list[str]:
     dentro = os.path.normcase(os.path.realpath(cat)).startswith(casa_real + os.sep)
     for carpeta in ([cat] if dentro else []) + [Path(home) / "respaldos" / "catalogo"]:
         if carpeta.is_dir():
-            rutas += [str(c) for c in sorted(carpeta.iterdir()) if c.is_dir() and (c / base.MANIFIESTO).is_file()]
+            rutas += [str(c) for c in sorted(carpeta.iterdir()) if c.is_dir() and base.tiene_manifiesto(c)]
     papelera = Path(home) / "papelera"   # lo eliminado desde «Mis sistemas» sigue siendo de la persona
     for entrada in sorted(papelera.iterdir()) if papelera.is_dir() else []:
         if entrada.is_dir():
-            rutas += [str(c) for c in sorted(entrada.iterdir()) if c.is_dir() and (c / base.MANIFIESTO).is_file()]
+            rutas += [str(c) for c in sorted(entrada.iterdir()) if c.is_dir() and base.tiene_manifiesto(c)]
     rutas += [r for _, _, r in ar.sistemas_de_autor_en_versiones(home)]
     return rutas
 

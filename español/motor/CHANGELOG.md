@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.6.13
+
+- **Catálogo local invisible tras el sello `.uxyn`**: sistemas con `sistema.json` / `README.md` /
+  `SISTEMA.md` / … no entraban en Mis sistemas (solo se veían borradores web) y en proyectos quedaban
+  «sin sistemas» o en rojo, mientras Flujos seguía mostrando los ids guardados. Al listar o migrar la
+  casa (formato 3) se renombra el núcleo a `sistema.uxyn.json` / `readme.uxyn.md` / …, se actualiza el
+  mapa de integridad y vuelven a aparecer en el panel y en los proyectos registrados.
+
 ## 1.6.12
 
 - **Panel roto en Mis sistemas / Proyectos / Flujos**: el split mecánico de las vistas JS dejó variables

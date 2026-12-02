@@ -3,7 +3,9 @@ guiada por alcance."""
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 import stat
 import tempfile
 import unittest
@@ -245,6 +247,52 @@ class TestCasa(unittest.TestCase):
         casa.escribir_json("proyectos.json", {"proyectos": ["/nuevo"]})
         self.assertEqual(casa.migrar()[0], 0)
         self.assertEqual(casa.leer_json("proyectos.json", {})["proyectos"], ["/viejo"])
+
+    def test_formato_3_migra_nucleo_del_catalogo_y_proyectos(self):
+        """Catálogos con sistema.json/README.md… vuelven a verse tras migrar al formato 3."""
+        import catalogo
+        import especificacion as esp
+        import generar
+
+        base = esp.base
+        cat = Path(self.tmp.name) / "catalogo"
+        sid = "demo-legado"
+        c = cat / sid
+        c.mkdir(parents=True)
+        manifiesto = {
+            "manifiesto_formato": 1, "id": sid, "version": "1.0.0", "titulo": "Demo legado",
+            "descripcion": "sistema con nombres anteriores al sello .uxyn", "familia": "proceso",
+            "motor": ">=1.0,<2", "entrada": "README.md", "verificaciones": ["scripts/comun/verificar.py"],
+            "activacion": [sid, "demo legado"], "alcance": {"problemas": [{"id": "x", "descripcion": "x"}],
+            "fuera_de_alcance": [{"tema": "a", "derivar_a": None}, {"tema": "b", "derivar_a": None}]},
+            "piezas": {},
+        }
+        (c / "sistema.json").write_text(json.dumps(manifiesto), encoding="utf-8")
+        for nombre, texto in (("README.md", "# Demo\n"), ("SISTEMA.md", "# Sistema\n"),
+                              ("MEMORIAS.md", "# Memorias\n"), ("LIMITES.md", "# Limites\n"),
+                              ("PERMISOS.md", "# Permisos\n")):
+            (c / nombre).write_text(texto, encoding="utf-8")
+        (c / "INTEGRIDAD.json").write_text(json.dumps({
+            "formato": 1, "algoritmo": "sha256", "sistema": sid, "version": "1.0.0",
+            "archivos": {n: base.sha256(c / n) for n in ("README.md", "SISTEMA.md", "MEMORIAS.md", "LIMITES.md", "PERMISOS.md", "sistema.json")},
+        }), encoding="utf-8")
+
+        proyecto = Path(self.tmp.name) / "proyecto"
+        instalado = proyecto / ".uxyngraphar" / "sistemas-de-gobernanza" / sid
+        instalado.mkdir(parents=True)
+        for nombre in ("sistema.json", "README.md", "SISTEMA.md", "MEMORIAS.md", "LIMITES.md", "PERMISOS.md", "INTEGRIDAD.json"):
+            shutil.copy2(c / nombre, instalado / nombre)
+
+        casa.escribir_json("casa.json", {"formato": 2})
+        casa.escribir_json("proyectos.json", {"proyectos": [str(proyecto)]})
+        self.assertEqual(casa.migrar()[0], 0)
+        self.assertEqual(casa.formato(), 3)
+        self.assertTrue((c / base.MANIFIESTO).is_file())
+        self.assertFalse((c / "sistema.json").exists())
+        self.assertTrue((c / base.ENTRADA).is_file())
+        self.assertIn(sid, {m["id"] for m in catalogo.listar(cat)})
+        self.assertTrue(base.integro(base.comprobar_integridad(c)), base.comprobar_integridad(c))
+        self.assertEqual([m["id"] for m in generar.instalados(proyecto)], [sid])
 
 
 if __name__ == "__main__":

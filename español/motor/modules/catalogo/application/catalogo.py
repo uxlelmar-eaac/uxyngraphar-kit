@@ -28,8 +28,9 @@ def _sistemas(raiz: Path | None) -> dict[str, tuple[Path, dict]]:
     c = catalogo(raiz)
     if not c.is_dir():
         return {}
+    # tiene_manifiesto migra sistema.json/README.md… → *.uxyn.* antes de listar (catálogos previos al sello .uxyn).
     return {d.name: (d, base.leer_manifiesto(d)) for d in sorted(c.iterdir())
-            if d.is_dir() and not d.name.startswith(("_", ".", "!")) and (d / base.MANIFIESTO).is_file()}
+            if d.is_dir() and not d.name.startswith(("_", ".", "!")) and base.tiene_manifiesto(d)}
 def versiones(raiz: Path | None = None) -> dict[str, str]:
     """Versión de cada sistema del catálogo, sin validarlos (para comparar con lo instalado)."""
     return {pid: m.get("version", "?") for pid, (_, m) in _sistemas(raiz).items()}
@@ -49,7 +50,7 @@ def carpeta(pid: str, raiz: Path | None = None) -> Path:
     if not base.ID_VALIDO.match(pid):
         raise ValueError(f"id inválido «{pid}»")
     c = catalogo(raiz) / pid
-    if not (c / base.MANIFIESTO).is_file():
+    if not base.tiene_manifiesto(c):
         raise FileNotFoundError(f"el catálogo no tiene el sistema «{pid}»")
     return c
 PIEZAS_AL_CREAR = ("proceso", "skills", "herramientas", "plantillas", "referencia", "ejemplos", "pruebas", "cambios")
