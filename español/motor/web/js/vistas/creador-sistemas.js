@@ -37,7 +37,7 @@ export async function vista(...__args) {
   if (s.params.id) {
     const locales = await catalogo(true).catch(() => []);
     if (locales.some((m) => m.id === s.params.id)) {
-      s.ir("conexiones", { sistema: s.params.id });
+      s.ir("editor", { sistema: s.params.id });
       return h("p", { class: "tenue", texto: "Abriendo el sistema en Agentes…" });
     }
   }
@@ -80,7 +80,7 @@ export async function vista(...__args) {
   instalar_ruta(s);
   instalar_lista(s);
   instalar_agente(s);
-  s.abrir = (id) => (id ? s.ir("conexiones", { sistema: id }) : s.ir("creador"));
+  s.abrir = (id) => (id ? s.ir("editor", { sistema: id }) : s.ir("creador"));
   s.abrirUxyn = () => s.interruptorAgente.click();
   s.notasPedidas = false;
   s.aplicar();

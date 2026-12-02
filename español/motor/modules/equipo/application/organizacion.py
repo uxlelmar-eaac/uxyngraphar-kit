@@ -7,13 +7,19 @@ una versión anterior del kit sigue leyendo su lista sin perder nada."""
 
 from __future__ import annotations
 
+import re
 import secrets
 
 import casa
 import proyectos
 
 ARCHIVO = "organizacion.json"
-COLORES = ("oro", "naranja", "verde", "rojo", "arena", "gris")
+COLORES = (
+    "oro", "ambar", "naranja", "coral", "rojo", "rosa",
+    "magenta", "morado", "violeta", "azul", "celeste", "cian",
+    "turquesa", "verde", "lima", "oliva", "arena", "gris",
+)
+_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_NOMBRE = 40
 
 
@@ -30,10 +36,14 @@ def _texto(valor, que: str) -> str:
     return nombre
 
 
+def _es_color_valido(color: str) -> bool:
+    return color in COLORES or bool(_HEX_RE.match(color))
+
+
 def _color(valor, defecto: str = "oro") -> str:
-    color = str(valor or defecto)
-    if color not in COLORES:
-        raise ValueError(f"color desconocido «{color}»: {', '.join(COLORES)}")
+    color = str(valor or defecto).strip().lower()
+    if not _es_color_valido(color):
+        raise ValueError(f"color desconocido «{color}»: usa uno predefinido o formato #RRGGBB")
     return color
 
 
@@ -47,14 +57,16 @@ def leer() -> dict:
     for c in datos.get("carpetas") or []:
         if isinstance(c, dict) and isinstance(c.get("id"), str) and c["id"] not in vistos and str(c.get("nombre") or "").strip():
             vistos.add(c["id"])
+            col = str(c.get("color") or "").strip().lower()
             org["carpetas"].append({"id": c["id"], "nombre": str(c["nombre"]).strip()[:MAX_NOMBRE],
-                                    "color": c.get("color") if c.get("color") in COLORES else "oro"})
+                                    "color": col if _es_color_valido(col) else "oro"})
     nombres: set[str] = set()
     for e in datos.get("etiquetas") or []:
         nombre = str(e.get("nombre") or "").strip() if isinstance(e, dict) else ""
         if nombre and nombre.lower() not in nombres:
             nombres.add(nombre.lower())
-            org["etiquetas"].append({"nombre": nombre[:MAX_NOMBRE], "color": e.get("color") if e.get("color") in COLORES else "gris"})
+            col = str(e.get("color") or "").strip().lower()
+            org["etiquetas"].append({"nombre": nombre[:MAX_NOMBRE], "color": col if _es_color_valido(col) else "gris"})
     etiquetas = {e["nombre"] for e in org["etiquetas"]}
     for ruta, p in (datos.get("proyectos") or {}).items():
         if not isinstance(p, dict):

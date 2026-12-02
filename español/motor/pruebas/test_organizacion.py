@@ -28,13 +28,16 @@ class TestOrganizacion(Entorno):
         with self.assertRaises(FileExistsError):
             organizacion.crear_carpeta("clientes")
         with self.assertRaises(ValueError):
-            organizacion.crear_carpeta("x", "morado")
+            organizacion.crear_carpeta("x", "color-invalido")
+        with self.assertRaises(ValueError):
+            organizacion.crear_carpeta("x", "#xyz")
         org = organizacion.mover([self.c, self.a], cid)
         self.assertEqual(org["proyectos"][self.c]["carpeta"], cid)
         self.assertEqual(org["orden"].index(self.c) + 1, org["orden"].index(self.a), "se mueven en el orden pedido")
         org = organizacion.mover([self.b], cid, antes=self.c)
         self.assertEqual([r for r in org["orden"] if org["proyectos"].get(r, {}).get("carpeta") == cid], [self.b, self.c, self.a])
-        otra = organizacion.crear_carpeta("Personales")["carpetas"][1]["id"]
+        otra = organizacion.crear_carpeta("Personales", "#3B82F6")["carpetas"][1]["id"]
+        self.assertEqual(organizacion.leer()["carpetas"][1]["color"], "#3b82f6")
         org = organizacion.ordenar_carpetas([otra, cid])
         self.assertEqual([c["nombre"] for c in org["carpetas"]], ["Personales", "Clientes"])
         org = organizacion.cambiar_carpeta(cid, nombre="Trabajo", color="rojo")

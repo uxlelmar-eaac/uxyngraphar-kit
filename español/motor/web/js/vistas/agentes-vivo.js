@@ -84,7 +84,7 @@ export async function montarWorkspace({ repo, sistemaId, modo, ir }) {
         local
           ? boton("Editar copia local", () => {
             guardarContexto({ repo: "", sistema: sistemaId });
-            ir("conexiones", { sistema: sistemaId });
+            ir("editor", { sistema: sistemaId });
           }, { clase: "pequeno primario" })
           : boton("Abrir en Sistemas", () => ir("mis-sistemas"), { clase: "pequeno" })));
     const visor = await montarVisorSoloLectura({

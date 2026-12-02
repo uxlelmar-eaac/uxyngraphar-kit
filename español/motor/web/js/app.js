@@ -1,9 +1,10 @@
 // Arranque del panel: navegación por #/sección, latido para que el servidor sepa que hay una pestaña abierta y cierre.
-// Áreas: Inicio · Agentes (editor) · Proyectos · Sistemas (catálogo) · Flujos · Mercado · Cuenta.
+// Áreas: Inicio · Editor · Agentes · Proyectos · Sistemas (catálogo) · Flujos · Mercado · Cuenta.
 
 import { canjearCodigo, VIENE_CON_CODIGO, BIENVENIDA_EN_URL, obtener, enviar, latir, cuandoSeDesconecte, cuandoPierdaSesion, esperarServidor } from "./api.js";
 import { h, vaciar, icono, cargando, avisar, confirmar } from "./ui.js";
 import * as inicio from "./vistas/inicio.js";
+import * as editor from "./vistas/editor.js";
 import * as proyectos from "./vistas/proyectos.js";
 import * as proyecto from "./vistas/proyecto.js";
 import * as flujos from "./vistas/flujos.js";
@@ -18,7 +19,7 @@ import * as bienvenida from "./vistas/bienvenida.js";
 import * as revision from "./vistas/revision.js";
 
 const VISTAS = {
-  inicio, proyectos, proyecto, flujos, catalogo, creador, conexiones, herramienta, logs, cuenta, bienvenida,
+  inicio, editor, proyectos, proyecto, flujos, catalogo, creador, conexiones, herramienta, logs, cuenta, bienvenida,
   "mis-sistemas": misSistemas,
   revision,
   // Alias de producto
@@ -28,6 +29,7 @@ const VISTAS = {
   mercado: catalogo,
 };
 const SECCION_DE = {
+  editor: "editor",
   proyecto: "proyectos",
   creador: "mis-sistemas",
   taller: "mis-sistemas",
@@ -37,8 +39,8 @@ const SECCION_DE = {
   catalogo: "catalogo",
   mercado: "catalogo",
   herramienta: "cuenta",
-  conexiones: "conexiones",
-  agentes: "conexiones",
+  conexiones: "agentes",
+  agentes: "agentes",
   logs: "cuenta",
   flujos: "flujos",
   cuenta: "cuenta",

@@ -28,7 +28,7 @@ export async function vista(params, { ir, recargar }) {
     return h("div", {},
       cabecera("Borradores en la web", "Puente web ↔ este equipo.",
         boton("Volver a Cuenta", () => ir("cuenta"), { clase: "pequeno fantasma" })),
-      await tarjetaCreador({ alTraer: async (r, slug) => ir("conexiones", { sistema: r?.slug || r?.id || slug }) }));
+      await tarjetaCreador({ alTraer: async (r, slug) => ir("editor", { sistema: r?.slug || r?.id || slug }) }));
   }
 
   if (pestana === "github") {
@@ -52,7 +52,7 @@ export async function vista(params, { ir, recargar }) {
     cabecera("Cuenta", "Sesión, respaldos, suscripciones y registro. Los agentes locales están en Agentes."),
     h("div", { class: "rejilla" },
       tarjetaCuenta("Herramienta y sesión", "herramienta", "Versión, actualizar, reparar y cerrar sesión.", () => ir("herramienta")),
-      tarjetaCuenta("Agentes", "conexiones", "Editor en vivo del sistema y vínculos con Claude, Cursor, Codex…", () => ir("conexiones")),
+      tarjetaCuenta("Agentes", "conexiones", "Vínculos con Claude Code, Cursor, Codex y otros agentes locales.", () => ir("agentes")),
       tarjetaCuenta("GitHub", "subir", "Respaldo automático de sistemas y flujos.", () => ir("cuenta", { pestana: "github" })),
       tarjetaCuenta("Suscripciones de IA", "creador", "CLI oficiales y claves en la cuenta web.", () => ir("cuenta", { pestana: "suscripciones" })),
       tarjetaCuenta("Borradores web", "subir", "Traer o subir borradores sincronizados con la cuenta.", () => ir("cuenta", { pestana: "borradores" })),

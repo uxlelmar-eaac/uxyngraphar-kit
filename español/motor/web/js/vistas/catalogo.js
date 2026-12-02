@@ -7,7 +7,7 @@ const FAMILIAS = { proceso: "Proceso", codigo: "Código", arquitectura: "Arquite
   seguridad: "Seguridad", producto: "Producto", plataforma: "Plataforma" };
 
 export async function vista(params, { ir }) {
-  if (params.editar) setTimeout(() => ir("conexiones", { sistema: params.editar }));
+  if (params.editar) setTimeout(() => ir("editor", { sistema: params.editar }));
 
   return h("div", {},
     cabecera("Mercado", "Sistemas publicados que puedes traer e instalar. Para crear o editar, usa el Taller.",
@@ -55,7 +55,7 @@ function remota(s, locales, ir) {
       boton("Traer", async () => {
         await enviar("/api/sistemas/traer", { ref: ultima ? `${ref}@${ultima}` : ref });
         avisar(`«${s.titulo || s.id}» guardado en este equipo`, "bien");
-        if (ir) ir("conexiones", { sistema: s.id });
+        if (ir) ir("editor", { sistema: s.id });
       }, { clase: "pequeno" }),
       boton("Instalar en proyectos", () => instalarEn([{ id: s.id, titulo: s.titulo || s.id }]), { clase: "primario pequeno" })));
 }

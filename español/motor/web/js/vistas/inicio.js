@@ -41,7 +41,7 @@ async function tarjetaSistemaEnCurso(m, ir, proyectos, publicado = false) {
       publicado ? insignia("mercado", "acento") : null,
       (m.errores || []).length ? insignia("le falta algo", "nota") : null),
     h("div", { class: "acciones" },
-      boton("Editar en Agentes", () => ir("conexiones", { sistema: m.id }), { clase: "primario pequeno", icono: "conexiones" })));
+      boton("Abrir en Editor", () => ir("editor", { sistema: m.id }), { clase: "primario pequeno", icono: "editar" })));
 }
 
 export async function vista(_params, { ir }) {
@@ -112,7 +112,7 @@ export async function vista(_params, { ir }) {
               m.publicado ? insignia("mercado", "acento") : null)),
           h("p", { class: "tenue", texto: "Borrador en la web. Tráelo al equipo desde Sistemas." }),
           h("div", { class: "acciones" },
-            boton("Editar en Agentes", () => ir("conexiones", { sistema: m.id }), { clase: "primario pequeno", icono: "conexiones" })));
+            boton("Abrir en Editor", () => ir("editor", { sistema: m.id }), { clase: "primario pequeno", icono: "editar" })));
       }
       return tarjetaSistemaEnCurso(m, ir, lista, publicadoDe(m.id));
     }));
@@ -134,7 +134,8 @@ export async function vista(_params, { ir }) {
           boton("Crear sistema", () => ir("creador"), { clase: "primario", icono: "mas" }))),
     h("div", { class: "seccion" }, h("h2", { texto: "Atajos" }),
       h("div", { class: "rejilla" },
-        boton("Agentes", () => ir("conexiones"), { clase: "grande", icono: "conexiones" }),
+        boton("Editor", () => ir("editor"), { clase: "grande", icono: "editar" }),
+        boton("Agentes", () => ir("agentes"), { clase: "grande", icono: "conexiones" }),
         boton("Sistemas", () => ir("mis-sistemas"), { clase: "grande", icono: "carpeta" }),
         boton("Añadir un proyecto", async () => { if ((await agregarProyectos()).length) ir("proyectos"); }, { clase: "grande", icono: "mas" }),
         boton("Mercado", () => ir("catalogo"), { clase: "grande", icono: "catalogo" }),

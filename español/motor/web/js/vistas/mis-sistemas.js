@@ -301,14 +301,14 @@ export async function vista(params, { ir }) {
     } else avisar("Título cambiado");
   }
 
-  const editarEnAgentes = (id) => ir("conexiones", { sistema: id });
+  const editarEnEditor = (id) => ir("editor", { sistema: id });
 
   // Traer a este equipo un borrador que solo está en la web y restaurar uno de la papelera.
   async function traer(s) {
     const r = await enviar("/api/creador/bajar", { slug: s.id });
-    if (r?.conflicto) { editarEnAgentes(s.id); return; }
+    if (r?.conflicto) { editarEnEditor(s.id); return; }
     await recargar();
-    avisarConAccion(`«${s.titulo}» está ahora en este equipo`, "Editar en Agentes", () => editarEnAgentes(s.id));
+    avisarConAccion(`«${s.titulo}» está ahora en este equipo`, "Abrir en Editor", () => editarEnEditor(s.id));
   }
   async function restaurar(s) {
     await enviar("/api/mis-sistemas/restaurar", { entrada: s.entrada });
@@ -319,7 +319,7 @@ export async function vista(params, { ir }) {
     ? boton("Traer a este equipo", () => traer(s).catch((e) => avisar(e.message, "mal")), { clase: "primario pequeno", icono: "descargar" })
     : s.estado === "papelera"
       ? boton("Restaurar", () => restaurar(s).catch((e) => avisar(e.message, "mal")), { clase: "primario pequeno", icono: "deshacer" })
-      : boton("Editar en Agentes", () => editarEnAgentes(s.id), { clase: "primario pequeno", icono: "conexiones" }));
+      : boton("Abrir en Editor", () => editarEnEditor(s.id), { clase: "primario pequeno", icono: "editar" }));
 
   const opcionesSistema = (s) => s.estado !== "local" ? [
     s.estado === "web"
@@ -331,7 +331,7 @@ export async function vista(params, { ir }) {
       ? { texto: "Volver a Sistemas", icono: "deshacer", accion: () => archivar([s.id], false).catch((e) => avisar(e.message, "mal")) }
       : { texto: "Archivar (ocultar de Sistemas)", icono: "lista", accion: () => archivar([s.id], true).catch((e) => avisar(e.message, "mal")) },
   ] : [
-    { texto: "Editar en Agentes", icono: "conexiones", accion: () => editarEnAgentes(s.id) },
+    { texto: "Abrir en Editor", icono: "editar", accion: () => editarEnEditor(s.id) },
     { texto: "Revisar (notas)", icono: "lista", accion: () => ir("revision", { id: s.id }) },
     { texto: "Instalar en un proyecto…", icono: "proyectos", accion: async () => { await instalarEnProyecto(s.id, s.titulo); proyectos = await obtener("/api/proyectos").catch(() => proyectos); pintar(); } },
     { texto: "Descargar como zip", icono: "descargar", accion: () => descargarZipSistema(s.id).catch((e) => avisar(e.message, "mal")) },
@@ -386,8 +386,18 @@ export async function vista(params, { ir }) {
     };
     recorrer(null, 1);
     filas.push(h("hr", {}), nodo({ id: PAPELERA, nombre: "Papelera", icon: "basura", contador: datos.papelera }));
-    vaciar(arbol, h("div", { class: "arbol-cabeza" }, h("b", { texto: "Carpetas" }),
-      botonIcono("mas", "Nueva carpeta", () => nuevaCarpeta(carpeta(actual) ? actual : null))), filas);
+    const btnOcultar = h("button", {
+      type: "button",
+      class: "boton fantasma pequeno solo-icono arbol-plegar-btn",
+      title: "Ocultar carpetas",
+      "aria-label": "Ocultar carpetas",
+      onclick: () => alternarArbol(true),
+    }, icono("siguiente"));
+    vaciar(arbol, h("div", { class: "arbol-cabeza" },
+      h("b", { texto: "Carpetas" }),
+      h("div", { class: "arbol-cabeza-acciones" },
+        botonIcono("mas", "Nueva carpeta", () => nuevaCarpeta(carpeta(actual) ? actual : null)),
+        btnOcultar)), filas);
   }
   function elegir(id) {
     actual = id;
@@ -434,7 +444,7 @@ export async function vista(params, { ir }) {
     el.dataset.estado = s.estado || "local";
     el.addEventListener("dblclick", (e) => {
       if (e.target.closest("button, input, label")) return;
-      if (s.estado === "local") editarEnAgentes(s.id);
+      if (s.estado === "local") editarEnEditor(s.id);
       else if (s.estado === "web") traer(s).catch((err) => avisar(err.message, "mal"));
     });
     arrastrable(el, "sistema", s.id);
@@ -444,21 +454,19 @@ export async function vista(params, { ir }) {
     return el;
   }
 
-  // Barra de herramientas -------------------------------------------------------------------------------------------
-  const buscar = h("input", { type: "search", placeholder: "Buscar por título o id…", "aria-label": "Buscar sistema" });
+  // Barra de herramientas compacta superior -------------------------------------------------------------------------
+  const buscar = h("input", { type: "search", class: "sistemas-buscar", placeholder: "Buscar título o id…", "aria-label": "Buscar sistema" });
   buscar.addEventListener("input", () => { filtros.texto = buscar.value.trim().toLowerCase(); pintar(); });
-  const familia = h("select", { "aria-label": "Filtrar por familia" }, h("option", { value: "", texto: "Todas las familias" }),
+  const familia = h("select", { class: "sistemas-sel", "aria-label": "Filtrar por familia" }, h("option", { value: "", texto: "Familias" }),
     Object.entries(FAMILIAS).map(([v, t]) => h("option", { value: v, texto: t })));
   familia.addEventListener("change", () => { filtros.familia = familia.value; pintar(); });
-  const orden = h("select", { "aria-label": "Ordenar" },
-    [["manual", "Orden: el mío (arrastrando)"], ["titulo", "Orden: por título"], ["estado", "Orden: primero lo pendiente"], ["familia", "Orden: por familia"]]
+  const orden = h("select", { class: "sistemas-sel", "aria-label": "Ordenar" },
+    [["manual", "Orden: manual"], ["titulo", "Orden: título"], ["estado", "Orden: pendientes"], ["familia", "Orden: familia"]]
       .map(([v, t]) => h("option", { value: v, selected: v === pref.orden, texto: t })));
   orden.addEventListener("change", () => { pref.orden = orden.value; guardarPreferencias(pref); pintar(); });
-  const archivo = h("select", { "aria-label": "Filtrar por archivados" },
-    [["", "Todos (también archivados)"], ["taller", "Solo los visibles"], ["archivados", "Solo archivados"], ["local", "Solo en este equipo"], ["web", "Solo en la web"], ["papelera", "En la papelera"]].map(([v, t]) => h("option", { value: v, texto: t })));
+  const archivo = h("select", { class: "sistemas-sel", "aria-label": "Filtrar por estado" },
+    [["", "Todos"], ["taller", "Visibles"], ["archivados", "Archivados"], ["local", "En este equipo"], ["web", "Solo web"], ["papelera", "Papelera"]].map(([v, t]) => h("option", { value: v, texto: t })));
   archivo.addEventListener("change", () => { filtros.archivo = archivo.value; pintar(); });
-  const herramientas = h("div", { class: "herramientas-proyectos" }, buscar, familia, archivo, orden,
-    boton("Nueva carpeta", () => nuevaCarpeta(carpeta(actual) ? actual : null), { clase: "pequeno", icono: "carpeta" }));
 
   const barraSeleccion = h("div", { class: "barra-seleccion", hidden: true });
   function pintarSeleccion() {
@@ -525,12 +533,37 @@ export async function vista(params, { ir }) {
 
   // Pintado ---------------------------------------------------------------------------------------------------------
   const contenido = h("div", { class: "mis-sistemas-contenido" });
-  const zona = h("div", { class: "mis-sistemas" }, arbol, contenido);
+  const zona = h("div", { class: `mis-sistemas${pref.arbolColapsado ? " arbol-colapsado" : ""}` }, contenido, arbol);
+  const btnMostrarArbol = h("button", {
+    type: "button",
+    class: "boton pequeno arbol-mostrar-btn",
+    title: "Mostrar carpetas",
+    onclick: () => alternarArbol(false),
+  }, icono("carpeta"), h("span", { texto: "Carpetas" }));
+
+  function alternarArbol(colapsar) {
+    pref.arbolColapsado = Boolean(colapsar);
+    guardarPreferencias(pref);
+    zona.classList.toggle("arbol-colapsado", pref.arbolColapsado);
+    btnMostrarArbol.hidden = !pref.arbolColapsado;
+  }
+  btnMostrarArbol.hidden = !pref.arbolColapsado;
+
+  const barraSuperior = h("div", { class: "sistemas-cabecera-compacta" },
+    h("div", { class: "sistemas-barra-izq" }, buscar, familia, archivo, orden),
+    h("div", { class: "sistemas-barra-der" },
+      boton("Nueva carpeta", () => nuevaCarpeta(carpeta(actual) ? actual : null), { clase: "pequeno", icono: "carpeta" }),
+      boton("Crear sistema", () => ir("creador"), { clase: "primario pequeno", icono: "mas" }),
+      btnMostrarArbol));
+
   function pintar() {
     pintarArbol();
     if (actual === PAPELERA) {
       const cuerpo = h("div", { class: "pila" });
-      vaciar(contenido, h("h2", {}, icono("basura"), " Papelera"), cuerpo);
+      vaciar(contenido,
+        h("div", { class: "fila separada sistemas-subtitulo-fila" },
+          h("h2", {}, icono("basura"), " Papelera")),
+        cuerpo);
       pintarPapelera(cuerpo).catch((e) => vaciar(cuerpo, h("div", { class: "banda mal", texto: e.message })));
       return;
     }
@@ -540,10 +573,12 @@ export async function vista(params, { ir }) {
     const manual = pref.orden === "manual" && !filtrando && actual !== TODOS;
     const titulo = actual === TODOS ? "Todos tus sistemas" : actual === RAIZ ? "Sin carpeta" : ruta(actual).join(" / ");
     const subcarpetas = actual === TODOS || filtrando ? [] : hijas(enCarpeta);
-    const migas = carpeta(actual) ? h("div", { class: "migas tenue" },
-      h("button", { type: "button", class: "enlace", texto: "Sistemas", onclick: () => elegir(TODOS) }),
-      ancestros(actual).map((c, i, todos) => [" / ", i === todos.length - 1 ? h("b", { texto: c.nombre })
-        : h("button", { type: "button", class: "enlace", texto: c.nombre, onclick: () => elegir(c.id) })])) : null;
+    const tituloNodo = carpeta(actual)
+      ? h("div", { class: "migas sistemas-titulo-unico" },
+        h("button", { type: "button", class: "enlace", texto: "Sistemas", onclick: () => elegir(TODOS) }),
+        ancestros(actual).map((c, i, todos) => [h("span", { class: "tenue", texto: "/" }), i === todos.length - 1 ? h("b", { texto: c.nombre })
+          : h("button", { type: "button", class: "enlace", texto: c.nombre, onclick: () => elegir(c.id) })]))
+      : h("h2", { texto: titulo });
     const cuerpo = lista.length || subcarpetas.length ? h("div", { class: "rejilla" },
       subcarpetas.map((c) => {
         const t = h("button", { type: "button", class: "tarjeta carpeta-tarjeta", onclick: () => elegir(c.id) },
@@ -552,17 +587,20 @@ export async function vista(params, { ir }) {
         return t;
       }),
       lista.map((s) => tarjeta(s, manual)))
-      : (datos.sistemas.length ? h("div", { class: "soltar-aqui", texto: filtrando ? "Ningún sistema coincide con la búsqueda." : "Carpeta vacía: arrastra sistemas aquí o usa «Mover a…»." })
+      : (datos.sistemas.length ? h("div", { class: "soltar-aqui sistemas-vacio-lleno", texto: filtrando ? "Ningún sistema coincide con la búsqueda." : "Carpeta vacía: arrastra sistemas aquí o usa «Mover a…»." })
         : vacio("Aún no tienes sistemas", "Crea tu primer sistema y aparecerá aquí.", boton("Crear sistema", () => ir("creador"), { clase: "primario", icono: "mas" })));
     if (!lista.length && datos.sistemas.length && !filtrando && actual !== TODOS) soltable(cuerpo, aceptaEnCarpeta(enCarpeta), soltarEnCarpeta(enCarpeta));
-    vaciar(contenido, migas, h("div", { class: "fila separada" }, h("h2", { texto: titulo }),
-      h("span", { class: "tenue", texto: filtrando ? `${lista.length} de ${datos.sistemas.length}` : `${lista.length} sistema(s)` })),
-    herramientas, barraSeleccion, cuerpo,
-    manual && lista.length > 1 ? h("p", { class: "tenue pista", texto: "Arrastra un sistema sobre otro para ordenarlos, o sobre una carpeta para moverlo. En el móvil, usa «Mover a…»." }) : null);
+    vaciar(contenido,
+      h("div", { class: "fila separada sistemas-subtitulo-fila" },
+        tituloNodo,
+        h("span", { class: "tenue sistemas-cuenta", texto: filtrando ? `${lista.length} de ${datos.sistemas.length}` : `${lista.length} sistema(s)` })),
+      barraSeleccion,
+      h("div", { class: "sistemas-scroll" },
+        cuerpo,
+        manual && lista.length > 1 ? h("p", { class: "tenue pista", texto: "Arrastra un sistema sobre otro para ordenarlos, o sobre una carpeta para moverlo." }) : null));
     pintarSeleccion();
   }
 
   pintar();
-  return h("div", {}, cabecera("Sistemas", "Tu catálogo: organizar, instalar y publicar. Para editar archivos, ábrelo en Agentes.",
-    boton("Crear sistema", () => ir("creador"), { clase: "primario", icono: "mas" })), zona);
+  return h("div", { class: "sistemas-vista" }, barraSuperior, zona);
 }

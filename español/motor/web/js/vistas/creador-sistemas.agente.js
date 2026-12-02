@@ -37,7 +37,7 @@ function pintarInicio() {
               h("h2", { texto: "Crear un sistema de gobernanza" }),
               h("p", { class: "tenue", texto: "Este kit está pensado para tus agentes locales (MCP). uxyn (chat) vive en la web." }))),
           h("div", { class: "empezar-otras", style: "margin-top:12px" },
-            alternativa("conexiones", "Conectar un agente local", "Claude Code, Cursor, Codex… usan MCP e instrucciones en el repo.", () => s.ir("conexiones")),
+            alternativa("conexiones", "Conectar un agente local", "Claude Code, Cursor, Codex… usan MCP e instrucciones en el repo.", () => s.ir("agentes")),
             alternativa("chat", "Crear con uxyn en la web", "El chat con IA está en app.uxyngraphar.com; luego traes el borrador aquí.", abrirWeb),
             alternativa("subirArchivo", "Subir tu material", "Un .zip, archivos o una carpeta con tus reglas actuales.", () => s.nuevoConAsistente("importar")),
             alternativa("mas", "Empezar desde cero", "Nombre y tipo; esqueleto completo para rellenar paso a paso.", () => s.nuevoConAsistente("esqueleto")),
