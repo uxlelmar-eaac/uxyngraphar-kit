@@ -1,10 +1,11 @@
-// Editor: barra de contexto (proyecto / sistema) + workspace en vivo.
+// Editor: barra de contexto (proyecto / sistema) + modo Editar | Revisar.
 
 import { obtener, nombreDe, catalogo } from "../api.js";
 import { h, vaciar } from "../ui.js";
 import {
   montarWorkspace, leerContexto, guardarContexto, opcionesSistemas, parseValorSistema,
 } from "./agentes-vivo.js";
+import { montarRevision } from "./revision.js";
 
 export async function vista(params, { ir }) {
   const [lista, cat] = await Promise.all([
@@ -25,12 +26,32 @@ export async function vista(params, { ir }) {
     }
     guardarContexto(ctx);
   }
+  let modoVista = params.vista === "revisar" ? "revisar" : "editar";
+  let archivoInicial = params.archivo || "";
 
   let workspaceActivo = null;
   const zonaIde = h("div", { class: "agentes-ide" });
   const selProyecto = h("select", { "aria-label": "Proyecto", class: "agentes-sel" });
   const selSistema = h("select", { "aria-label": "Sistema", class: "agentes-sel" });
   const metaSistema = h("span", { class: "agentes-contexto-meta", texto: "" });
+  const switchModo = h("div", { class: "segmentado editor-modo-switch", role: "group", "aria-label": "Modo del editor", hidden: true });
+
+  function pintarSwitch(mostrar) {
+    switchModo.hidden = !mostrar;
+    if (!mostrar) return;
+    vaciar(switchModo,
+      ...[["editar", "Editar"], ["revisar", "Revisar"]].map(([m, label]) => h("button", {
+        type: "button",
+        class: "segmento",
+        "aria-pressed": String(modoVista === m),
+        onclick: () => {
+          if (modoVista === m) return;
+          modoVista = m;
+          pintarSwitch(true);
+          montarIde();
+        },
+      }, label)));
+  }
 
   vaciar(selProyecto,
     h("option", { value: "", texto: "Solo equipo (catálogo local)" }),
@@ -43,17 +64,21 @@ export async function vista(params, { ir }) {
   function actualizarMeta() {
     const valor = selSistema.value || "";
     if (!valor) {
-      metaSistema.textContent = "Elige un sistema para editarlo o vigilarlo";
+      metaSistema.textContent = "Elige un sistema para editarlo o revisarlo";
       metaSistema.dataset.modo = "";
+      pintarSwitch(false);
       return;
     }
     const { modo } = parseValorSistema(valor);
     if (modo === "instalado") {
       metaSistema.textContent = "Instalado · solo lectura";
       metaSistema.dataset.modo = "instalado";
+      modoVista = "editar";
+      pintarSwitch(false);
     } else {
-      metaSistema.textContent = "Local · editable · espejo en vivo";
+      metaSistema.textContent = modoVista === "revisar" ? "Revisión · notas y resaltados" : "Local · editable · espejo en vivo";
       metaSistema.dataset.modo = "local";
+      pintarSwitch(true);
     }
   }
 
@@ -86,12 +111,18 @@ export async function vista(params, { ir }) {
     const { modo, id, repo: repoSis } = parseValorSistema(valor);
     vaciar(zonaIde, h("p", { class: "tenue", texto: "Cargando…" }));
     try {
-      const ws = await montarWorkspace({
-        repo: modo === "instalado" ? (repoSis || repo) : "",
-        sistemaId: id,
-        modo: modo || (id ? "local" : ""),
-        ir,
-      });
+      let ws;
+      if (id && modo !== "instalado" && modoVista === "revisar") {
+        ws = await montarRevision({ sistemaId: id, archivo: archivoInicial });
+        archivoInicial = "";
+      } else {
+        ws = await montarWorkspace({
+          repo: modo === "instalado" ? (repoSis || repo) : "",
+          sistemaId: id,
+          modo: modo || (id ? "local" : ""),
+          ir,
+        });
+      }
       workspaceActivo = ws;
       vaciar(zonaIde, ws.nodo);
     } catch (e) {
@@ -118,7 +149,7 @@ export async function vista(params, { ir }) {
       h("label", { class: "agentes-label" },
         h("span", { class: "agentes-label-txt", texto: "Sistema" }),
         selSistema)),
-    h("div", { class: "agentes-contexto-lado" }, metaSistema));
+    h("div", { class: "agentes-contexto-lado" }, switchModo, metaSistema));
 
   const principal = h("div", { class: "agentes-principal" }, contexto, zonaIde);
   const raiz = h("div", { class: "agentes-workspace" }, principal);

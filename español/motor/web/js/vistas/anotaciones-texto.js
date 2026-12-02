@@ -47,3 +47,18 @@ export function pedidoParaUxyn(anotaciones) {
     + "lo que pide la nota o mejora el fragmento resaltado, y añade lo que haga falta en otros archivos para que "
     + "el sistema sea coherente. Déjalo todo en «Por revisar».\n\n" + lineas.join("\n");
 }
+
+/** Prompt listo para pegar en un agente local (Claude Code, Cursor, Codex, Gemini CLI…). */
+export function pedidoParaAgente(sistemaId, anotaciones) {
+  const abiertas = (anotaciones || []).filter((a) => (a.estado || "abierta") === "abierta");
+  if (!abiertas.length) return "";
+  const lineas = abiertas.map((a) => {
+    let cita = String(a.cita || "").split(/\s+/).filter(Boolean).join(" ");
+    if (cita.length > 300) cita = `${cita.slice(0, 297)}…`;
+    return a.tipo === "nota"
+      ? `- ${a.archivo}: «${cita}» → nota: ${a.nota}`
+      : `- ${a.archivo}: «${cita}» (resaltado: revisa y mejora este fragmento)`;
+  });
+  return `Sistema «${sistemaId}». Aplica estas notas y resaltados de revisión, manteniendo coherencia en todo el sistema:\n\n`
+    + lineas.join("\n");
+}

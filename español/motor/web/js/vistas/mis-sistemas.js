@@ -332,7 +332,7 @@ export async function vista(params, { ir }) {
       : { texto: "Archivar (ocultar de Sistemas)", icono: "lista", accion: () => archivar([s.id], true).catch((e) => avisar(e.message, "mal")) },
   ] : [
     { texto: "Abrir en Editor", icono: "editar", accion: () => editarEnEditor(s.id) },
-    { texto: "Revisar (notas)", icono: "lista", accion: () => ir("revision", { id: s.id }) },
+    { texto: "Revisar (notas)", icono: "lista", accion: () => ir("editor", { sistema: s.id, vista: "revisar" }) },
     { texto: "Instalar en un proyecto…", icono: "proyectos", accion: async () => { await instalarEnProyecto(s.id, s.titulo); proyectos = await obtener("/api/proyectos").catch(() => proyectos); pintar(); } },
     { texto: "Descargar como zip", icono: "descargar", accion: () => descargarZipSistema(s.id).catch((e) => avisar(e.message, "mal")) },
     { texto: "Respaldo en GitHub…", icono: "subir", accion: () => dialogoGithubSistema(s.id, s.titulo).catch((e) => avisar(e.message, "mal")) },
@@ -439,7 +439,7 @@ export async function vista(params, { ir }) {
         donde.length ? h("span", { title: donde.join(", ") }, icono("proyectos"), `Instalado en ${donde.length} proyecto(s)`) : null),
       h("div", { class: "acciones" },
         accionPrincipal(s),
-        s.estado === "local" ? boton("Revisar", () => ir("revision", { id: s.id }), { clase: "pequeno", icono: "lista", titulo: "Notas y resaltados a pantalla completa" }) : null,
+        s.estado === "local" ? boton("Revisar", () => ir("editor", { sistema: s.id, vista: "revisar" }), { clase: "pequeno", icono: "lista", titulo: "Abrir en Editor en modo Revisar (notas y resaltados)" }) : null,
         boton("Mover a…", () => moverDialogo([s.id]), { clase: "pequeno", icono: "carpeta" })));
     el.dataset.estado = s.estado || "local";
     el.addEventListener("dblclick", (e) => {

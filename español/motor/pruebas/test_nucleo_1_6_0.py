@@ -400,10 +400,6 @@ class Panel(unittest.TestCase):
         js = (WEB / "js" / "vistas" / "mis-sistemas.js").read_text(encoding="utf-8")
         self.assertIn("Implementado ✓", js)
 
-    def test_mercado_muestra_estrellas(self):
-        js = (WEB / "js" / "vistas" / "catalogo.js").read_text(encoding="utf-8")
-        self.assertIn("estrellas", js)
-
 
 if __name__ == "__main__":
     unittest.main()

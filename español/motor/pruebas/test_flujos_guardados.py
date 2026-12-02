@@ -77,9 +77,9 @@ class TestNavegacionDelPanel(unittest.TestCase):
         self.assertIn('href="#/flujos" data-seccion="flujos" data-icono="flujos"', html)
         self.assertIn('class="nav-texto">Flujos</span>', html)
         self.assertIn('id="plegar-lateral"', html)
-        # El ítem va entre Proyectos y Mercado, visible en el menú principal.
+        # El ítem va entre Proyectos y Cuenta, visible en el menú principal.
         self.assertLess(html.index('href="#/proyectos"'), html.index('href="#/flujos"'))
-        self.assertLess(html.index('href="#/flujos"'), html.index('href="#/catalogo"'))
+        self.assertLess(html.index('href="#/flujos"'), html.index('href="#/cuenta"'))
         app = (web / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('import * as flujos from "./vistas/flujos.js"', app)
         self.assertIn('flujos: "flujos"', app)

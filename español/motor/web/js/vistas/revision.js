@@ -1,20 +1,15 @@
-// Revisión de archivos: un sistema a pantalla completa para leerlo y analizarlo. Árbol de carpetas a la izquierda,
-// el archivo en el centro y tus notas y resaltados a la derecha. Al seleccionar texto aparece un menú con tres
-// herramientas: Mejorar (la IA reescribe ese fragmento ahí mismo y tú lo aceptas), Añadir nota y Resaltar. Las notas
-// y los resaltados quedan guardados y uxyn los usa como guía cuando se lo pides. Igual que la web
-// (uxyngraphar-frontend, creator/components/SystemReviewPage.tsx).
+// Revisión de archivos integrada en Editor: árbol coloreado por capas (Núcleo, Estándar, Común, Propio),
+// lector anotable (Añadir nota / Resaltar) y panel de Notas y resaltados con copia de prompt para agentes locales.
 
 import { obtener, enviar } from "../api.js";
-import { h, vaciar, boton, avisar, icono, insignia } from "../ui.js";
+import { h, vaciar, boton, avisar, icono } from "../ui.js";
 import { arbolDeRutas } from "./editor-archivos.js";
-import { CAPAS, QUE_ES, capaDe, contarCapas, contarEstructura } from "./estructura-sistema.js";
-import { tramos, ubicar, pedidoParaUxyn } from "./anotaciones-texto.js";
-import { selectorIA, vistaDiferencias } from "./creador.js";
+import { CAPAS, QUE_ES, capaDe, contarCapas } from "./estructura-sistema.js";
+import { tramos, ubicar, pedidoParaAgente } from "./anotaciones-texto.js";
 
 const ES_TEXTO = /\.(md|json|py|txt|ya?ml|toml|csv|sh)$/i;
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
-/** Posición en el texto del archivo de un punto (nodo, desplazamiento) dentro del documento pintado. */
 function posicionEn(doc, nodo, desplazamiento) {
   const recorrido = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT);
   let total = 0;
@@ -22,29 +17,24 @@ function posicionEn(doc, nodo, desplazamiento) {
     if (t === nodo) return total + desplazamiento;
     total += t.textContent.length;
   }
-  // El punto cae en un elemento (no en un texto): cuenta el texto que hay antes de él.
   const r = document.createRange();
   r.selectNodeContents(doc);
   r.setEnd(nodo, desplazamiento);
   return r.toString().length;
 }
 
-export async function vista(params, { ir }) {
-  const id = String(params.id || "");
-  if (!id) throw new Error("Falta el sistema que revisar.");
-  const cat = await obtener("/api/catalogo").catch(() => []);
-  const meta = (cat || []).find((m) => m.id === id) || { id, titulo: id };
+/** Monta el workspace de Revisión embebido dentro de Editor. Devuelve { nodo, parar }. */
+export async function montarRevision({ sistemaId, archivo }) {
+  const id = String(sistemaId || "");
+  if (!id) throw new Error("Elige un sistema para revisarlo.");
   let rutas = await obtener("/api/catalogo/archivos", { id });
   let anotaciones = await obtener("/api/anotaciones", { id }).catch(() => []);
   const plegadas = new Set();
-  let actual = params.archivo && rutas.includes(params.archivo) ? params.archivo
+  let actual = archivo && rutas.includes(archivo) ? archivo
     : (["readme.uxyn.md", "sistema.uxyn.md", "sistema.uxyn.json"].find((r) => rutas.includes(r)) || rutas[0] || null);
   let texto = "";
   let filtro = "abiertas";
-  const { sel: selIA, elegido } = await selectorIA();
-  selIA.classList.add("revision-ia");
 
-  // ── Zonas ──────────────────────────────────────────────────────────────────────────────────────────────────
   const arbol = h("ul", { class: "estructura-arbol", "aria-label": "Carpetas y archivos del sistema" });
   const cabezaDoc = h("div", { class: "revision-doc-cabeza" });
   const doc = h("div", { class: "revision-doc", "aria-label": "Contenido del archivo", tabindex: "0" });
@@ -53,10 +43,24 @@ export async function vista(params, { ir }) {
   const contador = h("span", { class: "insignia" });
   const menuSel = h("div", { class: "revision-menu", role: "toolbar", "aria-label": "Herramientas para el texto elegido", hidden: true });
   const panelFlotante = h("div", { class: "revision-flotante", hidden: true });
-  const botonUxyn = boton("Pedir a uxyn que use mis notas", pedirAUxyn, { clase: "primario pequeno", icono: "chat",
-    titulo: "Abre el Taller y uxyn mejora el sistema guiándose por tus notas y resaltados abiertos" });
 
-  // ── Árbol (con la capa de uxyngraphar de cada ruta) ────────────────────────────────────────────────────────
+  const botonCopiar = boton("Copiar para agente", copiarPrompt, {
+    clase: "primario pequeno",
+    icono: "copiar",
+    titulo: "Copia un prompt con tus notas y resaltados abiertos para pegarlo en tu agente local",
+  });
+
+  async function copiarPrompt() {
+    const prompt = pedidoParaAgente(id, anotaciones);
+    if (!prompt) { avisar("No tienes notas ni resaltados abiertos.", "mal"); return; }
+    try {
+      await navigator.clipboard.writeText(prompt);
+      avisar("Prompt con tus notas copiado para tu agente");
+    } catch {
+      avisar("No se pudo acceder al portapapeles.", "mal");
+    }
+  }
+
   const titulo = (rel) => `${CAPAS[capaDe(rel)].nombre} · ${QUE_ES[rel] || rel}`;
   function leyenda() {
     const n = contarCapas(rutas);
@@ -66,7 +70,6 @@ export async function vista(params, { ir }) {
           h("span", { texto: nombre }), h("span", { class: "tenue", texto: String(n[c]) }))));
   }
 
-  // ── Árbol ──────────────────────────────────────────────────────────────────────────────────────────────────
   function pintarArbol() {
     const items = [];
     const total = (n) => n.archivos.length + [...n.carpetas.values()].reduce((s, c) => s + total(c), 0);
@@ -96,18 +99,16 @@ export async function vista(params, { ir }) {
     vaciar(arbol, items);
   }
 
-  // ── Documento ──────────────────────────────────────────────────────────────────────────────────────────────
   async function abrir(rel) {
     actual = rel;
     cerrarMenus();
-    try { history.replaceState(null, "", `#/revision?${new URLSearchParams({ id, archivo: rel })}`); } catch { /* */ }
     pintarArbol();
     const capa = capaDe(rel);
     vaciar(cabezaDoc, h("span", { class: `capa-insignia capa-${capa}`, title: CAPAS[capa].que, texto: CAPAS[capa].nombre }),
       h("code", { texto: rel }), QUE_ES[rel] ? h("span", { class: "tenue", texto: QUE_ES[rel] }) : null);
     if (!ES_TEXTO.test(rel)) {
       texto = "";
-      vaciar(doc, h("p", { class: "tenue", texto: "Este archivo no es de texto: ábrelo en el Taller para verlo." }));
+      vaciar(doc, h("p", { class: "tenue", texto: "Este archivo no es de texto: cambia a Editar para verlo." }));
       return;
     }
     vaciar(doc, h("p", { class: "tenue", texto: "Cargando…" }));
@@ -126,8 +127,7 @@ export async function vista(params, { ir }) {
       : h("p", { class: "tenue", texto: "Archivo vacío." }));
   }
 
-  // ── Selección y menú flotante ──────────────────────────────────────────────────────────────────────────────
-  let eleccion = null;   // {inicio, fin, cita}
+  let eleccion = null;
   function cerrarMenus() {
     menuSel.hidden = true;
     panelFlotante.hidden = true;
@@ -136,7 +136,7 @@ export async function vista(params, { ir }) {
   function colocar(nodo, rect) {
     const caja = pagina.getBoundingClientRect();
     nodo.style.top = `${Math.max(rect.top - caja.top - 46, 4)}px`;
-    nodo.style.left = `${Math.min(Math.max(rect.left - caja.left, 4), caja.width - 360)}px`;
+    nodo.style.left = `${Math.min(Math.max(rect.left - caja.left, 4), Math.max(4, caja.width - 360))}px`;
   }
   function alSoltar() {
     const s = window.getSelection();
@@ -155,7 +155,8 @@ export async function vista(params, { ir }) {
   }
   doc.addEventListener("mouseup", () => setTimeout(alSoltar, 0));
   doc.addEventListener("keyup", (e) => { if (e.shiftKey) alSoltar(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pagina.isConnected) cerrarMenus(); });
+  const onEsc = (e) => { if (e.key === "Escape" && pagina.isConnected) cerrarMenus(); };
+  document.addEventListener("keydown", onEsc);
 
   async function crearAnotacion(tipo, nota = "") {
     if (!eleccion) return;
@@ -186,38 +187,10 @@ export async function vista(params, { ir }) {
       boton("Cancelar", cerrarMenus, { clase: "fantasma pequeno" })));
   }
 
-  function herramientaMejorar() {
-    const pedido = h("input", { type: "text", "aria-label": "Qué mejorar (opcional)", placeholder: "Qué mejorar (opcional): más concreto, añade un ejemplo…" });
-    const zona = h("div", { class: "pila" });
-    const elegida = { ...eleccion };
-    abrirFlotante(pedido, zona, h("div", { class: "fila" },
-      boton("Mejorar con IA", async () => {
-        vaciar(zona, h("p", { class: "tenue", texto: "La IA está reescribiendo el fragmento…" }));
-        const r = await enviar("/api/creador/mejorar-fragmento", { id, rel: actual, fragmento: elegida.cita, instruccion: pedido.value.trim(), ...elegido() });
-        vaciar(zona, h("div", { class: "fila separada" }, h("b", { texto: "Propuesta" }), r.modelo ? insignia(r.modelo) : null),
-          vistaDiferencias(elegida.cita, r.propuesta),
-          h("div", { class: "fila" },
-            boton("Aplicar en el archivo", async () => {
-              const [ini, fin] = ubicar(texto, elegida) || [];
-              if (ini === undefined) { avisar("El fragmento cambió mientras tanto: vuelve a seleccionarlo.", "mal"); return; }
-              const nuevo = texto.slice(0, ini) + r.propuesta + texto.slice(fin);
-              const g = await enviar("/api/catalogo/archivo", { id, rel: actual, contenido: nuevo });
-              texto = nuevo;
-              cerrarMenus();
-              pintarDoc();
-              avisar(g?.errores?.length ? `Aplicado. El validador avisa: ${g.errores[0]}` : "Fragmento mejorado y guardado");
-            }, { clase: "primario pequeno", icono: "check" }),
-            boton("Descartar", cerrarMenus, { clase: "fantasma pequeno" })));
-      }, { clase: "primario pequeno", icono: "creador" }),
-      boton("Cancelar", cerrarMenus, { clase: "fantasma pequeno" })));
-  }
-
   vaciar(menuSel,
-    boton("Mejorar", herramientaMejorar, { clase: "pequeno", icono: "creador", titulo: "La IA reescribe este fragmento y tú decides si lo aplicas" }),
-    boton("Añadir nota", herramientaNota, { clase: "pequeno", icono: "editar", titulo: "Deja una nota para ti y para uxyn" }),
+    boton("Añadir nota", herramientaNota, { clase: "pequeno", icono: "editar", titulo: "Deja una nota sobre este fragmento" }),
     boton("Resaltar", () => crearAnotacion("resaltado"), { clase: "pequeno", icono: "etiqueta", titulo: "Marca este fragmento para revisarlo" }));
 
-  // ── Lista de anotaciones ───────────────────────────────────────────────────────────────────────────────────
   function enfocarNota(aid) {
     const el = lado.querySelector(`[data-anotacion="${aid}"]`);
     if (!el) return;
@@ -247,12 +220,12 @@ export async function vista(params, { ir }) {
     const abiertas = anotaciones.filter((a) => a.estado === "abierta");
     const lista = anotaciones.filter((a) => (filtro === "abiertas" ? a.estado === "abierta" : a.estado === "resuelta"));
     contador.textContent = plural(abiertas.length, "abierta", "abiertas");
-    botonUxyn.disabled = !abiertas.length;
+    botonCopiar.disabled = !abiertas.length;
     vaciar(pestanas, [["abiertas", `Abiertas (${abiertas.length})`], ["resueltas", `Resueltas (${anotaciones.length - abiertas.length})`]].map(([v, t]) =>
       h("button", { type: "button", class: "segmento", "aria-pressed": String(filtro === v), onclick: () => { filtro = v; pintarLado(); } }, t)));
     if (!lista.length) {
       vaciar(lado, h("p", { class: "tenue revision-vacio", texto: filtro === "abiertas"
-        ? "Selecciona texto del archivo para mejorarlo, añadir una nota o resaltarlo. Tus notas y resaltados aparecen aquí y uxyn los usa como guía."
+        ? "Selecciona texto del archivo para añadir una nota o resaltarlo. Luego cópialo como prompt para tu agente local."
         : "Aún no has resuelto ninguna." }));
       return;
     }
@@ -279,30 +252,14 @@ export async function vista(params, { ir }) {
     pintarLado();
   }
 
-  // ── uxyn ───────────────────────────────────────────────────────────────────────────────────────────────────
-  async function pedirAUxyn() {
-    if (!pedidoParaUxyn(anotaciones)) { avisar("No tienes notas ni resaltados abiertos.", "mal"); return; }
-    ir("editor", { sistema: id });
-  }
-
-  // ── Página ─────────────────────────────────────────────────────────────────────────────────────────────────
-  const { carpetas, archivos } = contarEstructura(rutas);
-  const pagina = h("div", { class: "revision" },
-    h("header", { class: "revision-cabeza" },
-      h("div", { class: "revision-titulo" },
-        h("a", { class: "volver-taller tenue", href: "#/mis-sistemas", texto: "← Sistemas" }),
-        h("h1", { texto: meta.titulo || id }),
-        h("span", { class: "tenue", texto: `${id} · ${plural(carpetas, "carpeta", "carpetas")} · ${plural(archivos, "archivo", "archivos")}` })),
-      h("div", { class: "fila revision-acciones" },
-        h("div", { class: "chat-pie" }, h("label", { class: "ia-selector" }, h("span", { texto: "IA" }), selIA)),
-        botonUxyn,
-        boton("Abrir en Editor", () => ir("editor", { sistema: id }), { clase: "pequeno", icono: "editar" }))),
+  const pagina = h("div", { class: "revision revision-embebida" },
     h("div", { class: "revision-cuerpo" },
       h("nav", { class: "revision-arbol", "aria-label": "Archivos" }, leyenda(), arbol),
       h("section", { class: "revision-centro", "aria-label": "Archivo" }, cabezaDoc, doc,
-        h("p", { class: "tenue revision-pista", texto: "Selecciona texto para Mejorar, Añadir nota o Resaltar." })),
+        h("p", { class: "tenue revision-pista", texto: "Selecciona texto para Añadir nota o Resaltar." })),
       h("aside", { class: "revision-notas", "aria-label": "Notas y resaltados" },
         h("div", { class: "fila separada" }, h("h2", { texto: "Notas y resaltados" }), contador),
+        botonCopiar,
         pestanas, lado)),
     menuSel, panelFlotante);
 
@@ -313,5 +270,19 @@ export async function vista(params, { ir }) {
   pintarLado();
   if (actual) await abrir(actual);
   else vaciar(doc, h("p", { class: "tenue", texto: "Este sistema no tiene archivos." }));
-  return pagina;
+
+  return {
+    nodo: pagina,
+    parar: () => document.removeEventListener("keydown", onEsc),
+  };
+}
+
+/** Compatibilidad: #/revision?id=... redirige a Editor en modo Revisar. */
+export async function vista(params, { ir }) {
+  const id = String(params.id || "");
+  if (!id) throw new Error("Falta el sistema que revisar.");
+  const destino = { sistema: id, vista: "revisar" };
+  if (params.archivo) destino.archivo = params.archivo;
+  setTimeout(() => ir("editor", destino), 0);
+  return h("p", { class: "tenue", texto: "Abriendo en Editor…" });
 }

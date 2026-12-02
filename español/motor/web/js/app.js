@@ -1,5 +1,5 @@
 // Arranque del panel: navegación por #/sección, latido para que el servidor sepa que hay una pestaña abierta y cierre.
-// Áreas: Inicio · Editor · Agentes · Proyectos · Sistemas (catálogo) · Flujos · Mercado · Cuenta.
+// Áreas: Inicio · Editor · Agentes · Proyectos · Sistemas (catálogo) · Flujos · Cuenta.
 
 import { canjearCodigo, VIENE_CON_CODIGO, BIENVENIDA_EN_URL, obtener, enviar, latir, cuandoSeDesconecte, cuandoPierdaSesion, esperarServidor } from "./api.js";
 import { h, vaciar, icono, cargando, avisar, confirmar } from "./ui.js";
@@ -8,7 +8,6 @@ import * as editor from "./vistas/editor.js";
 import * as proyectos from "./vistas/proyectos.js";
 import * as proyecto from "./vistas/proyecto.js";
 import * as flujos from "./vistas/flujos.js";
-import * as catalogo from "./vistas/catalogo.js";
 import * as herramienta from "./vistas/herramienta.js";
 import * as creador from "./vistas/creador-sistemas.js";
 import * as misSistemas from "./vistas/mis-sistemas.js";
@@ -19,14 +18,13 @@ import * as bienvenida from "./vistas/bienvenida.js";
 import * as revision from "./vistas/revision.js";
 
 const VISTAS = {
-  inicio, editor, proyectos, proyecto, flujos, catalogo, creador, conexiones, herramienta, logs, cuenta, bienvenida,
+  inicio, editor, proyectos, proyecto, flujos, creador, conexiones, herramienta, logs, cuenta, bienvenida,
   "mis-sistemas": misSistemas,
   revision,
   // Alias de producto
   taller: creador,
   sistemas: misSistemas,
   agentes: conexiones,
-  mercado: catalogo,
 };
 const SECCION_DE = {
   editor: "editor",
@@ -35,9 +33,7 @@ const SECCION_DE = {
   taller: "mis-sistemas",
   "mis-sistemas": "mis-sistemas",
   sistemas: "mis-sistemas",
-  revision: "mis-sistemas",
-  catalogo: "catalogo",
-  mercado: "catalogo",
+  revision: "editor",
   herramienta: "cuenta",
   conexiones: "agentes",
   agentes: "agentes",

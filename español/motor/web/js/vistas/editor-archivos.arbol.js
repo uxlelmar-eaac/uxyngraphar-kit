@@ -6,6 +6,7 @@ import { diferenciasLineas } from "./creador.js";
 
 import * as _pre from "./editor-archivos.pasos.js";
 import { PREFERIDOS, RE_ARCHIVO_LINEA, arbolDeRutas, tamanoLegible, vistaBinaria, erroresPorArchivo } from "./editor-archivos.pasos.js";
+import { CAPAS, QUE_ES, capaDe } from "./estructura-sistema.js";
 
 export function instalar_arbol(s) {
   const _p = _pre;
@@ -28,15 +29,18 @@ function guardarPlegadas() { try { localStorage.setItem(s.claveArbol, JSON.strin
 function fila({ rel, nombre, carpeta, nivel }) {
     const errs = carpeta ? [...s.errores.mapa.keys()].filter((r) => r.startsWith(`${rel}/`)).length : (s.errores.mapa.get(rel) || []).length;
     const abierta = !carpeta && s.pestanas.some((p) => p.tipo === "archivo" && p.rel === rel);
-    const el = h("li", { role: "treeitem", class: `ide-nodo ${carpeta ? "es-carpeta" : "es-archivo"}${s.activa?.rel === rel && s.activa?.tipo === "archivo" ? " activo" : ""}`,
+    const capa = capaDe(rel);
+    const tip = `${CAPAS[capa]?.nombre || ""} · ${QUE_ES[rel] || rel}`;
+    const el = h("li", { role: "treeitem", class: `ide-nodo ${carpeta ? "es-carpeta" : "es-archivo"} capa-${capa}${s.activa?.rel === rel && s.activa?.tipo === "archivo" ? " activo" : ""}`,
       "data-rel": rel, "aria-expanded": carpeta ? String(!s.plegadas.has(rel)) : null },
     h("div", { class: "ide-nodo-fila", style: `--nivel:${nivel}` },
-      h("button", { type: "button", class: "ide-nodo-nombre", title: rel,
+      h("button", { type: "button", class: "ide-nodo-nombre", title: tip,
         onclick: () => {
           if (carpeta) { if (s.plegadas.has(rel)) s.plegadas.delete(rel); else s.plegadas.add(rel); s.guardarPlegadas(); s.pintarArbol(); }
           else s.abrirArchivo(rel).catch((e) => avisar(e.message || String(e), "mal"));
         } },
       carpeta ? h("span", { class: "ide-flecha", texto: s.plegadas.has(rel) ? "▸" : "▾" }) : h("span", { class: "ide-flecha" }),
+      h("span", { class: "ide-capa-punto", "aria-hidden": "true" }),
       icono(carpeta ? "carpeta" : "lista"), h("span", { class: "ide-nodo-texto", texto: nombre }),
       abierta && s.pestanas.some((p) => p.rel === rel && s.sucia(p)) ? h("span", { class: "punto-sucio", title: "Sin guardar", texto: "●" }) : null,
       errs ? h("span", { class: "ide-err", title: `${errs} aviso(s) de validación`, texto: String(errs) }) : null),

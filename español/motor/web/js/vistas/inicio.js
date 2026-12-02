@@ -138,7 +138,6 @@ export async function vista(_params, { ir }) {
         boton("Agentes", () => ir("agentes"), { clase: "grande", icono: "conexiones" }),
         boton("Sistemas", () => ir("mis-sistemas"), { clase: "grande", icono: "carpeta" }),
         boton("Añadir un proyecto", async () => { if ((await agregarProyectos()).length) ir("proyectos"); }, { clase: "grande", icono: "mas" }),
-        boton("Mercado", () => ir("catalogo"), { clase: "grande", icono: "catalogo" }),
       )),
     atencion.length ? h("div", { class: "seccion" }, h("h2", { texto: "Proyectos que necesitan atención" }),
       h("div", { class: "rejilla" }, atencion.map((p) => tarjetaProyecto(p, ir)))) : null,
