@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 from pathlib import Path
 
@@ -132,11 +133,41 @@ def migrar_carpeta_raiz(raiz: str | Path) -> Path:
     return nueva
 
 
+def _permitir_escritura(ruta: Path) -> int | None:
+    """Añade permiso de escritura al dueño si falta (sistemas instalados van en solo lectura).
+    Devuelve el modo anterior para poder restaurarlo, o None si no hizo falta."""
+    try:
+        modo = ruta.stat().st_mode
+    except OSError:
+        return None
+    if modo & stat.S_IWUSR:
+        return None
+    try:
+        ruta.chmod(modo | stat.S_IWUSR)
+    except OSError:
+        return None
+    return modo
+
+
+def _escribir_texto(ruta: Path, texto: str) -> None:
+    """Escribe un archivo aunque esté en solo lectura (lo deja otra vez sin escritura del dueño)."""
+    anterior = _permitir_escritura(ruta)
+    try:
+        ruta.write_text(texto, encoding="utf-8")
+    finally:
+        if anterior is not None:
+            try:
+                ruta.chmod(anterior)
+            except OSError:
+                pass
+
+
 def migrar_nucleo(sistema: str | Path) -> Path:
     """Renombra en la carpeta del sistema los archivos del núcleo con nombre anterior a `*.uxyn.*`.
     Solo toca archivos sueltos en la raíz del sistema (no `config/README.md` ni similares).
     Si hay integridad, reescribe las claves del mapa a los nombres nuevos y actualiza el hash del
-    manifiesto si hubo que corregir «entrada» (así no queda «alterado» solo por la migración)."""
+    manifiesto si hubo que corregir «entrada» (así no queda «alterado» solo por la migración).
+    Los sistemas instalados están en solo lectura: se abre escritura solo el instante necesario."""
     sistema = Path(sistema)
     for anterior, nuevo in NUCLEO_ANTERIOR.items():
         origen = sistema / anterior
@@ -152,7 +183,7 @@ def migrar_nucleo(sistema: str | Path) -> Path:
             datos_m = None
         if isinstance(datos_m, dict) and datos_m.get("entrada") != ENTRADA:
             datos_m["entrada"] = ENTRADA
-            manifiesto.write_text(json.dumps(datos_m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            _escribir_texto(manifiesto, json.dumps(datos_m, ensure_ascii=False, indent=2) + "\n")
             entrada_corregida = True
     integridad = sistema / INTEGRIDAD
     if integridad.is_file():
@@ -167,22 +198,21 @@ def migrar_nucleo(sistema: str | Path) -> Path:
                 nuevos[MANIFIESTO] = sha256(manifiesto)
             if nuevos != archivos:
                 datos["archivos"] = nuevos
-                integridad.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                _escribir_texto(integridad, json.dumps(datos, ensure_ascii=False, indent=2) + "\n")
     return sistema
 
 
 def tiene_manifiesto(sistema: str | Path) -> bool:
-    """True si la carpeta es un sistema (manifiesto actual o el nombre anterior). Migra el núcleo si hace falta."""
+    """True si la carpeta es un sistema (manifiesto actual o el nombre anterior). Migra el núcleo si hace falta
+    (también corrige «entrada» / integridad cuando el renombre ya ocurrió a medias)."""
     sistema = Path(sistema)
     if not sistema.is_dir():
         return False
-    if (sistema / MANIFIESTO).is_file():
-        return True
-    if (sistema / "sistema.json").is_file() or any((sistema / a).is_file() for a in NUCLEO_ANTERIOR):
+    if ((sistema / MANIFIESTO).is_file() or (sistema / "sistema.json").is_file()
+            or any((sistema / a).is_file() for a in NUCLEO_ANTERIOR)):
         migrar_nucleo(sistema)
         return (sistema / MANIFIESTO).is_file()
     return False
-
 
 def carpeta_sistema(desde: str | Path) -> Path:
     """Carpeta del sistema: la primera, subiendo desde `desde`, que contiene el manifiesto."""

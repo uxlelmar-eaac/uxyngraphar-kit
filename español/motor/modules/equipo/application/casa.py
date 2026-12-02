@@ -90,16 +90,22 @@ def _a_2() -> None:
 def _a_3() -> None:
     """Formato 3: el núcleo del catálogo y de los sistemas instalados pasa de `sistema.json`/`README.md`/…
     a `sistema.uxyn.json`/`readme.uxyn.md`/… (sello .uxyn). Sin esto Mis sistemas no veía el catálogo local
-    (solo borradores web) y los proyectos con nombres viejos quedaban «sin sistemas» o alterados."""
+    (solo borradores web) y los proyectos con nombres viejos quedaban «sin sistemas» o alterados.
+    Los instalados en proyectos van en solo lectura: `migrar_nucleo` abre escritura un instante y aquí se
+    vuelve a dejar solo lectura."""
     import especificacion as esp  # noqa: PLC0415 — solo al migrar; evita ciclo en import de casa
+    import repo  # noqa: PLC0415
+
     base = esp.base
 
-    def _migrar_en(raiz: Path) -> None:
+    def _migrar_en(raiz: Path, *, reponer_solo_lectura: bool = False) -> None:
         if not raiz.is_dir():
             return
         for d in sorted(raiz.iterdir()):
             if d.is_dir() and not d.name.startswith(("_", ".", "!")):
                 base.migrar_nucleo(d)
+                if reponer_solo_lectura:
+                    repo.solo_lectura(d)
 
     _migrar_en(Path(ar.carpeta_catalogo_autor(str(carpeta()))))
     papelera = carpeta() / "papelera"
@@ -111,7 +117,7 @@ def _a_3() -> None:
     rutas = datos.get("proyectos", []) if isinstance(datos, dict) else []
     for ruta in rutas:
         if isinstance(ruta, str):
-            _migrar_en(Path(ruta) / ".uxyngraphar" / "sistemas-de-gobernanza")
+            _migrar_en(Path(ruta) / ".uxyngraphar" / "sistemas-de-gobernanza", reponer_solo_lectura=True)
 
 
 MIGRACIONES = {1: _a_1, 2: _a_2, 3: _a_3}   # formato de destino -> paso desde el anterior

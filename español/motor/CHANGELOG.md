@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.6.14
+
+- **Actualizar a 1.6.13 fallaba con «sin permiso»**: la migración del núcleo intentaba escribir
+  `sistema.uxyn.json` / integridad en sistemas instalados (solo lectura). Ahora abre escritura solo el
+  instante necesario y vuelve a dejarlos en solo lectura; se puede completar el paso al formato 3.
+
 ## 1.6.13
 
 - **Catálogo local invisible tras el sello `.uxyn`**: sistemas con `sistema.json` / `README.md` /

@@ -249,10 +249,12 @@ class TestCasa(unittest.TestCase):
         self.assertEqual(casa.leer_json("proyectos.json", {})["proyectos"], ["/viejo"])
 
     def test_formato_3_migra_nucleo_del_catalogo_y_proyectos(self):
-        """Catálogos con sistema.json/README.md… vuelven a verse tras migrar al formato 3."""
+        """Catálogos con sistema.json/README.md… vuelven a verse tras migrar al formato 3.
+        También en proyectos con sistemas instalados en solo lectura (como deja `repo.solo_lectura`)."""
         import catalogo
         import especificacion as esp
         import generar
+        import repo
 
         base = esp.base
         cat = Path(self.tmp.name) / "catalogo"
@@ -282,6 +284,7 @@ class TestCasa(unittest.TestCase):
         instalado.mkdir(parents=True)
         for nombre in ("sistema.json", "README.md", "SISTEMA.md", "MEMORIAS.md", "LIMITES.md", "PERMISOS.md", "INTEGRIDAD.json"):
             shutil.copy2(c / nombre, instalado / nombre)
+        repo.solo_lectura(instalado)
 
         casa.escribir_json("casa.json", {"formato": 2})
         casa.escribir_json("proyectos.json", {"proyectos": [str(proyecto)]})
@@ -293,6 +296,8 @@ class TestCasa(unittest.TestCase):
         self.assertIn(sid, {m["id"] for m in catalogo.listar(cat)})
         self.assertTrue(base.integro(base.comprobar_integridad(c)), base.comprobar_integridad(c))
         self.assertEqual([m["id"] for m in generar.instalados(proyecto)], [sid])
+        self.assertEqual(json.loads((instalado / base.MANIFIESTO).read_text(encoding="utf-8"))["entrada"], base.ENTRADA)
+        self.assertFalse((instalado / base.MANIFIESTO).stat().st_mode & stat.S_IWUSR, "sigue solo lectura")
 
 
 if __name__ == "__main__":
