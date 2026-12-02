@@ -361,7 +361,7 @@ def texto_conectar(agente: str, proyecto: str) -> dict:
     pasos = [
         f"Ejecuta en una terminal (desde cualquier carpeta): `{comando_cli}`.",
         f"Eso escribe el bloque de uxyngraphar en `{datos['instrucciones']}`"
-        + (f" y registra el servidor MCP en la config del agente." if tiene_mcp else
+        + (" y registra el servidor MCP en la config del agente." if tiene_mcp else
            " (este agente no tiene registro MCP automático)."),
     ]
     if not tiene_mcp:
