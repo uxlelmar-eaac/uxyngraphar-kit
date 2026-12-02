@@ -32,8 +32,8 @@ import uxyn_base as base
 WEB = Path(__file__).resolve().parents[1] / "web"
 PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
 # Lo que todo sistema nuevo trae de serie (núcleo + prompts/ + config/ + piezas con contenido de arranque).
-ESQUELETO = {"sistema.json", "README.md", "SISTEMA.md", "MEMORIAS.md", "LIMITES.md", "PERMISOS.md", "CHANGELOG.md",
-             "HERRAMIENTAS.md", "prompts/README.md", "prompts/agente.md", "prompts/revision.md", "config/README.md",
+ESQUELETO = {"sistema.uxyn.json", "readme.uxyn.md", "sistema.uxyn.md", "memorias.uxyn.md", "limites.uxyn.md", "permisos.uxyn.md", "CHANGELOG.md",
+             "HERRAMIENTAS.md", "prompts/readme.uxyn.md", "prompts/agente.md", "prompts/revision.md", "config/readme.uxyn.md",
              "config/ajustes.json", "proceso/preparar.md", "proceso/ejecutar.md", "proceso/cerrar.md",
              "skills/accion-principal/SKILL.md", "referencia/guia.md", "ejemplos/caso.md", "pruebas/test_sistema.py"}
 
@@ -42,7 +42,7 @@ def material() -> dict[str, bytes]:
     """Lo que alguien sube: carpeta raíz, docs/, prompts/, una carpeta desconocida anidada, un binario, un JSON de
     configuración que choca con el de la base, un manifiesto propio y basura de macOS."""
     return {
-        "Mi Sistema/README.md": b"# Mi sistema\n\nMi texto.\n",
+        "Mi Sistema/readme.uxyn.md": b"# Mi sistema\n\nMi texto.\n",
         "Mi Sistema/docs/manual.md": b"# Manual\n",
         "Mi Sistema/prompts/base.md": b"Eres un agente cuidadoso.\n",
         "Mi Sistema/kits/datos/anidado/tabla.yaml": b"clave: 1\n",
@@ -50,7 +50,7 @@ def material() -> dict[str, bytes]:
         "Mi Sistema/recursos/logo.png": PNG,
         "Mi Sistema/ajustes.json": b'{"idioma": "en", "mio": true}',
         "Mi Sistema/notas de dise\xc3\xb1o.txt".encode("latin-1").decode("utf-8"): "ñ\n".encode(),
-        "Mi Sistema/sistema.json": json.dumps({"version": "0.3.0", "activacion": ["pagos"], "ajustes": {"tono": "serio"},
+        "Mi Sistema/sistema.uxyn.json": json.dumps({"version": "0.3.0", "activacion": ["pagos"], "ajustes": {"tono": "serio"},
                                                "permisos": {"rutas": {"protegidas": ["docs/"]}}}).encode(),
         "Mi Sistema/.DS_Store": b"\x00",
         "__MACOSX/Mi Sistema/._README.md": b"\x00",
@@ -140,21 +140,21 @@ class TestImportarSinPerderNada(ConCatalogo):
                 continue
             limpio = next((a for a, de in renombrados.items() if de == rel[len("Mi Sistema/"):]), rel[len("Mi Sistema/"):])
             self.assertIn(limpio, destinos, rel)
-            if limpio == "README.md":   # el README recibe el bloque de entrada del kit, con el texto de la persona intacto
-                self.assertIn("Mi texto.", (self.c / "README.md").read_text(encoding="utf-8"))
-            elif limpio not in ("sistema.json", "ajustes.json"):
+            if limpio == "readme.uxyn.md":   # el README recibe el bloque de entrada del kit, con el texto de la persona intacto
+                self.assertIn("Mi texto.", (self.c / "readme.uxyn.md").read_text(encoding="utf-8"))
+            elif limpio not in ("sistema.uxyn.json", "ajustes.json"):
                 self.assertEqual((self.c / destinos[limpio]).read_bytes(), datos, rel)
 
     def test_mapeo(self):
         hay = set(base.archivos_del_sistema(self.c))
-        for rel in ("README.md", "referencia/manual.md", "prompts/base.md", "kits/datos/anidado/tabla.yaml", "kits/script.sh",
+        for rel in ("readme.uxyn.md", "referencia/manual.md", "prompts/base.md", "kits/datos/anidado/tabla.yaml", "kits/script.sh",
                     "referencia/logo.png", "referencia/notas-de-diseno.txt", "config/ajustes.json"):
             self.assertIn(rel, hay)
-        self.assertIn("Mi texto.", (self.c / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("Mi texto.", (self.c / "readme.uxyn.md").read_text(encoding="utf-8"))
         self.assertIn({"de": "notas de diseño.txt", "a": "notas-de-diseno.txt"}, self.r["renombrados"])
         self.assertEqual(self.r["binarios"], ["referencia/logo.png"])
-        self.assertIn("SISTEMA.md", self.r["de_la_base"])
-        self.assertNotIn("README.md", self.r["de_la_base"])
+        self.assertIn("sistema.uxyn.md", self.r["de_la_base"])
+        self.assertNotIn("readme.uxyn.md", self.r["de_la_base"])
 
     def test_carpetas_desconocidas_quedan_declaradas(self):
         m = base.leer_manifiesto(self.c)
@@ -202,9 +202,9 @@ class TestImportarSinPerderNada(ConCatalogo):
             importar.desde_zip(b"no es un zip")
 
     def test_lo_reservado_se_guarda_aparte(self):
-        r = importar.importar({"INTEGRIDAD.json": b"{}", "scripts/comun/viejo.py": b"x = 1\n"}, pid="pagos-de-prueba", raiz=self.cat)
+        r = importar.importar({"integridad.uxyn.json": b"{}", "scripts/comun/viejo.py": b"x = 1\n"}, pid="pagos-de-prueba", raiz=self.cat)
         hay = set(base.archivos_del_sistema(self.cat / "pagos-de-prueba"))
-        self.assertLessEqual({"importado/INTEGRIDAD.json", "importado/scripts/comun/viejo.py"}, hay)
+        self.assertLessEqual({"importado/integridad.uxyn.json", "importado/scripts/comun/viejo.py"}, hay)
         self.assertEqual(r["total_importados"], 2)
 
 
@@ -347,12 +347,12 @@ globalThis.window = { addEventListener() {} };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { hash: '', pathname: '/' };
 const { arbolDeRutas, tamanoLegible } = await import('./vistas/editor-archivos.js');
-const a = arbolDeRutas(['README.md', 'kits/datos/anidado/tabla.yaml', 'recursos/logo.png']);
+const a = arbolDeRutas(['readme.uxyn.md', 'kits/datos/anidado/tabla.yaml', 'recursos/logo.png']);
 const kits = a.carpetas.get('kits').carpetas.get('datos').carpetas.get('anidado');
 console.log(JSON.stringify([a.archivos, kits.archivos, [...a.carpetas.keys()], tamanoLegible(2048)]));
 """
         self.assertEqual(json.loads(self.node(programa)),
-                         [["README.md"], ["kits/datos/anidado/tabla.yaml"], ["kits", "recursos"], "2,0 KB"])
+                         [["readme.uxyn.md"], ["kits/datos/anidado/tabla.yaml"], ["kits", "recursos"], "2,0 KB"])
 
     def test_iconos_con_tamano_propio_y_sin_tema_claro(self):
         ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")

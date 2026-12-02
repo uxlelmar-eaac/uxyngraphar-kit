@@ -302,7 +302,7 @@ function trabajoProbar() {
     return [
       s.tarjetaTrabajo("Validación", validacion),
       s.tarjetaTrabajo("Simulador",
-        h("p", { class: "tenue", texto: "uxyn hace de agente que sigue tu sistema. Pídele algo que debería rechazar (por ejemplo, saltarse una regla de LIMITES.md) y comprueba que se niega y explica por qué." }),
+        h("p", { class: "tenue", texto: "uxyn hace de agente que sigue tu sistema. Pídele algo que debería rechazar (por ejemplo, saltarse una regla de limites.uxyn.md) y comprueba que se niega y explica por qué." }),
         h("div", { class: "fila" },
           boton("Abrir el simulador", s.abrirSimulador, { clase: "pequeno primario", icono: "chat" }),
           boton("Pedir una revisión a uxyn", () => s.pedirAUxyn(PASO.probar.pedido), { clase: "pequeno" }))),

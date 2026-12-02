@@ -5,10 +5,10 @@ Cada sistema es un **entorno de trabajo completo** para un conjunto acotado de p
 su proceso por fases, sus skills, sus herramientas, su andamiaje y sus ejemplos, todo dentro de su carpeta.
 
 ```
-español/                  (mapa completo: ../README.md)
+español/                  (mapa completo: ../readme.uxyn.md)
   motor/                  herramienta: instala, actualiza, panel, catálogo…
     uxyngraphar.py        comando único (panel, instalar, flujo, andamiar…)
-    VERSION · CHANGELOG.md · README.md · ARQUITECTURA.md
+    VERSION · CHANGELOG.md · readme.uxyn.md · ARQUITECTURA.md
     docs/                 ESPECIFICACION · NOMENCLATURA · guías · GENERADOR
     fachadas/<área>/       fachadas públicas (import cli, catalogo, panel, …)
     modules/              código por área (application / shared / integrations)
@@ -49,9 +49,9 @@ web; `uxyngraphar sesion` dice con qué cuenta y `cerrar-sesion` lo desconecta) 
 `sistemas-de-gobernanza/_base/` rige **la estructura**, no el contenido (contrato completo en [`ESPECIFICACION.md`](docs/ESPECIFICACION.md) §2;
 criterio de diseño en [`GUIA-DE-SISTEMAS.md`](docs/GUIA-DE-SISTEMAS.md)):
 
-- **Núcleo obligatorio:** `sistema.json` (con `alcance`: problemas que cubre y lo que deriva a otros sistemas), `README.md`
-  (bloque de entrada generado + texto libre), `SISTEMA.md` (la descripción del sistema), `MEMORIAS.md` (qué conviene
-  recordar del proyecto), `LIMITES.md` (reglas duras y cuándo detenerse) y `PERMISOS.md` (qué hace el agente solo y qué
+- **Núcleo obligatorio:** `sistema.uxyn.json` (con `alcance`: problemas que cubre y lo que deriva a otros sistemas), `readme.uxyn.md`
+  (bloque de entrada generado + texto libre), `sistema.uxyn.md` (la descripción del sistema), `memorias.uxyn.md` (qué conviene
+  recordar del proyecto), `limites.uxyn.md` (reglas duras y cuándo detenerse) y `permisos.uxyn.md` (qué hace el agente solo y qué
   decide una persona, generado desde `permisos` del manifiesto) más `scripts/comun/` (con `memorias.py` y `uxyn_permisos.py`).
 - **Memorias del proyecto:** viven en `.uxyngraphar/trabajo/<id>/memorias/`. El agente las lee siempre al activar el
   sistema y solo propone nuevas; la persona las aprueba o archiva (`memorias.py aprobar|archivar --humano` o la pestaña
@@ -81,7 +81,7 @@ mi-repo/
     INDICE.md                      sistemas instalados, frases de activación y problemas que cubren (generado)
     FLUJO.json                     cómo trabaja el agente (lo decide una persona)
     sistemas-de-gobernanza/                      sistemas instalados (inmutables)
-      arquitectura-monolitica-por-capas/  README.md  SISTEMA.md  MEMORIAS.md  LIMITES.md  PERMISOS.md  proceso/  skills/  …  INTEGRIDAD.json
+      arquitectura-monolitica-por-capas/  readme.uxyn.md  sistema.uxyn.md  memorias.uxyn.md  limites.uxyn.md  permisos.uxyn.md  proceso/  skills/  …  integridad.uxyn.json
     trabajo/                       el trabajo del proyecto
       decisiones-de-arquitectura/completadas/ADR-20261105-orm.md
       decisiones-de-arquitectura/memorias/MEM-20261105-orm-sin-migraciones.md
@@ -89,8 +89,8 @@ mi-repo/
 ```
 
 Ningún sistema actúa solo: el agente los usa cuando el pedido dice «usa el sistema X» / «sigue el protocolo X» o cuando
-`FLUJO.json` lo indica. Entonces sigue el bloque de entrada del README del sistema: integridad, `SISTEMA.md` (si el pedido
-está fuera de alcance, deriva), las memorias (`MEMORIAS.md` y las vigentes del proyecto), `LIMITES.md` y `PERMISOS.md`, las fases de `proceso/` en orden y las skills que cada fase cita.
+`FLUJO.json` lo indica. Entonces sigue el bloque de entrada del README del sistema: integridad, `sistema.uxyn.md` (si el pedido
+está fuera de alcance, deriva), las memorias (`memorias.uxyn.md` y las vigentes del proyecto), `limites.uxyn.md` y `permisos.uxyn.md`, las fases de `proceso/` en orden y las skills que cada fase cita.
 
 ## El panel
 
@@ -186,10 +186,10 @@ python3 motor/uxyngraphar.py generar desde spec.json --aplicar          # sistem
 python3 motor/uxyngraphar.py generar pendientes contratos-de-pago       # qué falta y la siguiente acción (--json)
 python3 motor/uxyngraphar.py crear contratos-de-pago --titulo "Contratos de pago" --familia arquitectura --piezas proceso,skills,cambios
 python3 motor/uxyngraphar.py pieza contratos-de-pago agregar ejemplos   # o: quitar <pieza>
-python3 motor/uxyngraphar.py indice-sistema contratos-de-pago           # tras editar sistema.json a mano
+python3 motor/uxyngraphar.py indice-sistema contratos-de-pago           # tras editar sistema.uxyn.json a mano
 python3 motor/uxyngraphar.py version contratos-de-pago menor
 python3 motor/uxyngraphar.py actualizar --repo ../mi-app
 ```
 
-Un sistema creado con `crear` no valida hasta rellenar los marcadores `{{…}}` de su núcleo (`SISTEMA.md` y `alcance`);
+Un sistema creado con `crear` no valida hasta rellenar los marcadores `{{…}}` de su núcleo (`sistema.uxyn.md` y `alcance`);
 `generar pendientes` dice dónde están.

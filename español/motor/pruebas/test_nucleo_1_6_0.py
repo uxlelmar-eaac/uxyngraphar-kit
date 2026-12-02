@@ -33,7 +33,7 @@ nunca aprueba cambios que toquen producción sin una persona.
 ## Rol del agente
 
 Eres el revisor técnico del equipo: respondes de que ningún cambio entre sin pruebas ni con riesgos sin explicar.
-Decides con el criterio de LIMITES.md y hablas claro y breve, sin adornos.
+Decides con el criterio de limites.uxyn.md y hablas claro y breve, sin adornos.
 
 ## Qué resuelve
 
@@ -220,7 +220,7 @@ class Compuerta(unittest.TestCase):
         r = implementado.evaluar(c)
         self.assertFalse(r["implementado"])
         self.assertTrue(any("sin rellenar" in e for e in r["errores"]))
-        self.assertTrue(any("LIMITES.md" in e for e in r["errores"]))
+        self.assertTrue(any("limites.uxyn.md" in e for e in r["errores"]))
 
     def test_base_trae_rol_del_agente_y_la_regla_de_no_editar(self):
         self.assertIn("## Rol del agente", (esp.PLANTILLA / base.DESCRIPCION).read_text(encoding="utf-8"))
@@ -334,9 +334,9 @@ class Mejoras(unittest.TestCase):
 
     def test_nueva_propuesta_en_su_carpeta_reservada(self):
         import uxyn_mejoras as mejoras
-        diff = "--- a/LIMITES.md\n+++ b/LIMITES.md\n@@ -1 +1 @@\n-x\n+y\n"
+        diff = "--- a/limites.uxyn.md\n+++ b/limites.uxyn.md\n@@ -1 +1 @@\n-x\n+y\n"
         ruta = mejoras.crear(self.sistema, "falta-regla", "Falta una regla de secretos", "No dice qué hacer con secretos en el diff.",
-                             archivo="LIMITES.md", diff=diff)
+                             archivo="limites.uxyn.md", diff=diff)
         self.assertEqual(ruta.parent.resolve(), (self.proyecto / base.CARPETA_TRABAJO / self.sistema.name / base.CARPETA_MEJORAS).resolve())
         self.assertTrue(ruta.name.startswith("PMS-"))
         texto = ruta.read_text(encoding="utf-8")

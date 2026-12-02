@@ -17,15 +17,15 @@ Desde `español/`, `U="python3 motor/uxyngraphar.py"` (instalado, basta `uxyngra
 
 Objetivo: el alcance cabe en pocas líneas y no pisa a otro sistema.
 
-1. Lista el catálogo: `$U validar --json` (ids, títulos) y lee el `SISTEMA.md` de los que se parezcan.
+1. Lista el catálogo: `$U validar --json` (ids, títulos) y lee el `sistema.uxyn.md` de los que se parezcan.
 2. Pasa la prueba de especialización de `GUIA-DE-SISTEMAS.md` §2: una frase sin «y además», problemas que comparten proceso,
    un solo perfil de trabajo, 5 problemas como máximo.
 3. Escribe los problemas como síntomas (`capas-mal-importadas`, no `revisar-capas`) y, para cada tema que no cubres, a qué
    sistema se deriva (`derivar_a`) o `null`.
 4. Elige las piezas con la tabla de `GUIA-DE-SISTEMAS.md` §3 y la familia (`validar --completitud` dice las recomendadas).
-5. Decide las memorias (`memorias` de la especificación → `MEMORIAS.md`, núcleo obligatorio): qué dato del proyecto
+5. Decide las memorias (`memorias` de la especificación → `memorias.uxyn.md`, núcleo obligatorio): qué dato del proyecto
    necesita el sistema y se pierde entre conversaciones, y qué no se memoriza porque ya vive en fichas, código u otro sistema.
-6. Decide límites y permisos (`limites` y `permisos` de la especificación → `LIMITES.md`, `PERMISOS.md` y `permisos` del
+6. Decide límites y permisos (`limites` y `permisos` de la especificación → `limites.uxyn.md`, `permisos.uxyn.md` y `permisos` del
    manifiesto, núcleo obligatorio): reglas duras, cuándo detenerse, qué acciones son solo de la persona y qué rutas no toca la IA.
 
 Criterio de salida: id, título, familia, problemas, fuera de alcance, memorias, límites, permisos y piezas decididos; si algo es dudoso, la persona lo confirmó.
@@ -48,7 +48,7 @@ Objetivo: no queda nada por rellenar.
 
 1. `$U generar pendientes <id> --json`.
 2. Haz lo que diga `siguiente` (un marcador `archivo:linea`, un error, una pieza recomendada) editando solo `sistemas-de-gobernanza/<id>/`.
-   Si cambias `sistema.json`, ejecuta `$U indice-sistema <id>`.
+   Si cambias `sistema.uxyn.json`, ejecuta `$U indice-sistema <id>`.
 3. Repite hasta `listo: true` y revisa los `avisos` que queden: corrígelos o explica a la persona por qué se quedan.
 
 Escribe para quien activará el sistema en cualquier proyecto: fases con criterio de salida verificable, skills de una acción

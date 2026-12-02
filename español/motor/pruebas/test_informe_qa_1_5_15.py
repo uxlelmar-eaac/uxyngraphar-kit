@@ -47,7 +47,7 @@ def salida(funcion, *args) -> tuple[object, str, str]:
 def sistema_de_autor(carpeta: Path, pid: str, version: str = "1.0.0") -> Path:
     c = carpeta / pid
     c.mkdir(parents=True, exist_ok=True)
-    (c / "sistema.json").write_text(json.dumps({"id": pid, "version": version}), encoding="utf-8")
+    (c / "sistema.uxyn.json").write_text(json.dumps({"id": pid, "version": version}), encoding="utf-8")
     return c
 
 
@@ -74,14 +74,14 @@ class TestCatalogoDelAutor(SinCatalogoElegido):
             self.assertEqual(catalogo.catalogo(), self.t / "elegido")
             codigo, _, err = salida(cli.main, ["crear", "revision-de-pagos", "--titulo", "Revisión de pagos", "--familia", nomenclatura.NORMA["familias"][0]])
             self.assertEqual(codigo, 0, err)
-            self.assertTrue((self.t / "elegido" / "revision-de-pagos" / "sistema.json").is_file(), "crear respeta UXYNGRAPHAR_CATALOGO")
+            self.assertTrue((self.t / "elegido" / "revision-de-pagos" / "sistema.uxyn.json").is_file(), "crear respeta UXYNGRAPHAR_CATALOGO")
 
     def test_rescate_de_versiones_sin_perder_nada(self):
         cat_10 = self.home / "versiones" / "1.0.0" / "sistemas-de-gobernanza"
         cat_11 = self.home / "versiones" / "1.1.0" / "sistemas-de-gobernanza"
         sistema_de_autor(cat_10, "_base")
         sistema_de_autor(cat_10, "del-kit")
-        (cat_10.parent / ar.ARCHIVOS).write_text("0" * 64 + "  sistemas-de-gobernanza/del-kit/sistema.json\n", encoding="utf-8")
+        (cat_10.parent / ar.ARCHIVOS).write_text("0" * 64 + "  sistemas-de-gobernanza/del-kit/sistema.uxyn.json\n", encoding="utf-8")
         sistema_de_autor(cat_10, "mio", "1.0.0")
         sistema_de_autor(cat_11, "mio", "1.2.0")
         sistema_de_autor(cat_11, "otro")
@@ -90,7 +90,7 @@ class TestCatalogoDelAutor(SinCatalogoElegido):
         self.assertEqual(len(hechos), 3, hechos)
         destino = self.home / "catalogo"
         self.assertEqual(sorted(p.name for p in destino.iterdir()), ["mio", "otro"])
-        self.assertEqual(json.loads((destino / "mio" / "sistema.json").read_text())["version"], "1.2.0", "gana la más nueva")
+        self.assertEqual(json.loads((destino / "mio" / "sistema.uxyn.json").read_text())["version"], "1.2.0", "gana la más nueva")
         apartados = list((self.home / "respaldos" / "catalogo").iterdir())
         self.assertEqual(len(apartados), 1, "la otra copia se aparta, no se borra")
         self.assertTrue((cat_10 / "del-kit").is_dir() and (cat_10 / "_base").is_dir(), "lo que trae la versión se queda")
@@ -106,7 +106,7 @@ class TestCatalogoDelAutor(SinCatalogoElegido):
         sistema_de_autor(self.home / "versiones" / "1.0.0" / "sistemas-de-gobernanza", "mio")
         ar.podar_versiones(str(self.home), ["1.4.0"])
         self.assertFalse((self.home / "versiones" / "1.0.0").exists())
-        self.assertTrue((self.home / "catalogo" / "mio" / "sistema.json").is_file())
+        self.assertTrue((self.home / "catalogo" / "mio" / "sistema.uxyn.json").is_file())
 
     def test_desinstalar_avisa_y_pide_confirmar(self):
         sistema_de_autor(self.home / "catalogo", "mio")
@@ -118,7 +118,7 @@ class TestCatalogoDelAutor(SinCatalogoElegido):
         codigo, _, err = salida(uxyngraphar.main, ["desinstalar", "--alcance", "herramienta", "--si"])
         self.assertEqual(codigo, 2)
         self.assertIn("--con-catalogo", err)
-        self.assertTrue((self.home / "catalogo" / "mio" / "sistema.json").is_file(), "no se borró nada")
+        self.assertTrue((self.home / "catalogo" / "mio" / "sistema.uxyn.json").is_file(), "no se borró nada")
 
     def test_alcances_del_lanzador_iguales_a_los_de_desinstalacion(self):
         self.assertEqual(tuple(uxyngraphar.ALCANCES), tuple(desinstalacion.ALCANCES))
@@ -131,14 +131,14 @@ class TestCatalogoSobreviveAReparar(EntornoInstalador):
         familia = nomenclatura.NORMA["familias"][0]
         r = self.uxyngraphar("crear", "revision-de-pagos", "--titulo", "Revisión de pagos", "--familia", familia)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertTrue((self.uxy / "catalogo" / "revision-de-pagos" / "sistema.json").is_file())
+        self.assertTrue((self.uxy / "catalogo" / "revision-de-pagos" / "sistema.uxyn.json").is_file())
         # Uno escrito con la 1.5.15, todavía dentro de la carpeta de la versión.
         viejo = sistema_de_autor(self.uxy / "versiones" / VERSION / "sistemas-de-gobernanza", "de-antes")
         r = self.por_tuberia(self.instalador(), "--reparar")
         self.assertEqual(r.returncode, 0, r.stdout.decode() + r.stderr.decode())
         self.assertFalse(viejo.exists())
-        self.assertTrue((self.uxy / "catalogo" / "de-antes" / "sistema.json").is_file(), "migrado fuera de versiones/")
-        self.assertTrue((self.uxy / "catalogo" / "revision-de-pagos" / "sistema.json").is_file(), "reparar no lo borra")
+        self.assertTrue((self.uxy / "catalogo" / "de-antes" / "sistema.uxyn.json").is_file(), "migrado fuera de versiones/")
+        self.assertTrue((self.uxy / "catalogo" / "revision-de-pagos" / "sistema.uxyn.json").is_file(), "reparar no lo borra")
         r = self.uxyngraphar("catalogo")
         self.assertIn("revision-de-pagos", r.stdout + r.stderr)
 

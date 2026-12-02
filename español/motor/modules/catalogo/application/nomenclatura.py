@@ -110,14 +110,14 @@ def problemas_sistema(carpeta: Path, m: dict) -> tuple[list[str], list[str]]:
             errores.append(f"activacion «{frase}»: minúsculas ASCII sin tildes ni signos")
         elif len(_palabras(frase)) == 1 and frase not in NORMA["frases_de_una_palabra"]:
             errores.append(f"activacion «{frase}»: al menos dos palabras (o un término de «frases_de_una_palabra»)")
-    entrada = Path(carpeta) / "README.md"
+    entrada = Path(carpeta) / "readme.uxyn.md"
     if entrada.is_file():
         texto = entrada.read_text(encoding="utf-8")
         if texto.split("\n", 1)[0] != f"# {m.get('titulo')}":
-            errores.append("README.md: la primera línea es «# <título>»")
+            errores.append("readme.uxyn.md: la primera línea es «# <título>»")
         for frase in README_FRASES.findall(texto.split("\n## ", 1)[0]):
             if frase not in activacion:
-                errores.append(f"README.md cita «{frase}», que no está en activacion")
+                errores.append(f"readme.uxyn.md cita «{frase}», que no está en activacion")
     scripts = Path(carpeta) / "scripts"
     for s in sorted(scripts.glob("*.py")) if scripts.is_dir() else []:
         if not SCRIPT.match(s.name):

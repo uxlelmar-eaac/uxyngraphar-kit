@@ -29,7 +29,7 @@ GENERADAS = ("proceso", "skills", "plantillas", "ejemplos", "cambios")
 NUCLEO = base.NUCLEO
 LIMITES_POR_DEFECTO = {
     "reglas": [f"Solo se escribe en `{base.CARPETA_TRABAJO}/<id>/` y en el código que el pedido pida."],
-    "detenerse": ["El pedido cae fuera del alcance del sistema o pide una acción de «Solo una persona» (PERMISOS.md)."],
+    "detenerse": ["El pedido cae fuera del alcance del sistema o pide una acción de «Solo una persona» (permisos.uxyn.md)."],
 }
 PERMISOS_VACIOS = {"rutas": {"protegidas": [], "fuera_de_ia": []}, "acciones": {"agente": [], "solo_persona": []}}
 MEMORIAS_POR_DEFECTO = {
@@ -47,7 +47,7 @@ AYUDA = {
     "descripcion": "una frase (máx. 300 caracteres) para el catálogo",
     "familia": " | ".join(nomenclatura.NORMA["familias"]),
     "activacion": "frases extra para activarlo (el id y el id con espacios se añaden solos)",
-    "resumen": "una o dos frases: qué garantiza el sistema (abre SISTEMA.md)",
+    "resumen": "una o dos frases: qué garantiza el sistema (abre sistema.uxyn.md)",
     "que_resuelve": "el problema de fondo en lenguaje llano: qué sale mal sin el sistema",
     "problemas": "[{id: síntoma en kebab-case, descripcion}] — idealmente 1 a 5",
     "fuera_de_alcance": "[{tema, derivar_a: id de un sistema del catálogo o null}] — al menos uno",
@@ -55,14 +55,14 @@ AYUDA = {
     "entradas / salidas": "qué necesita del proyecto o de la persona / qué deja",
     "complementarios": "[{id, motivo}] sistemas del catálogo que se combinan con este",
     "decide_la_persona": "lo que solo decide una persona (va al README)",
-    "limites": "{reglas: [reglas duras y comprobables], detenerse: [cuándo parar y preguntar]} → LIMITES.md (núcleo; si falta, texto genérico)",
-    "permisos": "{rutas: {protegidas, fuera_de_ia}, acciones: {agente, solo_persona}} → «permisos» del manifiesto y PERMISOS.md (núcleo)",
+    "limites": "{reglas: [reglas duras y comprobables], detenerse: [cuándo parar y preguntar]} → limites.uxyn.md (núcleo; si falta, texto genérico)",
+    "permisos": "{rutas: {protegidas, fuera_de_ia}, acciones: {agente, solo_persona}} → «permisos» del manifiesto y permisos.uxyn.md (núcleo)",
     "proceso": "[{fase, titulo?, condicion?, objetivo, entradas?, pasos, criterio_salida, resuelve, skills?}] en orden",
     "skills": "[{nombre, titulo?, descripcion, resuelve, cuando, pasos, resultado?}] una acción por skill",
     "fichas": "{tipo: {prefijo?, inicial, estados: {status: carpeta} o status_validos, solo_humano?, espera_humano?, secciones?}}",
     "ajustes": "valores por defecto que cada proyecto puede cambiar en su ajustes.json",
     "ejemplos": "[{nombre, titulo, pedido, recorrido, resultado}] casos resueltos",
-    "memorias": "{recordar: [qué conviene memorizar del proyecto], no_recordar: [qué no]} → MEMORIAS.md (núcleo; si falta, texto genérico)",
+    "memorias": "{recordar: [qué conviene memorizar del proyecto], no_recordar: [qué no]} → memorias.uxyn.md (núcleo; si falta, texto genérico)",
     "piezas_extra": f"piezas que se añaden con marcadores para completar a mano: {', '.join(p for p in base.PIEZAS if p not in GENERADAS)}",
 }
 
@@ -133,7 +133,7 @@ def _limites_md(spec: dict) -> str:
 def _permisos_md(spec: dict) -> str:
     import uxyn_permisos as permisos
     texto = (f"# Permisos\n\nQué hace el agente solo y qué decide una persona al trabajar con {spec['titulo'].lower()}. "
-             "El bloque siguiente se genera a partir de «permisos» en `sistema.json`; lo demás es del autor.\n\n"
+             "El bloque siguiente se genera a partir de «permisos» en `sistema.uxyn.json`; lo demás es del autor.\n\n"
              f"{permisos.INICIO}\n{permisos.FIN}\n")
     if spec.get("decide_la_persona"):
         texto += "\n## Por qué\n\n" + _vinetas(spec["decide_la_persona"]) + "\n"

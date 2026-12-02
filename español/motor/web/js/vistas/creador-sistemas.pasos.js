@@ -34,19 +34,19 @@ export function guardarZonas(zonas) {
   try { localStorage.setItem(CLAVE, JSON.stringify(zonas)); } catch { /* sin almacenamiento */ }
 }
 
-export const ARCHIVOS_PROPOSITO = ["sistema.json", "README.md"];
+export const ARCHIVOS_PROPOSITO = ["sistema.uxyn.json", "readme.uxyn.md"];
 
-export const ARCHIVOS_REGLAS = ["SISTEMA.md", "LIMITES.md", "PERMISOS.md", "MEMORIAS.md"];
+export const ARCHIVOS_REGLAS = ["sistema.uxyn.md", "limites.uxyn.md", "permisos.uxyn.md", "memorias.uxyn.md"];
 
-export const REGLA_PERMISOS = "En sistema.json, permisos.acciones.agente y solo_persona son listas de «scripts/….py [subcomando]» (o []); sin texto libre.";
+export const REGLA_PERMISOS = "En sistema.uxyn.json, permisos.acciones.agente y solo_persona son listas de «scripts/….py [subcomando]» (o []); sin texto libre.";
 
 export const ROL_ARCHIVO = {
-  "sistema.json": "El manifiesto: título, qué resuelve, alcance, permisos y palabras que lo activan.",
-  "README.md": "La presentación para quien lo instala: qué hace y cómo se usa.",
-  "SISTEMA.md": "Qué garantiza, cuándo se usa, qué necesita y qué deja.",
-  "LIMITES.md": "Las reglas duras, comprobables, y cuándo el agente debe parar y preguntar.",
-  "PERMISOS.md": "Qué hace el agente solo y qué queda siempre para la persona.",
-  "MEMORIAS.md": "Qué debe recordar entre conversaciones y qué no hace falta guardar.",
+  "sistema.uxyn.json": "El manifiesto: título, qué resuelve, alcance, permisos y palabras que lo activan.",
+  "readme.uxyn.md": "La presentación para quien lo instala: qué hace y cómo se usa.",
+  "sistema.uxyn.md": "Qué garantiza, cuándo se usa, qué necesita y qué deja.",
+  "limites.uxyn.md": "Las reglas duras, comprobables, y cuándo el agente debe parar y preguntar.",
+  "permisos.uxyn.md": "Qué hace el agente solo y qué queda siempre para la persona.",
+  "memorias.uxyn.md": "Qué debe recordar entre conversaciones y qué no hace falta guardar.",
 };
 
 export const PASOS = [
@@ -54,14 +54,14 @@ export const PASOS = [
     id: "proposito", titulo: "Propósito", lema: "Qué resuelve y qué deja fuera",
     guia: "Todo sistema de gobernanza empieza por su razón de ser: el problema concreto que resuelve, lo que queda fuera "
       + "y cuándo debe activarse. Rellénalo en el formulario; el resto del sistema se apoya en esto.",
-    pedido: "Completa el propósito del sistema: en sistema.json, título, descripción, alcance.problemas, fuera_de_alcance y "
-      + "activación; y el README.md. Sustituye los marcadores {{…}} de esos archivos y déjalo en «Por revisar».",
+    pedido: "Completa el propósito del sistema: en sistema.uxyn.json, título, descripción, alcance.problemas, fuera_de_alcance y "
+      + "activación; y el readme.uxyn.md. Sustituye los marcadores {{…}} de esos archivos y déjalo en «Por revisar».",
   },
   {
     id: "reglas", titulo: "Reglas", lema: "Límites, permisos y memoria",
     guia: "El corazón del sistema: lo que el agente nunca hace, lo que solo decide la persona y lo que hay que recordar. "
       + "Escribe reglas concretas y comprobables («no aprueba un PR sin pruebas»), no buenas intenciones.",
-    pedido: "Completa las reglas del sistema (SISTEMA.md, LIMITES.md, PERMISOS.md y MEMORIAS.md): reglas duras y "
+    pedido: "Completa las reglas del sistema (sistema.uxyn.md, limites.uxyn.md, permisos.uxyn.md y memorias.uxyn.md): reglas duras y "
       + `comprobables, cuándo parar y preguntar, y qué queda solo para la persona. Sustituye los marcadores {{…}}. ${REGLA_PERMISOS} `
       + "Déjalo en «Por revisar».",
   },
@@ -70,7 +70,7 @@ export const PASOS = [
     guia: "Cómo trabaja el agente con estas reglas: las fases del proceso, los prompts, las skills y las plantillas. "
       + "Activa solo las piezas que necesitas y rellena sus huecos.",
     pedido: "Completa el flujo y las piezas del sistema (proceso/, prompts/, skills/, plantillas, referencia, ejemplos y "
-      + "pruebas) de forma coherente con SISTEMA.md y LIMITES.md. Sustituye los marcadores {{…}} y déjalo en «Por revisar».",
+      + "pruebas) de forma coherente con sistema.uxyn.md y limites.uxyn.md. Sustituye los marcadores {{…}} y déjalo en «Por revisar».",
   },
   {
     id: "probar", titulo: "Probar", lema: "Valida y ponlo a prueba",
@@ -98,7 +98,7 @@ export function archivoDeError(texto) {
   const t = String(texto).replace(/^nomenclatura:\s*/, "");
   const ruta = (t.match(/^([\w./<>-]+\.(?:json|md|py)):/) || [])[1];
   if (ruta) return ruta;
-  if (/^(activaci[oó]n|t[ií]tulo|id\b|alcance|familia|permisos|descripci[oó]n|versi[oó]n|editor)/i.test(t)) return "sistema.json";
+  if (/^(activaci[oó]n|t[ií]tulo|id\b|alcance|familia|permisos|descripci[oó]n|versi[oó]n|editor)/i.test(t)) return "sistema.uxyn.json";
   return null;
 }
 

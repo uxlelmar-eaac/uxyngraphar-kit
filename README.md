@@ -6,7 +6,7 @@ Cada sistema es un entorno de trabajo completo para un conjunto acotado de probl
 
 Dos numeraciones: la **herramienta** sigue semver (`español/motor/VERSION`, la de las releases) y el **protocolo de sistemas** va por su versión 1 ([`ESPECIFICACION.md`](./español/motor/docs/ESPECIFICACION.md)), que solo cambia si un sistema válido deja de serlo.
 
-Todo está en **`español/`**: el catálogo en `sistemas-de-gobernanza/` (cada sistema independiente) y todo lo demás en [`motor/`](./español/motor/README.md), con el contrato en [`ESPECIFICACION.md`](./español/motor/docs/ESPECIFICACION.md) y el criterio de diseño en [`GUIA-DE-SISTEMAS.md`](./español/motor/docs/GUIA-DE-SISTEMAS.md).
+Todo está en **`español/`**: el catálogo en `sistemas-de-gobernanza/` (cada sistema independiente) y todo lo demás en [`motor/`](./español/motor/readme.uxyn.md), con el contrato en [`ESPECIFICACION.md`](./español/motor/docs/ESPECIFICACION.md) y el criterio de diseño en [`GUIA-DE-SISTEMAS.md`](./español/motor/docs/GUIA-DE-SISTEMAS.md).
 
 ```bash
 # Linux / macOS

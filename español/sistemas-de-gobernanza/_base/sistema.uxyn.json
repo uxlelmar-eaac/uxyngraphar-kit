@@ -9,7 +9,7 @@
   "activacion": [
     "plantilla"
   ],
-  "entrada": "README.md",
+  "entrada": "readme.uxyn.md",
   "verificaciones": [
     "scripts/comun/verificar.py"
   ],

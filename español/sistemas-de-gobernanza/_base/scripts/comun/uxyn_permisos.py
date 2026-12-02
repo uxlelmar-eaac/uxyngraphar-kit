@@ -1,7 +1,7 @@
 """Límites y permisos de un sistema: qué hace el agente solo, qué decide una persona y qué rutas del trabajo no toca.
 
-Parte del propio sistema (`scripts/comun/`). La fuente es «permisos» en `sistema.json`; `PERMISOS.md` lleva un bloque
-generado a partir de él (entre marcas) y `LIMITES.md` las reglas duras. Los scripts propios llaman a `exigir` antes de
+Parte del propio sistema (`scripts/comun/`). La fuente es «permisos» en `sistema.uxyn.json`; `permisos.uxyn.md` lleva un bloque
+generado a partir de él (entre marcas) y `limites.uxyn.md` las reglas duras. Los scripts propios llaman a `exigir` antes de
 una acción que solo decide una persona.
 """
 
@@ -82,7 +82,7 @@ def bloque(m: dict) -> str:
 
 
 def con_bloque(texto: str, m: dict) -> str:
-    """PERMISOS.md con el bloque actualizado: reemplaza el que hay entre marcas o lo coloca tras el primer párrafo."""
+    """permisos.uxyn.md con el bloque actualizado: reemplaza el que hay entre marcas o lo coloca tras el primer párrafo."""
     nuevo = bloque(m)
     if INICIO in texto and FIN in texto:
         antes, _, resto = texto.partition(INICIO)
@@ -93,7 +93,7 @@ def con_bloque(texto: str, m: dict) -> str:
 
 
 def actualizar(sistema: Path) -> bool:
-    """Regenera el bloque de PERMISOS.md; devuelve True si cambió."""
+    """Regenera el bloque de permisos.uxyn.md; devuelve True si cambió."""
     ruta = Path(sistema) / base.PERMISOS
     actual = ruta.read_text(encoding="utf-8")
     nuevo = con_bloque(actual, base.leer_manifiesto(sistema))

@@ -7,9 +7,9 @@ import { modoImportar } from "./importar-sistema.js";
 
 
 export async function formularioBasico(id, alGuardar) {
-  const original = (await obtener("/api/catalogo/archivo", { id, rel: "sistema.json" })).contenido;
+  const original = (await obtener("/api/catalogo/archivo", { id, rel: "sistema.uxyn.json" })).contenido;
   const datos = leerJSON(original);
-  if (!datos) return h("div", { class: "banda aviso", texto: "sistema.json no es JSON válido: corrígelo en «Archivos»." });
+  if (!datos) return h("div", { class: "banda aviso", texto: "sistema.uxyn.json no es JSON válido: corrígelo en «Archivos»." });
   const titulo = h("input", { type: "text", value: datos.titulo || "", "aria-label": "Título" });
   const descripcion = h("textarea", { rows: 2, class: "breve", "aria-label": "Qué resuelve", texto: datos.descripcion || "" });
   const familia = h("select", { "aria-label": "Tipo" }, Object.entries(FAMILIAS).map(([v, t]) => h("option", { value: v, texto: t, selected: v === datos.familia })));
@@ -33,7 +33,7 @@ export async function formularioBasico(id, alGuardar) {
   const separar = (t) => t.value.split("\n").map((x) => x.trim()).filter(Boolean);
 
   async function guardar() {
-    const actual = leerJSON((await obtener("/api/catalogo/archivo", { id, rel: "sistema.json" })).contenido) || datos;
+    const actual = leerJSON((await obtener("/api/catalogo/archivo", { id, rel: "sistema.uxyn.json" })).contenido) || datos;
     actual.titulo = titulo.value.trim();
     actual.descripcion = descripcion.value.trim();
     actual.familia = familia.value;
@@ -43,7 +43,7 @@ export async function formularioBasico(id, alGuardar) {
     actual.alcance.problemas = separar(problemas).map((d, i) => ({ ...(previos[i] || {}), id: previos[i]?.id || slug(d, i), descripcion: d }));
     const previosFuera = actual.alcance.fuera_de_alcance || [];
     actual.alcance.fuera_de_alcance = separar(fuera).map((t, i) => ({ derivar_a: null, ...(previosFuera[i] || {}), tema: t }));
-    const r = await enviar("/api/catalogo/archivo", { id, rel: "sistema.json", contenido: JSON.stringify(actual, null, 2) + "\n" });
+    const r = await enviar("/api/catalogo/archivo", { id, rel: "sistema.uxyn.json", contenido: JSON.stringify(actual, null, 2) + "\n" });
     avisar(r.errores.length ? "Guardado, pero aún falta algo (mira «Lo que falta»)" : "Guardado", r.errores.length ? "mal" : "");
     await alGuardar();
   }

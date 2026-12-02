@@ -19,7 +19,7 @@ import remoto
 base = esp.base
 PROTOCOLO = "2025-06-18"
 MAX_TEXTO = 60_000
-LECTURAS = ("README.md", "SISTEMA.md", "LIMITES.md", "PERMISOS.md", "MEMORIAS.md")
+LECTURAS = ("readme.uxyn.md", "sistema.uxyn.md", "limites.uxyn.md", "permisos.uxyn.md", "memorias.uxyn.md")
 
 HERRAMIENTAS = [
     {"name": "buscar_sistemas", "description": "Busca sistemas de gobernanza en el catálogo de uxyngraphar por el problema que resuelven.",

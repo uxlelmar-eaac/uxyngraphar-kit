@@ -16,11 +16,11 @@ cuándo preguntar, está en [`GUIA-PARA-AGENTES.md`](../../docs/GUIA-PARA-AGENTE
 
 ## Pasos
 
-1. Catálogo actual y parecidos: `$U validar --json`; lee el `SISTEMA.md` de los que se parezcan. Si solapa, detente y pregunta.
-2. Especificación de partida: `$U generar plantilla --id <id> --familia <familia>` (a un archivo) y rellénala, incluidas `memorias` (qué recordar y qué no del proyecto: va a `MEMORIAS.md`), `limites` (va a `LIMITES.md`) y `permisos` (acciones solo de la persona y rutas que la IA no toca: van al manifiesto y a `PERMISOS.md`), todo núcleo obligatorio.
+1. Catálogo actual y parecidos: `$U validar --json`; lee el `sistema.uxyn.md` de los que se parezcan. Si solapa, detente y pregunta.
+2. Especificación de partida: `$U generar plantilla --id <id> --familia <familia>` (a un archivo) y rellénala, incluidas `memorias` (qué recordar y qué no del proyecto: va a `memorias.uxyn.md`), `limites` (va a `limites.uxyn.md`) y `permisos` (acciones solo de la persona y rutas que la IA no toca: van al manifiesto y a `permisos.uxyn.md`), todo núcleo obligatorio.
 3. Comprobar sin crear: `$U generar desde <spec.json> --json` hasta que `errores` esté vacío.
 4. Crear: `$U generar desde <spec.json> --aplicar --json` (`aplicado: true`). Sin especificación: `$U crear <id> --titulo "…" --familia <familia> --json`.
-5. Completar: `$U generar pendientes <id> --json` y haz lo que diga `siguiente` hasta `listo: true`; tras tocar `sistema.json`, `$U indice-sistema <id>`.
+5. Completar: `$U generar pendientes <id> --json` y haz lo que diga `siguiente` hasta `listo: true`; tras tocar `sistema.uxyn.json`, `$U indice-sistema <id>`.
 6. Probar: `$U validar <id> --json` sin errores; `$U sincronizar-comun` y las pruebas del sistema.
 7. Cerrar: `CHANGELOG.md` con la versión del manifiesto y un resumen para la persona (qué cubre, qué deja fuera, cómo instalarlo con `$U instalar <id> --repo …`).
 

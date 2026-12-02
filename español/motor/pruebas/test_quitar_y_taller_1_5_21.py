@@ -48,14 +48,14 @@ def modificar(ruta: Path, texto: str) -> None:
 class TestPlanYQuitar(ConProyecto):
     def test_plan_lista_lo_que_se_borra_respalda_y_conserva(self):
         r = self.proyecto()
-        modificar(r / SISTEMAS / "pruebas-demo" / "SISTEMA.md", "# cambiado por mí\n")
+        modificar(r / SISTEMAS / "pruebas-demo" / "sistema.uxyn.md", "# cambiado por mí\n")
         (r / SISTEMAS / "notas-mias.md").write_text("mías\n", encoding="utf-8")
         p = qp.plan(str(r))
         self.assertTrue(p["existe"] and p["registrado"] and p["con_uxyngraphar"])
         self.assertEqual([s["id"] for s in p["sistemas"]], ["pruebas-demo"])
-        self.assertIn("SISTEMA.md", p["sistemas"][0]["modificados"])
+        self.assertIn("sistema.uxyn.md", p["sistemas"][0]["modificados"])
         self.assertIn(f"{SISTEMAS.as_posix()}/pruebas-demo/", p["borrar"])
-        self.assertIn(f"{SISTEMAS.as_posix()}/pruebas-demo/SISTEMA.md", p["respaldar"])
+        self.assertIn(f"{SISTEMAS.as_posix()}/pruebas-demo/sistema.uxyn.md", p["respaldar"])
         self.assertEqual(p["ajenos"], [f"{SISTEMAS.as_posix()}/notas-mias.md"])
         self.assertIn("AGENTS.md (solo el bloque de uxyngraphar)", p["editar"])
         self.assertTrue(any("tu código" in c for c in p["conservar"]))
@@ -66,7 +66,7 @@ class TestPlanYQuitar(ConProyecto):
         tercero = self.proyecto("tercero")
         grupos.guardar("pareja", [str(r), str(otro)])
         grupos.guardar("trio", [str(r), str(otro), str(tercero)])
-        modificar(r / SISTEMAS / "pruebas-demo" / "SISTEMA.md", "# cambiado por mí\n")
+        modificar(r / SISTEMAS / "pruebas-demo" / "sistema.uxyn.md", "# cambiado por mí\n")
         (r / SISTEMAS / "notas-mias.md").write_text("mías\n", encoding="utf-8")
         res = qp.quitar(str(r), todo=True)
         self.assertFalse((r / SISTEMAS / "pruebas-demo").exists())
@@ -76,7 +76,7 @@ class TestPlanYQuitar(ConProyecto):
         self.assertIn("No toques esto.", agents)
         self.assertNotIn("uxyngraphar:inicio", agents)
         respaldo = Path(res["respaldo"])
-        self.assertEqual((respaldo / SISTEMAS / "pruebas-demo" / "SISTEMA.md").read_text(encoding="utf-8"), "# cambiado por mí\n")
+        self.assertEqual((respaldo / SISTEMAS / "pruebas-demo" / "sistema.uxyn.md").read_text(encoding="utf-8"), "# cambiado por mí\n")
         self.assertTrue(str(respaldo).startswith(str(self.t / "casa")))
         self.assertFalse(proyectos.registrado(str(r)))
         self.assertEqual(res["grupos_borrados"], ["pareja"])
@@ -138,7 +138,7 @@ class TestArchivar(Entorno):
         v = ms.vista()
         self.assertTrue(next(s for s in v["sistemas"] if s["id"] == "pruebas-demo")["archivado"])
         self.assertFalse(next(s for s in v["sistemas"] if s["id"] == "pruebas-otras")["archivado"])
-        self.assertTrue((self.cat / "pruebas-demo" / "sistema.json").is_file())
+        self.assertTrue((self.cat / "pruebas-demo" / "sistema.uxyn.json").is_file())
         self.assertEqual(ms.archivar(["pruebas-demo"], False), ["solo-en-la-web"])
         with self.assertRaises(ValueError):
             ms.archivar(["../fuera"])
@@ -158,7 +158,7 @@ class TestArchivosDelSistema(Entorno):
         with self.assertRaises(FileExistsError):
             catalogo.renombrar_archivo("pruebas-demo", "casos/primero.md", "casos/sub/dos.md")
         with self.assertRaises(ValueError):
-            catalogo.renombrar_archivo("pruebas-demo", "SISTEMA.md", "otro.md")
+            catalogo.renombrar_archivo("pruebas-demo", "sistema.uxyn.md", "otro.md")
         with self.assertRaises(ValueError):
             catalogo.renombrar_archivo("pruebas-demo", "casos/primero.md", "../fuera.md")
         with self.assertRaises(ValueError):
@@ -181,30 +181,30 @@ class TestPropuestasSinAtascos(unittest.TestCase):
 
     def test_una_propuesta_desfasada_devuelve_las_rutas_en_vez_de_un_error(self):
         conflicto = {"message": "Estos archivos cambiaron después de la propuesta; si la aceptas, se pierden esos cambios.",
-                     "details": {"rutas": ["SISTEMA.md"]}}
+                     "details": {"rutas": ["sistema.uxyn.md"]}}
         parche, llamadas = self._con([(409, conflicto), (200, {"id": 9, "estado": "ACCEPTED"})])
         with parche:
-            r = agente.decidir("gobernanza", 9, ["SISTEMA.md", "LIMITES.md"], [])
-            self.assertEqual(r["rutas"], ["SISTEMA.md"])
+            r = agente.decidir("gobernanza", 9, ["sistema.uxyn.md", "limites.uxyn.md"], [])
+            self.assertEqual(r["rutas"], ["sistema.uxyn.md"])
             self.assertTrue(r["desfasada"])
             self.assertIn("cambiaron", r["mensaje"])
-            agente.decidir("gobernanza", 9, ["SISTEMA.md"], [], forzar=True)
+            agente.decidir("gobernanza", 9, ["sistema.uxyn.md"], [], forzar=True)
         self.assertNotIn("forzar", llamadas[0][1])
         self.assertTrue(llamadas[1][1]["forzar"])
 
     def test_cada_archivo_pendiente_dice_si_ya_esta_aplicado_o_cambio_despues(self):
         lista = [{"id": 11, "estado": "PENDING", "archivos": [
-            {"ruta": "SISTEMA.md", "estado": "pendiente", "antes": "viejo", "despues": "actual"},
-            {"ruta": "LIMITES.md", "estado": "pendiente", "antes": "otro", "despues": "nuevo"},
-            {"ruta": "README.md", "estado": "pendiente", "antes": "igual", "despues": "mejor"},
-            {"ruta": "MEMORIAS.md", "estado": "aceptado", "antes": "", "despues": ""}]}]
-        web = {"revision": 4, "archivos": [{"ruta": "SISTEMA.md", "contenido": "actual"}, {"ruta": "LIMITES.md", "contenido": "cambió"},
-                                           {"ruta": "README.md", "contenido": "igual"}]}
+            {"ruta": "sistema.uxyn.md", "estado": "pendiente", "antes": "viejo", "despues": "actual"},
+            {"ruta": "limites.uxyn.md", "estado": "pendiente", "antes": "otro", "despues": "nuevo"},
+            {"ruta": "readme.uxyn.md", "estado": "pendiente", "antes": "igual", "despues": "mejor"},
+            {"ruta": "memorias.uxyn.md", "estado": "aceptado", "antes": "", "despues": ""}]}]
+        web = {"revision": 4, "archivos": [{"ruta": "sistema.uxyn.md", "contenido": "actual"}, {"ruta": "limites.uxyn.md", "contenido": "cambió"},
+                                           {"ruta": "readme.uxyn.md", "contenido": "igual"}]}
         parche, llamadas = self._con([(200, lista), (200, web)])
         with parche:
             r = agente.propuestas("gobernanza", con_situacion=True)
         situaciones = {a["ruta"]: a.get("situacion") for a in r[0]["archivos"]}
-        self.assertEqual(situaciones, {"SISTEMA.md": "ya_aplicado", "LIMITES.md": "desfasado", "README.md": "aplicable", "MEMORIAS.md": None})
+        self.assertEqual(situaciones, {"sistema.uxyn.md": "ya_aplicado", "limites.uxyn.md": "desfasado", "readme.uxyn.md": "aplicable", "memorias.uxyn.md": None})
         self.assertEqual([m for _, _, m in llamadas], ["GET", "GET"], "solo lectura: no se acepta ni rechaza nada")
 
     def test_sin_el_borrador_web_las_propuestas_se_ven_igual(self):
@@ -217,9 +217,9 @@ class TestPropuestasSinAtascos(unittest.TestCase):
     def test_el_panel_no_baja_el_borrador_si_la_propuesta_quedo_desfasada(self):
         import creador
         import rutas_panel
-        with mock.patch.object(agente, "decidir", return_value={"desfasada": True, "rutas": ["SISTEMA.md"]}) as decidir, \
+        with mock.patch.object(agente, "decidir", return_value={"desfasada": True, "rutas": ["sistema.uxyn.md"]}) as decidir, \
                 mock.patch.object(creador, "bajar") as bajar:
-            r = rutas_panel._agente_decidir({"slug": "gobernanza", "propuesta": 9, "aceptar": ["SISTEMA.md"], "forzar": True})
+            r = rutas_panel._agente_decidir({"slug": "gobernanza", "propuesta": 9, "aceptar": ["sistema.uxyn.md"], "forzar": True})
         self.assertTrue(r["desfasada"])
         bajar.assert_not_called()
         self.assertTrue(decidir.call_args.kwargs["forzar"])
@@ -253,7 +253,7 @@ class TestApi(ConServidor):
         self.pedir("/api/catalogo/archivo", {"id": "pruebas-demo", "rel": "notas/a.md", "contenido": "# a\n"})
         self.assertEqual(self.pedir("/api/catalogo/archivo/renombrar", {"id": "pruebas-demo", "de": "notas", "a": "apuntes"})["rutas"], ["apuntes/a.md"])
         self.assertEqual(self.pedir("/api/catalogo/archivo/borrar", {"id": "pruebas-demo", "rel": "apuntes", "carpeta": True})["borrados"], ["apuntes/a.md"])
-        codigo, _ = self.error("/api/catalogo/archivo/borrar", {"id": "pruebas-demo", "rel": "SISTEMA.md"})
+        codigo, _ = self.error("/api/catalogo/archivo/borrar", {"id": "pruebas-demo", "rel": "sistema.uxyn.md"})
         self.assertEqual(codigo, 400)
 
 

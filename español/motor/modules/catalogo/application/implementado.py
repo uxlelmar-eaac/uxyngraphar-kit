@@ -31,7 +31,7 @@ MIN_ROL = 100            # caracteres de la introducción si no hay «## Rol del
 MIN_SECCION = 40         # caracteres de contenido de una sección del núcleo
 AVISO_NUCLEO_BYTES = 9000
 AVISO_FASES, AVISO_SKILLS = 3, 2
-# Secciones de SISTEMA.md: (nombre que se muestra, prefijos aceptados ya normalizados).
+# Secciones de sistema.uxyn.md: (nombre que se muestra, prefijos aceptados ya normalizados).
 SECCIONES_SISTEMA = (
     ("Qué resuelve", ("que resuelve",)),
     ("Problemas que cubre", ("problemas",)),
@@ -140,25 +140,25 @@ def evaluar(carpeta: Path) -> dict:
     pid = str(m.get("id") or carpeta.name)
     textos = _textos(carpeta)
 
-    # ── sistema.json ──
+    # ── sistema.uxyn.json ──
     alcance = m.get("alcance") if isinstance(m.get("alcance"), dict) else {}
     problemas = [p for p in (alcance.get("problemas") or []) if isinstance(p, dict)]
     fuera = [f for f in (alcance.get("fuera_de_alcance") or []) if isinstance(f, dict)]
     activacion = [a for a in (m.get("activacion") or []) if isinstance(a, str) and a.strip()]
     if len(problemas) < MIN_PROBLEMAS:
-        errores.append("sistema.json: declara al menos un problema en «alcance.problemas»")
+        errores.append("sistema.uxyn.json: declara al menos un problema en «alcance.problemas»")
     if len(problemas) > MAX_PROBLEMAS:
-        avisos.append(f"sistema.json: {len(problemas)} problemas (más de {MAX_PROBLEMAS}); conviene dividirlo en sistemas "
+        avisos.append(f"sistema.uxyn.json: {len(problemas)} problemas (más de {MAX_PROBLEMAS}); conviene dividirlo en sistemas "
                       "más específicos unidos por un flujo")
     if len(fuera) < MIN_FUERA:
-        errores.append(f"sistema.json: «alcance.fuera_de_alcance» necesita al menos {MIN_FUERA} temas, cada uno con «derivar_a» "
+        errores.append(f"sistema.uxyn.json: «alcance.fuera_de_alcance» necesita al menos {MIN_FUERA} temas, cada uno con «derivar_a» "
                        "(el sistema al que se deriva, o null si no lo cubre nadie)")
     elif any("derivar_a" not in f or not str(f.get("tema") or "").strip() for f in fuera):
-        errores.append("sistema.json: cada tema de «fuera_de_alcance» lleva «tema» y «derivar_a»")
+        errores.append("sistema.uxyn.json: cada tema de «fuera_de_alcance» lleva «tema» y «derivar_a»")
     if len(activacion) < MIN_ACTIVACION:
-        errores.append(f"sistema.json: «activacion» necesita al menos {MIN_ACTIVACION} frases con las que una persona lo pide")
+        errores.append(f"sistema.uxyn.json: «activacion» necesita al menos {MIN_ACTIVACION} frases con las que una persona lo pide")
     if not m.get("verificaciones"):
-        errores.append("sistema.json: sin «verificaciones»")
+        errores.append("sistema.uxyn.json: sin «verificaciones»")
 
     # ── marcadores (núcleo, proceso, skills, ejemplos, CHANGELOG…) ──
     for rel, contenido in textos.items():
@@ -170,56 +170,56 @@ def evaluar(carpeta: Path) -> dict:
             if hallados:
                 errores.append(f"{rel}: texto sin rellenar ({', '.join(hallados[:3])})")
 
-    # ── SISTEMA.md ──
+    # ── sistema.uxyn.md ──
     sistema = textos.get(base.DESCRIPCION, "")
     secs = secciones(sistema)
     rol = _buscar(secs, ("rol del agente", "rol", "identidad"))
     if _contenido(rol) < MIN_SECCION and _contenido(introduccion(sistema)) < MIN_ROL:
-        errores.append("SISTEMA.md: falta «## Rol del agente» (quién es el agente con este sistema, de qué responde y cómo "
+        errores.append("sistema.uxyn.md: falta «## Rol del agente» (quién es el agente con este sistema, de qué responde y cómo "
                        "trabaja) o una introducción que lo diga")
     for nombre, prefijos in SECCIONES_SISTEMA:
         seccion = _buscar(secs, prefijos)
         if seccion is None:
-            errores.append(f"SISTEMA.md: falta la sección «## {nombre}»")
+            errores.append(f"sistema.uxyn.md: falta la sección «## {nombre}»")
         elif _contenido(seccion) < (10 if nombre == "Sistemas complementarios" else MIN_SECCION):
-            errores.append(f"SISTEMA.md: «## {nombre}» está casi vacía")
+            errores.append(f"sistema.uxyn.md: «## {nombre}» está casi vacía")
     for p in problemas:
         if p.get("id") and f"`{p['id']}`" not in sistema and str(p["id"]) not in sistema:
-            errores.append(f"SISTEMA.md: el problema «{p['id']}» no se explica en «Problemas que cubre»")
+            errores.append(f"sistema.uxyn.md: el problema «{p['id']}» no se explica en «Problemas que cubre»")
 
-    # ── LIMITES.md ──
+    # ── limites.uxyn.md ──
     limites = textos.get(base.LIMITES, "")
     detenerse = _buscar(secciones(limites), ("cuando detenerse", "detente", "cuando parar"))
     reglas_txt = limites.split("## ", 1)[0] if detenerse is not None else limites
     reglas = len(REGLA.findall(reglas_txt))
     n_detenerse = len(VINETA.findall(detenerse or ""))
     if reglas < MIN_REGLAS:
-        errores.append(f"LIMITES.md: {reglas} reglas numeradas; hacen falta al menos {MIN_REGLAS} comprobables, cada una con cómo cumplirla")
+        errores.append(f"limites.uxyn.md: {reglas} reglas numeradas; hacen falta al menos {MIN_REGLAS} comprobables, cada una con cómo cumplirla")
     if n_detenerse < MIN_DETENERSE:
-        errores.append(f"LIMITES.md: «## Cuándo detenerse y preguntar» necesita al menos {MIN_DETENERSE} casos ({n_detenerse})")
+        errores.append(f"limites.uxyn.md: «## Cuándo detenerse y preguntar» necesita al menos {MIN_DETENERSE} casos ({n_detenerse})")
 
-    # ── PERMISOS.md ──
+    # ── permisos.uxyn.md ──
     permisos = textos.get(base.PERMISOS, "")
     if "<!-- uxyngraphar:permisos:inicio -->" not in permisos:
-        errores.append("PERMISOS.md: falta el bloque generado (uxyngraphar indice-sistema)")
+        errores.append("permisos.uxyn.md: falta el bloque generado (uxyngraphar indice-sistema)")
     por_que = _buscar(secciones(permisos), ("por que",))
     if _contenido(por_que) < 20:
-        avisos.append("PERMISOS.md: «## Por qué» explica por qué cada acción o ruta queda para la persona")
+        avisos.append("permisos.uxyn.md: «## Por qué» explica por qué cada acción o ruta queda para la persona")
 
-    # ── MEMORIAS.md ──
+    # ── memorias.uxyn.md ──
     memorias = secciones(textos.get(base.MEMORIAS, ""))
     recordar = len(VINETA.findall(_buscar(memorias, ("que recordar",)) or ""))
     no_recordar = len(VINETA.findall(_buscar(memorias, ("que no recordar",)) or ""))
     if recordar < MIN_RECORDAR:
-        errores.append(f"MEMORIAS.md: «## Qué recordar» necesita al menos {MIN_RECORDAR} puntos ({recordar})")
+        errores.append(f"memorias.uxyn.md: «## Qué recordar» necesita al menos {MIN_RECORDAR} puntos ({recordar})")
     if no_recordar < MIN_NO_RECORDAR:
-        errores.append(f"MEMORIAS.md: «## Qué no recordar» necesita al menos {MIN_NO_RECORDAR} puntos ({no_recordar})")
+        errores.append(f"memorias.uxyn.md: «## Qué no recordar» necesita al menos {MIN_NO_RECORDAR} puntos ({no_recordar})")
 
-    # ── README.md: parte del autor ──
+    # ── readme.uxyn.md: parte del autor ──
     readme = re.sub(r"<!-- uxyngraphar:entrada:inicio -->.*?<!-- uxyngraphar:entrada:fin -->", "",
                     textos.get(base.ENTRADA, ""), flags=re.S)
     if _contenido("\n".join(x for x in readme.splitlines() if not x.startswith("# "))) < MIN_SECCION:
-        avisos.append("README.md: añade la parte del autor (qué es, cómo se pide y un ejemplo de instrucción) además del bloque generado")
+        avisos.append("readme.uxyn.md: añade la parte del autor (qué es, cómo se pide y un ejemplo de instrucción) además del bloque generado")
 
     # ── mínimo operable ──
     piezas = set(m.get("piezas") or [])
@@ -275,7 +275,7 @@ def evaluar(carpeta: Path) -> dict:
     # ── extensiones: en el borrador son avisos (se declaran solas); para publicar tienen que estar declaradas ──
     import piezas as estructura
     if base.extensiones_en_lista(m.get("extensiones")):
-        errores.append(f"sistema.json: «extensiones» es una lista; para publicar debe ser un objeto {{\"carpeta\": \"para qué "
+        errores.append(f"sistema.uxyn.json: «extensiones» es una lista; para publicar debe ser un objeto {{\"carpeta\": \"para qué "
                        f"sirve\"}}, p. ej. {base.ejemplo_extensiones(m.get('extensiones'))} («uxyngraphar indice-sistema {pid}» la "
                        "convierte). Tus carpetas no se tocan")
     for nombre in estructura.sin_declarar(carpeta, m):

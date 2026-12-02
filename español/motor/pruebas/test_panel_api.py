@@ -199,7 +199,7 @@ class TestPublicarCatalogo(ConServidor):
         self.assertIn("sin sesión", mensaje.lower())
 
     def test_sistema_con_errores(self):
-        malo = self.cat / "pruebas-demo" / "sistema.json"
+        malo = self.cat / "pruebas-demo" / "sistema.uxyn.json"
         datos = json.loads(malo.read_text(encoding="utf-8"))
         datos["version"] = "no-semver"
         malo.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

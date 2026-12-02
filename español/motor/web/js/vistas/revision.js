@@ -38,7 +38,7 @@ export async function vista(params, { ir }) {
   let anotaciones = await obtener("/api/anotaciones", { id }).catch(() => []);
   const plegadas = new Set();
   let actual = params.archivo && rutas.includes(params.archivo) ? params.archivo
-    : (["README.md", "SISTEMA.md", "sistema.json"].find((r) => rutas.includes(r)) || rutas[0] || null);
+    : (["readme.uxyn.md", "sistema.uxyn.md", "sistema.uxyn.json"].find((r) => rutas.includes(r)) || rutas[0] || null);
   let texto = "";
   let filtro = "abiertas";
   const { sel: selIA, elegido } = await selectorIA();

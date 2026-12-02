@@ -77,9 +77,9 @@ def sistemas_de_autor_en_versiones(home):
             propios = {}
         for pid in sorted(os.listdir(cat)):
             ruta = os.path.join(cat, pid)
-            if pid.startswith(("_", ".", "!")) or not os.path.isfile(os.path.join(ruta, "sistema.json")):
+            if pid.startswith(("_", ".", "!")) or not os.path.isfile(os.path.join(ruta, "sistema.uxyn.json")):
                 continue
-            if "sistemas-de-gobernanza/{}/sistema.json".format(pid) in propios:
+            if "sistemas-de-gobernanza/{}/sistema.uxyn.json".format(pid) in propios:
                 continue
             salida.append((version, pid, ruta))
     return salida
@@ -87,7 +87,7 @@ def sistemas_de_autor_en_versiones(home):
 
 def _version_sistema(ruta):
     try:
-        with open(os.path.join(ruta, "sistema.json"), encoding="utf-8") as f:
+        with open(os.path.join(ruta, "sistema.uxyn.json"), encoding="utf-8") as f:
             return tuple(int(x) for x in str(json.load(f).get("version", "")).split("."))
     except (OSError, ValueError, AttributeError):
         return ()

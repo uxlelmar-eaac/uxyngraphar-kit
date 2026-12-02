@@ -42,19 +42,19 @@ class TestRutaGuiada(unittest.TestCase):
                          ["proposito", "reglas", "piezas", "probar", "entregar"])
 
     def test_cada_archivo_en_su_paso(self):
-        r = self.node("console.log(JSON.stringify(['sistema.json', 'README.md', 'LIMITES.md', 'PERMISOS.md', 'prompts/agente.md']"
+        r = self.node("console.log(JSON.stringify(['sistema.uxyn.json', 'readme.uxyn.md', 'limites.uxyn.md', 'permisos.uxyn.md', 'prompts/agente.md']"
                       ".map(m.pasoDeArchivo)));")
         self.assertEqual(r, ["proposito", "proposito", "reglas", "reglas", "piezas"])
 
     def test_errores_del_validador_van_a_su_archivo(self):
-        r = self.node("console.log(JSON.stringify(['nomenclatura: README.md: la primera línea', 'activacion: debe incluir el id',"
-                      " 'LIMITES.md: marcadores sin rellenar', 'algo general'].map(m.archivoDeError)));")
-        self.assertEqual(r, ["README.md", "sistema.json", "LIMITES.md", None])
+        r = self.node("console.log(JSON.stringify(['nomenclatura: readme.uxyn.md: la primera línea', 'activacion: debe incluir el id',"
+                      " 'limites.uxyn.md: marcadores sin rellenar', 'algo general'].map(m.archivoDeError)));")
+        self.assertEqual(r, ["readme.uxyn.md", "sistema.uxyn.json", "limites.uxyn.md", None])
 
     def test_recomienda_el_primer_paso_con_huecos(self):
         r = self.node("""console.log(JSON.stringify(resumen(m.resolverPasos({ pendientes: { listo: false,
-          errores: ['LIMITES.md: marcadores sin rellenar ({{a}})'],
-          marcadores: [{ archivo: 'LIMITES.md', linea: 5, marcador: '{{a}}' }, { archivo: 'proceso/cerrar.md', linea: 2, marcador: '{{b}}' }] } }))));""")
+          errores: ['limites.uxyn.md: marcadores sin rellenar ({{a}})'],
+          marcadores: [{ archivo: 'limites.uxyn.md', linea: 5, marcador: '{{a}}' }, { archivo: 'proceso/cerrar.md', linea: 2, marcador: '{{b}}' }] } }))));""")
         self.assertEqual(r[0], "reglas")
         self.assertEqual(r[1]["proposito"], [True, 0, 0])
         self.assertEqual(r[1]["reglas"], [False, 1, 0], "los marcadores no se cuentan dos veces")

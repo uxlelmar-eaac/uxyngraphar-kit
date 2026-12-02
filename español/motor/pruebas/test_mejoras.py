@@ -516,7 +516,7 @@ class TestErroresConCodigo(ConServidor):
 
     def test_codigos_documentados(self):
         import rutas_panel
-        readme = (panel.WEB.parent / "README.md").read_text(encoding="utf-8")
+        readme = (panel.WEB.parent / "readme.uxyn.md").read_text(encoding="utf-8")
         for _, codigo, _ in rutas_panel.CODIGOS:
             self.assertIn(f"`{codigo}`", readme)
         for codigo in ("ajustes_claude_invalidos", "codigo_caducado", "sin_sesion", "ruta_desconocida", "error_interno",

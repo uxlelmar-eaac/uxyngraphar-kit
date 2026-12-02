@@ -1,6 +1,6 @@
 """Catálogo de sistemas (fuente en `sistemas-de-gobernanza/<id>/`): listar, crear, editar, versionar y construir.
 
-Editar un sistema solo ocurre aquí. Cada sistema fuente es completo; construido = fuente + INTEGRIDAD.json.
+Editar un sistema solo ocurre aquí. Cada sistema fuente es completo; construido = fuente + integridad.uxyn.json.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def normalizar_extensiones(c: Path) -> bool:
 
 def indice_sistema(pid: str, raiz: Path | None = None) -> bool:
     """Pone «extensiones» en forma (objeto; carpetas propias declaradas) y regenera el bloque de entrada del README y el
-    de PERMISOS.md a partir del manifiesto. True si cambió algo."""
+    de permisos.uxyn.md a partir del manifiesto. True si cambió algo."""
     c = carpeta(pid, raiz)
     cambio = normalizar_extensiones(c)
     return entrada.actualizar(c) or cambio

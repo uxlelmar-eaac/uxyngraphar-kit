@@ -20,7 +20,7 @@ class TestPlantillaDelNucleo(unittest.TestCase):
     def test_sistemas_complementarios_no_se_cita_a_si_mismo(self):
         with tempfile.TemporaryDirectory() as t:
             c = catalogo.crear("revision-de-codigo", "Revisión de código", "", Path(t), familia="codigo")
-            texto = (c / "SISTEMA.md").read_text(encoding="utf-8")
+            texto = (c / "sistema.uxyn.md").read_text(encoding="utf-8")
             complementarios = texto.split("## Sistemas complementarios", 1)[1]
             self.assertNotIn("revision-de-codigo", complementarios)
             self.assertIn("{{", complementarios, "sigue siendo un hueco por rellenar")

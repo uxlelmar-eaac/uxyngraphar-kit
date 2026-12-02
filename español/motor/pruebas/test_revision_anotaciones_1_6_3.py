@@ -23,12 +23,12 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 
 class TestAnotacionesPanel(ConServidor):
     def test_crear_listar_resolver_y_borrar(self):
-        texto = catalogo.leer_archivo("pruebas-demo", "LIMITES.md")
+        texto = catalogo.leer_archivo("pruebas-demo", "limites.uxyn.md")
         cita = texto.strip().splitlines()[0]
         inicio = texto.index(cita)
-        a = self.pedir("/api/anotaciones/crear", {"id": "pruebas-demo", "archivo": "LIMITES.md", "tipo": "resaltado",
+        a = self.pedir("/api/anotaciones/crear", {"id": "pruebas-demo", "archivo": "limites.uxyn.md", "tipo": "resaltado",
                                                     "cita": cita, "inicio": inicio, "fin": inicio + len(cita)})
-        n = self.pedir("/api/anotaciones/crear", {"id": "pruebas-demo", "archivo": "LIMITES.md", "tipo": "nota",
+        n = self.pedir("/api/anotaciones/crear", {"id": "pruebas-demo", "archivo": "limites.uxyn.md", "tipo": "nota",
                                                     "cita": cita, "inicio": inicio, "fin": inicio + len(cita), "nota": "Más concreto"})
         lista = self.pedir("/api/anotaciones?id=pruebas-demo")
         self.assertEqual([x["tipo"] for x in lista], ["resaltado", "nota"])
@@ -40,7 +40,7 @@ class TestAnotacionesPanel(ConServidor):
         self.assertTrue((self.cat / anotaciones.ARCHIVO).is_file())
 
     def test_rechaza_lo_que_no_vale(self):
-        base = {"id": "pruebas-demo", "archivo": "LIMITES.md", "cita": "x", "inicio": 0, "fin": 1}
+        base = {"id": "pruebas-demo", "archivo": "limites.uxyn.md", "cita": "x", "inicio": 0, "fin": 1}
         self.assertEqual(self.error("/api/anotaciones/crear", {**base, "tipo": "otro"})[0], 400)
         self.assertEqual(self.error("/api/anotaciones/crear", {**base, "tipo": "nota"})[0], 400, "una nota sin texto no sirve")
         self.assertEqual(self.error("/api/anotaciones/crear", {**base, "tipo": "resaltado", "archivo": "../x.md"})[0], 400)
@@ -48,7 +48,7 @@ class TestAnotacionesPanel(ConServidor):
 
     def test_mejorar_fragmento_usa_la_ia_de_la_cuenta_con_uxyn(self):
         with mock.patch.object(ia_local, "completar", return_value={"texto": "Nuevo texto", "modelo": "m", "proveedor": "servidor"}) as c:
-            r = self.pedir("/api/creador/mejorar-fragmento", {"id": "pruebas-demo", "rel": "LIMITES.md", "fragmento": "algo",
+            r = self.pedir("/api/creador/mejorar-fragmento", {"id": "pruebas-demo", "rel": "limites.uxyn.md", "fragmento": "algo",
                                                               "proveedor": "agente"})
         self.assertEqual(r["propuesta"], "Nuevo texto")
         self.assertEqual(c.call_args.args[0], "servidor")
@@ -56,8 +56,8 @@ class TestAnotacionesPanel(ConServidor):
 
 
 class TestPedidoYTramos(unittest.TestCase):
-    NOTAS = [{"archivo": "LIMITES.md", "tipo": "nota", "cita": "a  b", "nota": "Más", "estado": "abierta"},
-             {"archivo": "SISTEMA.md", "tipo": "resaltado", "cita": "c", "estado": "abierta"},
+    NOTAS = [{"archivo": "limites.uxyn.md", "tipo": "nota", "cita": "a  b", "nota": "Más", "estado": "abierta"},
+             {"archivo": "sistema.uxyn.md", "tipo": "resaltado", "cita": "c", "estado": "abierta"},
              {"archivo": "X.md", "tipo": "nota", "cita": "d", "nota": "no", "estado": "resuelta"}]
 
     def node(self, programa: str):
@@ -71,7 +71,7 @@ class TestPedidoYTramos(unittest.TestCase):
     def test_el_pedido_para_uxyn_es_el_mismo_en_python_y_en_el_panel(self):
         js = self.node(f"console.log(JSON.stringify(m.pedidoParaUxyn({json.dumps(self.NOTAS)})));")
         self.assertEqual(js, anotaciones.pedido_para_uxyn(self.NOTAS))
-        self.assertIn("- LIMITES.md: «a b» → nota: Más", js)
+        self.assertIn("- limites.uxyn.md: «a b» → nota: Más", js)
         self.assertNotIn("X.md", js, "las resueltas no se piden")
         self.assertEqual(anotaciones.pedido_para_uxyn([]), "")
 

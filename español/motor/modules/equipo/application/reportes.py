@@ -62,7 +62,7 @@ def propuesta_instalada(ref: str, mid: str, repo: Path | None) -> tuple[Path, ob
         raise ValueError(f"sistema inválido «{ref}» (usa id, editor/id o editor/id@versión)")
     raiz = Path(repo or Path.cwd()).resolve()
     sistema = raiz / base_carpeta_sistemas() / m["id"]
-    if not (sistema / "sistema.json").is_file():
+    if not (sistema / "sistema.uxyn.json").is_file():
         raise FileNotFoundError(f"«{m['id']}» no está instalado en {raiz} (usa --repo <proyecto>)")
     mejoras = importlib.import_module("uxyn_mejoras")
     return sistema, mejoras.buscar(sistema, mid)

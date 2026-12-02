@@ -105,7 +105,7 @@ class TestPuente(unittest.TestCase):
 
     def test_nuevo_desde_base_deja_pendientes_y_no_valida(self):
         r = creador.nuevo(self.dir, "pagos-recurrentes", "Pagos recurrentes", "proceso", "Cobros periódicos")
-        self.assertIn("sistema.json", r["archivos"])
+        self.assertIn("sistema.uxyn.json", r["archivos"])
         self.assertFalse(any(rel.startswith("scripts/comun/") for rel in r["archivos"]))
         v = creador.validar(self.dir)
         self.assertEqual(v["id"], "pagos-recurrentes")
@@ -121,7 +121,7 @@ class TestPuente(unittest.TestCase):
         z = creador.empaquetar(self.dir, Path(self.tmp.name) / "zips")
         self.assertEqual(len(z["sha256"]), 64)
         nombres = zipfile.ZipFile(z["zip"]).namelist()
-        self.assertIn("contratos-de-pago/INTEGRIDAD.json", nombres)
+        self.assertIn("contratos-de-pago/integridad.uxyn.json", nombres)
         self.assertIn("contratos-de-pago/scripts/comun/uxyn_base.py", nombres)
 
     def test_escribir_y_leer_sin_reservados(self):
@@ -130,7 +130,7 @@ class TestPuente(unittest.TestCase):
         creador.escribir(otro, "contratos-de-pago", archivos)
         self.assertEqual(creador.leer(otro, "contratos-de-pago"), archivos)
         self.assertTrue(creador.validar(otro)["valido"])
-        for malo in ("../fuera.md", "/abs.md", "a//b.md", "scripts/comun/x.py", "INTEGRIDAD.json", "con espacio.md", "ñ.md"):
+        for malo in ("../fuera.md", "/abs.md", "a//b.md", "scripts/comun/x.py", "integridad.uxyn.json", "con espacio.md", "ñ.md"):
             with self.assertRaises(ValueError, msg=malo):
                 creador.escribir(otro, "contratos-de-pago", {**archivos, malo: "x"})
 
@@ -205,33 +205,33 @@ class TestSincronizacion(ConServidor):
         self.assertEqual((r["accion"], r["revision"]), ("nuevo", 3))
         self.assertEqual(creador.leer(self.cat, "contratos-de-pago"), web)
         self.assertEqual(creador.bajar("contratos-de-pago", cat=self.cat)["accion"], "al_dia")
-        (self.cat / "contratos-de-pago" / "LIMITES.md").write_text("# Límites\n\nEditado aquí.\n", encoding="utf-8")
+        (self.cat / "contratos-de-pago" / "limites.uxyn.md").write_text("# Límites\n\nEditado aquí.\n", encoding="utf-8")
         r = creador.subir("contratos-de-pago", cat=self.cat)
         self.assertEqual((r["accion"], r["revision"]), ("subido", 4))
         self.assertEqual(Servidor.puts, [("contratos-de-pago", 3)])
-        self.assertIn("Editado aquí", Servidor.borradores["contratos-de-pago"]["archivos"]["LIMITES.md"])
+        self.assertIn("Editado aquí", Servidor.borradores["contratos-de-pago"]["archivos"]["limites.uxyn.md"])
 
     def test_cambios_en_los_dos_lados_son_conflicto(self):
         self._web()
         creador.bajar("contratos-de-pago", cat=self.cat)
-        (self.cat / "contratos-de-pago" / "LIMITES.md").write_text("# Límites\n\nLocal.\n", encoding="utf-8")
-        Servidor.borradores["contratos-de-pago"]["archivos"]["LIMITES.md"] = "# Límites\n\nWeb.\n"
+        (self.cat / "contratos-de-pago" / "limites.uxyn.md").write_text("# Límites\n\nLocal.\n", encoding="utf-8")
+        Servidor.borradores["contratos-de-pago"]["archivos"]["limites.uxyn.md"] = "# Límites\n\nWeb.\n"
         Servidor.borradores["contratos-de-pago"]["revision"] = 5
         with self.assertRaises(creador.Conflicto) as e:
             creador.subir("contratos-de-pago", cat=self.cat)
         self.assertEqual(e.exception.revision_web, 5)
-        self.assertEqual([d["ruta"] for d in e.exception.diferencias], ["LIMITES.md"])
+        self.assertEqual([d["ruta"] for d in e.exception.diferencias], ["limites.uxyn.md"])
         with self.assertRaises(creador.Conflicto):
             creador.bajar("contratos-de-pago", cat=self.cat)
-        self.assertIn("Local.", (self.cat / "contratos-de-pago" / "LIMITES.md").read_text(encoding="utf-8"))
+        self.assertIn("Local.", (self.cat / "contratos-de-pago" / "limites.uxyn.md").read_text(encoding="utf-8"))
         r = creador.subir("contratos-de-pago", "local", cat=self.cat)
         self.assertEqual(r["revision"], 6)
-        self.assertIn("Local.", Servidor.borradores["contratos-de-pago"]["archivos"]["LIMITES.md"])
+        self.assertIn("Local.", Servidor.borradores["contratos-de-pago"]["archivos"]["limites.uxyn.md"])
 
     def test_conservar_local_si_la_web_vuelve_a_cambiar_no_da_por_subido(self):
         self._web()
         creador.bajar("contratos-de-pago", cat=self.cat)
-        (self.cat / "contratos-de-pago" / "LIMITES.md").write_text("# Límites\n\nLocal.\n", encoding="utf-8")
+        (self.cat / "contratos-de-pago" / "limites.uxyn.md").write_text("# Límites\n\nLocal.\n", encoding="utf-8")
         Servidor.borradores["contratos-de-pago"]["revision"] = 5
         original = Servidor.do_PUT
 
@@ -240,7 +240,7 @@ class TestSincronizacion(ConServidor):
             return original(handler)
         with mock.patch.object(Servidor, "do_PUT", otra_pestana), self.assertRaises(creador.Conflicto):
             creador.subir("contratos-de-pago", "local", cat=self.cat)
-        self.assertNotIn("Local.", Servidor.borradores["contratos-de-pago"]["archivos"]["LIMITES.md"])
+        self.assertNotIn("Local.", Servidor.borradores["contratos-de-pago"]["archivos"]["limites.uxyn.md"])
         self.assertEqual(creador._recordado("contratos-de-pago")["revision"], 3, "el estado local no cambia")
 
     def test_borradores_avisa_si_la_web_va_por_delante(self):
@@ -259,12 +259,12 @@ class TestSincronizacion(ConServidor):
     def test_conservar_la_web(self):
         self._web()
         creador.bajar("contratos-de-pago", cat=self.cat)
-        (self.cat / "contratos-de-pago" / "LIMITES.md").write_text("# Límites\n\nLocal.\n", encoding="utf-8")
-        Servidor.borradores["contratos-de-pago"]["archivos"]["LIMITES.md"] = "# Límites\n\nWeb.\n"
+        (self.cat / "contratos-de-pago" / "limites.uxyn.md").write_text("# Límites\n\nLocal.\n", encoding="utf-8")
+        Servidor.borradores["contratos-de-pago"]["archivos"]["limites.uxyn.md"] = "# Límites\n\nWeb.\n"
         Servidor.borradores["contratos-de-pago"]["revision"] = 9
         r = creador.bajar("contratos-de-pago", "web", cat=self.cat)
         self.assertEqual(r["revision"], 9)
-        self.assertIn("Web.", (self.cat / "contratos-de-pago" / "LIMITES.md").read_text(encoding="utf-8"))
+        self.assertIn("Web.", (self.cat / "contratos-de-pago" / "limites.uxyn.md").read_text(encoding="utf-8"))
 
     def test_subir_crea_el_borrador(self):
         _sistema_valido(self.cat, "auditoria-de-pagos")
@@ -295,7 +295,7 @@ class TestIaLocal(ConServidor):
     def test_modelos_y_respuestas_locales(self):
         self.assertEqual(ia_local.modelos(), [{"proveedor": "ollama", "modelo": "llama3.2:3b"},
                                               {"proveedor": "lmstudio", "modelo": "qwen2.5-7b"}])
-        r = ia_local.mejorar("ollama", "llama3.2:3b", "README.md", "# Antes\n", "más claro")
+        r = ia_local.mejorar("ollama", "llama3.2:3b", "readme.uxyn.md", "# Antes\n", "más claro")
         self.assertEqual(r["propuesta"], "# Mejorado\n")
         r = ia_local.completar("lmstudio", [{"role": "user", "content": "hola"}], "", "qwen2.5-7b")
         self.assertEqual(r["texto"], "hola desde qwen2.5-7b")

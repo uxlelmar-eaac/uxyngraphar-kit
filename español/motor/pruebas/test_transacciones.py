@@ -136,7 +136,7 @@ class TestDesinstalacion(Base):
         (self.repo / "codigo.py").write_text("x = 1\n", encoding="utf-8")
         self.otro = Path(self.tmp.name).resolve() / "otro"
         self.otro.mkdir()
-        (self.otro / "README.md").write_text("# Otro\n", encoding="utf-8")
+        (self.otro / "readme.uxyn.md").write_text("# Otro\n", encoding="utf-8")
         repo.instalar(self.otro, ["pruebas-otras"], self.cat)
         proyectos.agregar([str(self.repo), str(self.otro)])
         self.casa.joinpath("bin").mkdir(parents=True, exist_ok=True)
@@ -168,7 +168,7 @@ class TestDesinstalacion(Base):
         self.assertEqual((self.repo / base.CARPETA_TRABAJO / "pruebas-demo" / "nota.md").read_text(), "mi trabajo\n")
         self.assertTrue((self.repo / "codigo.py").is_file())
         self.assertFalse((self.otro / base.CARPETA_SISTEMAS_DE_GOBERNANZA).exists())
-        self.assertEqual((self.otro / "README.md").read_text(), "# Otro\n")
+        self.assertEqual((self.otro / "readme.uxyn.md").read_text(), "# Otro\n")
         self.assertEqual(proyectos.listar(), [], "salen de la lista los proyectos desinstalados")
         self.assertTrue(self.casa.is_dir(), "la herramienta se queda")
 
@@ -205,7 +205,7 @@ class TestDesinstalacion(Base):
         r = desinstalacion.retirar_de_proyecto(str(self.otro))
         self.assertEqual(r["tipo"], "actual")
         self.assertFalse((self.otro / base.CARPETA_SISTEMAS_DE_GOBERNANZA).exists())
-        self.assertTrue((self.otro / "README.md").is_file())
+        self.assertTrue((self.otro / "readme.uxyn.md").is_file())
         with self.assertRaises(FileNotFoundError):
             desinstalacion.retirar_de_proyecto(str(self.otro / "no-existe"))
 

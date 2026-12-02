@@ -22,9 +22,9 @@ Cuando un sistema no pasa la prueba, se divide. Los nuevos ids siguen `NOMENCLAT
 
 ## 3. Elegir las piezas
 
-Solo el núcleo es obligatorio (`sistema.json`, `README.md`, `SISTEMA.md`, `MEMORIAS.md`, `LIMITES.md`, `PERMISOS.md`). `MEMORIAS.md` dice qué
+Solo el núcleo es obligatorio (`sistema.uxyn.json`, `readme.uxyn.md`, `sistema.uxyn.md`, `memorias.uxyn.md`, `limites.uxyn.md`, `permisos.uxyn.md`). `memorias.uxyn.md` dice qué
 conviene que el agente y la persona recuerden del proyecto al trabajar con el sistema (y qué no): las memorias en sí viven
-en `.uxyngraphar/trabajo/<id>/memorias/`, las propone el agente y las aprueba la persona (ESPECIFICACION §2.3). `LIMITES.md` y `PERMISOS.md` dicen qué no se
+en `.uxyngraphar/trabajo/<id>/memorias/`, las propone el agente y las aprueba la persona (ESPECIFICACION §2.3). `limites.uxyn.md` y `permisos.uxyn.md` dicen qué no se
 negocia y qué decide solo una persona (ESPECIFICACION §2.4). Las piezas se eligen por lo que el sistema necesita:
 
 | Si el sistema… | Usa |
@@ -44,10 +44,10 @@ negocia y qué decide solo una persona (ESPECIFICACION §2.4). Las piezas se eli
 
 ## 4. Escribir cada pieza
 
-- **`SISTEMA.md`** se escribe primero: si no se pueden escribir sus problemas y su «Fuera de alcance» en pocas líneas, el sistema aún no está pensado.
+- **`sistema.uxyn.md`** se escribe primero: si no se pueden escribir sus problemas y su «Fuera de alcance» en pocas líneas, el sistema aún no está pensado.
 - **Problemas** (`alcance.problemas`): describen el síntoma, no la solución (`capas-mal-importadas`, no `revisar-capas`).
 - **Fuera de alcance:** cada tema dice a qué sistema se deriva (`derivar_a`), o `null` si el kit no lo cubre. Es lo que evita que el sistema crezca hacia lo generalista.
-- **Límites** (`LIMITES.md`, núcleo): pocos, comprobables y sin excepciones implícitas. Termina con cuándo detenerse a preguntar.
+- **Límites** (`limites.uxyn.md`, núcleo): pocos, comprobables y sin excepciones implícitas. Termina con cuándo detenerse a preguntar.
 - **Permisos** (`permisos` del manifiesto): toda acción irreversible o que compromete al proyecto (publicar, aprobar, borrar) va a `solo_persona` y su script llama a `uxyn_permisos.exigir`; lo que el agente no debe escribir, a `rutas.protegidas`; lo que no debe leer, a `rutas.fuera_de_ia`.
 - **Fases:** cada una tiene un criterio de salida verificable. Una fase condicional lo dice al principio («Solo si…»).
 - **Skills:** una acción por skill, con su comando o archivo exacto. Cada skill dice qué problema resuelve (`resuelve`).

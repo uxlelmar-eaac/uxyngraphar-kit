@@ -40,7 +40,7 @@ Norma **propia del kit uxyngraphar**: rige solo lo que pertenece al kit (ids, t�
 - Tipo: **sustantivo singular** del objeto (`ruta`, `decision`, `regla`, `contrato`, `pagina`).
 - Prefijo: **exactamente 3 letras mayúsculas, único en todo el catálogo**. Reservados: `FIC` (plantilla), `MEM` (memorias del proyecto), `TMP`, `UXY`, `XXX`. `crear` propone uno libre a partir del id.
 - Carpeta de un tipo: `memorias` está reservada (es donde viven las memorias del proyecto, `trabajo/<id>/memorias/`).
-- Archivos del núcleo (`sistema.json`, `README.md`, `SISTEMA.md`, `MEMORIAS.md`, `LIMITES.md`, `PERMISOS.md`): sus nombres no se usan en `docs/` ni en `plantillas/`.
+- Archivos del núcleo (`sistema.uxyn.json`, `readme.uxyn.md`, `sistema.uxyn.md`, `memorias.uxyn.md`, `limites.uxyn.md`, `permisos.uxyn.md`): sus nombres no se usan en `docs/` ni en `plantillas/`.
 - Plantilla: `plantillas/<tipo>.md`; variantes: `plantillas/<tipo>-<variante>.md`.
 - Id de ficha: `<PREFIJO>-<AAAAMMDD>-<slug>`.
 
@@ -102,7 +102,7 @@ La base de los sistemas es `sistemas-de-gobernanza/_base/`: se ordena la primera
 
 - Id del problema (`alcance.problemas[].id`): **lo que sale mal**, como sustantivo + calificador, kebab-case, sin verbos en imperativo (`modulos-acoplados`, `capas-mal-importadas`; no `acoplar-modulos`).
 - Descripción: una frase que describe el síntoma, no la solución.
-- Un id por problema; `SISTEMA.md` los cita entre comillas invertidas en «Problemas que cubre».
+- Un id por problema; `sistema.uxyn.md` los cita entre comillas invertidas en «Problemas que cubre».
 
 ## 7. Ajustes y frontmatter
 
@@ -115,4 +115,4 @@ La base de los sistemas es `sistemas-de-gobernanza/_base/`: se ordena la primera
 python3 motor/uxyngraphar.py crear contratos-de-pago --titulo "Contratos de pago" --familia arquitectura --piezas proceso,plantillas,cambios
 ```
 
-`crear` comprueba id, título y familia, copia el núcleo de `sistemas-de-gobernanza/_base` (`sistema.json`, `README.md`, `SISTEMA.md`, `MEMORIAS.md`, `LIMITES.md`, `PERMISOS.md`, `scripts/comun/`) y añade las piezas pedidas desde `sistemas-de-gobernanza/_base/piezas/` (por defecto `plantillas`, `pruebas` y `cambios`; `pruebas` trae una prueba que compila cada script propio y prueba su `--help`). Con `plantillas` deriva el tipo de ficha (`contrato`), propone un prefijo libre (`CON`) y renombra la plantilla a `plantillas/contrato.md`. La activación queda con el id y el id con espacios. El núcleo lleva marcadores `{{…}}`: el sistema no valida hasta rellenarlos. Las piezas se añaden o quitan después con `uxyngraphar pieza <id> agregar|quitar <pieza>`.
+`crear` comprueba id, título y familia, copia el núcleo de `sistemas-de-gobernanza/_base` (`sistema.uxyn.json`, `readme.uxyn.md`, `sistema.uxyn.md`, `memorias.uxyn.md`, `limites.uxyn.md`, `permisos.uxyn.md`, `scripts/comun/`) y añade las piezas pedidas desde `sistemas-de-gobernanza/_base/piezas/` (por defecto `plantillas`, `pruebas` y `cambios`; `pruebas` trae una prueba que compila cada script propio y prueba su `--help`). Con `plantillas` deriva el tipo de ficha (`contrato`), propone un prefijo libre (`CON`) y renombra la plantilla a `plantillas/contrato.md`. La activación queda con el id y el id con espacios. El núcleo lleva marcadores `{{…}}`: el sistema no valida hasta rellenarlos. Las piezas se añaden o quitan después con `uxyngraphar pieza <id> agregar|quitar <pieza>`.

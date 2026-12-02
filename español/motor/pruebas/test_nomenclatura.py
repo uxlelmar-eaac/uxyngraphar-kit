@@ -19,7 +19,7 @@ base = catalogo.base
 BUENO = {
     "manifiesto_formato": 1, "id": "pruebas-de-nombres", "version": "1.0.0", "titulo": "Pruebas de nombres",
     "descripcion": "Sistema de prueba", "familia": "proceso", "motor": ">=1.0",
-    "activacion": ["pruebas-de-nombres", "pruebas de nombres"], "entrada": "README.md", "verificaciones": [],
+    "activacion": ["pruebas-de-nombres", "pruebas de nombres"], "entrada": "readme.uxyn.md", "verificaciones": [],
     "fichas": {"prueba": {"carpeta": ".", "prefijo": "PRN", "plantilla": "plantillas/prueba.md", "inicial": "propuesta",
                           "estados": {"propuesta": "pendientes", "cerrada": "completadas"}}},
 }
@@ -33,7 +33,7 @@ class TestNomenclatura(unittest.TestCase):
         (self.dir / "plantillas").mkdir(parents=True)
         (self.dir / "scripts").mkdir()
         (self.dir / "plantillas" / "prueba.md").write_text("---\nid: {{id}}\n---\n", encoding="utf-8")
-        (self.dir / "README.md").write_text(README, encoding="utf-8")
+        (self.dir / "readme.uxyn.md").write_text(README, encoding="utf-8")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -87,7 +87,7 @@ class TestNomenclatura(unittest.TestCase):
         m["id"], m["titulo"] = "deuda-y-mejoras", "Deuda y mejoras"
         m["activacion"] = ["deuda-y-mejoras", "deuda y mejoras"]
         m["fichas"]["prueba"]["estados"] = {s: "pendientes" for s in nom.NORMA["status"]["heredados"]["deuda-y-mejoras"]}
-        (self.dir / "README.md").write_text("# Deuda y mejoras\n", encoding="utf-8")
+        (self.dir / "readme.uxyn.md").write_text("# Deuda y mejoras\n", encoding="utf-8")
         errores, heredados = nom.problemas_sistema(self.dir, m)
         self.assertEqual(errores, [])
         self.assertEqual(len(heredados), len(nom.NORMA["status"]["heredados"]["deuda-y-mejoras"]))
@@ -103,7 +103,7 @@ class TestNomenclatura(unittest.TestCase):
         self.assertEqual(self.errores(activacion=BUENO["activacion"] + ["adr"]), [])
 
     def test_readme(self):
-        (self.dir / "README.md").write_text(README.replace("pruebas de nombres", "nombres raros").replace("# Pruebas", "# Otras"), encoding="utf-8")
+        (self.dir / "readme.uxyn.md").write_text(README.replace("pruebas de nombres", "nombres raros").replace("# Pruebas", "# Otras"), encoding="utf-8")
         errores = self.errores()
         self.assertTrue(any("primera línea" in e for e in errores))
         self.assertTrue(any("«nombres raros»" in e for e in errores))

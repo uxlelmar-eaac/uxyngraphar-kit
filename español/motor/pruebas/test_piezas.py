@@ -68,7 +68,7 @@ class TestAgregarYQuitar(Base):
         self.assertIn("COMPONENTES.md", (self.c / base.ENTRADA).read_text(encoding="utf-8"))
         catalogo.quitar_pieza("pruebas-piezas", "componentes", self.cat)
         self.assertNotIn("COMPONENTES.md", (self.c / base.ENTRADA).read_text(encoding="utf-8"))
-        self.assertIn("LIMITES.md", (self.c / base.ENTRADA).read_text(encoding="utf-8"), "límites y permisos: paso fijo")
+        self.assertIn("limites.uxyn.md", (self.c / base.ENTRADA).read_text(encoding="utf-8"), "límites y permisos: paso fijo")
 
     def test_limites_ya_no_es_pieza(self):
         for accion in (catalogo.agregar_pieza, catalogo.quitar_pieza):
@@ -113,7 +113,7 @@ class TestEstructura(Base):
         self.assertTrue(any(a.startswith("COMPONENTES.md: marcadores") for a in self.avisos()))
         descripcion = self.c / base.DESCRIPCION
         descripcion.write_text(descripcion.read_text(encoding="utf-8") + "\n{{pendiente}}\n", encoding="utf-8")
-        self.assertTrue(any(e.startswith("SISTEMA.md: marcadores") for e in self.errores()))
+        self.assertTrue(any(e.startswith("sistema.uxyn.md: marcadores") for e in self.errores()))
 
     def test_sistema_md_cita_los_problemas_y_tiene_sus_secciones(self):
         descripcion = self.c / base.DESCRIPCION

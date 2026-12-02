@@ -14,7 +14,7 @@ Catálogo (aquí se crean y editan los sistemas):
   nomenclatura                               status heredados del catálogo pendientes de pasar al vocabulario
   nomenclatura migrar [--repo RUTA] [--aplicar]   fichas de un proyecto al vocabulario de NOMENCLATURA.md (por defecto simula)
   version <id> mayor|menor|parche [--nota "…"]   sube la versión en el catálogo y añade su entrada al CHANGELOG.md
-  construir <id>…|--todos --destino DIR      construye sistemas portátiles (con scripts/comun de _base e INTEGRIDAD.json)
+  construir <id>…|--todos --destino DIR      construye sistemas portátiles (con scripts/comun de _base e integridad.uxyn.json)
   sincronizar-comun                          copia scripts/comun de _base en cada sistema (copias locales, no versionadas)
   empaquetar <id>…|--todos --destino DIR     artefacto de cada sistema (<id>-<version>.zip reproducible, el que se publica)
 

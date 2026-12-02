@@ -208,7 +208,7 @@ class TestRemoto(unittest.TestCase):
         malo = self.zips / "alterado.zip"
         with zipfile.ZipFile(self.zip) as z, zipfile.ZipFile(malo, "w") as w:
             for e in z.infolist():
-                w.writestr(e, z.read(e) + (b"\n" if e.filename.endswith("SISTEMA.md") else b""))
+                w.writestr(e, z.read(e) + (b"\n" if e.filename.endswith("sistema.uxyn.md") else b""))
         with self.assertRaises(artefacto.ArtefactoInvalido):
             artefacto.desempaquetar(malo, self.zips / "x")
 

@@ -2,7 +2,7 @@
 // Carril técnico: estado · qué falta · qué revisar · siguiente paso (una CTA).
 // Ciclo de producto: Borrador → En equipo → En proyecto → Mercado.
 
-export const NUCLEO = ["sistema.json", "README.md", "SISTEMA.md", "MEMORIAS.md", "LIMITES.md", "PERMISOS.md"];
+export const NUCLEO = ["sistema.uxyn.json", "readme.uxyn.md", "sistema.uxyn.md", "memorias.uxyn.md", "limites.uxyn.md", "permisos.uxyn.md"];
 const NUCLEO_SET = new Set(NUCLEO);
 
 const ETIQUETAS = {
@@ -23,9 +23,9 @@ export const CICLO = [
 ];
 
 const PROMPT_MARCADORES =
-  "Completa los archivos núcleo (SISTEMA.md, LIMITES.md, PERMISOS.md, MEMORIAS.md, README.md y sistema.json): "
+  "Completa los archivos núcleo (sistema.uxyn.md, limites.uxyn.md, permisos.uxyn.md, memorias.uxyn.md, readme.uxyn.md y sistema.uxyn.json): "
   + "sustituye todos los marcadores {{…}} y déjalo en «Por revisar». "
-  + "En sistema.json, permisos.acciones.agente y solo_persona son listas de «scripts/….py [subcomando]» (o []); sin texto libre.";
+  + "En sistema.uxyn.json, permisos.acciones.agente y solo_persona son listas de «scripts/….py [subcomando]» (o []); sin texto libre.";
 
 const ORIGEN_IDEA_MAX = 160;
 
@@ -68,8 +68,8 @@ export function armarPromptCompletar(entrada = {}) {
     return (
       "Corrige estos errores de validación del núcleo y deja la propuesta en «Por revisar»:\n"
       + `${lista}\n\n`
-      + "En sistema.json, permisos.acciones.agente y solo_persona son listas de «scripts/….py [subcomando]» (o []). "
-      + "El texto libre va en LIMITES.md o en «Por qué» de PERMISOS.md."
+      + "En sistema.uxyn.json, permisos.acciones.agente y solo_persona son listas de «scripts/….py [subcomando]» (o []). "
+      + "El texto libre va en limites.uxyn.md o en «Por qué» de permisos.uxyn.md."
     );
   }
   if (siguiente) {
@@ -83,7 +83,7 @@ export function armarPromptCompletar(entrada = {}) {
 }
 
 /**
- * Un marcador {{…}} en lenguaje llano: «Falta rellenar en SISTEMA.md (línea 3): Una o dos frases… (y 7 huecos más)».
+ * Un marcador {{…}} en lenguaje llano: «Falta rellenar en sistema.uxyn.md (línea 3): Una o dos frases… (y 7 huecos más)».
  * Antes se enseñaba la línea cruda con las llaves, que no decía ni el archivo.
  */
 export function describirMarcador(m, total = 1) {

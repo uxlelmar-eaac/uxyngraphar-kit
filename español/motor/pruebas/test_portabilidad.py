@@ -1,7 +1,7 @@
 """Prueba obligatoria del catálogo: cada sistema fuente, copiado tal cual y SOLO a una app vacía, funciona igual.
 
 Por sistema: copiar sistemas-de-gobernanza/<id>/ a <app>/.uxyngraphar/sistemas-de-gobernanza/<id>/ (sin motor, sin AGENTES, sin otros sistemas)
-+ INTEGRIDAD.json → integridad,
++ integridad.uxyn.json → integridad,
 fichas de cada tipo y verificaciones → nada escrito fuera de <app>/.uxyngraphar/trabajo/<id>/ → solo imports locales o stdlib.
 """
 
@@ -66,7 +66,7 @@ class TestPortabilidad(unittest.TestCase):
         app = Path(self.tmp.name) / f"app-{pid}"
         (app / "src").mkdir(parents=True)
         (app / "src" / "index.ts").write_text("export const greeting = 'hello';\n", encoding="utf-8")
-        # la construcción (con scripts/comun de _base e INTEGRIDAD.json), como se instala: la fuente no versiona comun (M-06)
+        # la construcción (con scripts/comun de _base e integridad.uxyn.json), como se instala: la fuente no versiona comun (M-06)
         sistema = catalogo.construir(pid, app / ".uxyngraphar" / "sistemas-de-gobernanza", cat)
         repo.solo_lectura(sistema)
         ajeno = Path(self.tmp.name) / "otro-cwd"

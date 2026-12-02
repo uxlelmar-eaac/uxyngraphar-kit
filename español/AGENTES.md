@@ -6,7 +6,7 @@ Esta carpeta contiene el **motor** (`motor/`) y el **catálogo fuente** (`sistem
 
 - **Crear un sistema:** sigue [`motor/docs/GUIA-PARA-AGENTES.md`](motor/docs/GUIA-PARA-AGENTES.md) y usa siempre el generador
   (`python3 motor/uxyngraphar.py generar …` o `crear`); nunca copies `sistemas-de-gobernanza/_base/` ni otro sistema a mano.
-- **Cambiar un sistema:** edita solo `sistemas-de-gobernanza/<id>/`; tras tocar `sistema.json`, `python3 motor/uxyngraphar.py indice-sistema <id>`.
+- **Cambiar un sistema:** edita solo `sistemas-de-gobernanza/<id>/`; tras tocar `sistema.uxyn.json`, `python3 motor/uxyngraphar.py indice-sistema <id>`.
   Cierra con `python3 motor/uxyngraphar.py generar pendientes <id> --json` en «listo», su `CHANGELOG.md` y su versión.
 - **Al empezar:** `python3 motor/uxyngraphar.py sincronizar-comun` (copias locales de `scripts/comun/`, que git no versiona).
 - **Antes de terminar:** `python3 motor/uxyngraphar.py validar --json` sin errores y, si tocaste el motor,

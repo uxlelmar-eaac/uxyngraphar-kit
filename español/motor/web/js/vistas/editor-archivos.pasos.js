@@ -3,7 +3,7 @@ import { h, vaciar, boton, avisar, confirmar, pedirDatos, icono, menu } from "..
 import { crearEditor, lenguajeDe, NOMBRE_LENGUAJE, markdownANodos, vistaDiferenciasCodigo, divisor } from "../editor-codigo.js";
 import { diferenciasLineas } from "./creador.js";
 
-export const PREFERIDOS = ["SISTEMA.md", "README.md", "sistema.json"];
+export const PREFERIDOS = ["sistema.uxyn.md", "readme.uxyn.md", "sistema.uxyn.json"];
 
 export const RE_ARCHIVO_LINEA = /([\w./-]+\.(?:md|json|py|ya?ml|sh|txt))(?::(\d+))?/;
 

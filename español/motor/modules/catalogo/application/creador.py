@@ -8,7 +8,7 @@ Dos usos:
   `revision` en el servidor; si las dos partes cambiaron desde la última sincronización hay conflicto: se muestran las
   diferencias y se elige qué versión conservar («web» o «local»). Nunca se pisa nada en silencio.
 
-Los borradores no llevan `scripts/comun/` ni `INTEGRIDAD.json`: los añade la construcción desde `_base`.
+Los borradores no llevan `scripts/comun/` ni `integridad.uxyn.json`: los añade la construcción desde `_base`.
 """
 
 from __future__ import annotations

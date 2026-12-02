@@ -83,7 +83,7 @@ export function resumenImportacion(r) {
 export function modoImportar() {
   let elegidos = [];
   let previa = null;
-  const id = h("input", { type: "text", placeholder: "se toma de tu sistema.json o del nombre del zip", "aria-label": "Identificador (opcional)" });
+  const id = h("input", { type: "text", placeholder: "se toma de tu sistema.uxyn.json o del nombre del zip", "aria-label": "Identificador (opcional)" });
   const lista = h("div", { class: "zona-soltar-lista tenue", "aria-live": "polite" });
   const resultado = h("div", { class: "resumen-import-previa" });
   const entradaArchivos = h("input", { type: "file", multiple: true, hidden: true, accept: "*/*" });

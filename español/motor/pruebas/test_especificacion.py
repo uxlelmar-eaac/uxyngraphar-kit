@@ -18,7 +18,7 @@ base = esp.base
 
 MANIFIESTO_VALIDO = {
     "manifiesto_formato": 1, "id": "demo", "version": "1.0.0", "titulo": "Demo", "descripcion": "Sistema de prueba",
-    "motor": ">=1.0,<2", "activacion": ["demo"], "entrada": "README.md", "verificaciones": ["scripts/verificar.py"],
+    "motor": ">=1.0,<2", "activacion": ["demo"], "entrada": "readme.uxyn.md", "verificaciones": ["scripts/verificar.py"],
     "alcance": ALCANCE, "piezas": ["plantillas", "referencia"],
     "permisos": {"rutas": {"protegidas": [], "fuera_de_ia": []}, "acciones": {"agente": [], "solo_persona": []}},
     "fichas": {"nota": {"carpeta": "notas", "prefijo": "NOT", "plantilla": "plantillas/nota.md", "inicial": "abierta",
@@ -94,11 +94,11 @@ class TestSistemaEIntegridad(unittest.TestCase):
         self.assertTrue(base.integro(base.comprobar_integridad(p)))
         self.assertEqual(esp.validar_sistema(p, construido=True), [])
         (p / "referencia" / "guia.md").write_text("# Guía cambiada\n", encoding="utf-8")
-        (p / "README.md").unlink()
+        (p / "readme.uxyn.md").unlink()
         (p / "extra.md").write_text("x", encoding="utf-8")
         informe = base.comprobar_integridad(p)
         self.assertEqual(informe["alterados"], ["referencia/guia.md"])
-        self.assertEqual(informe["faltantes"], ["README.md"])
+        self.assertEqual(informe["faltantes"], ["readme.uxyn.md"])
         self.assertEqual(informe["añadidos"], ["extra.md"])
 
     def test_integridad_en_catalogo_es_error(self):

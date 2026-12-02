@@ -1,7 +1,7 @@
-"""Bloque de entrada del README.md de cada sistema, generado a partir de su manifiesto (sobre todo de «piezas»).
+"""Bloque de entrada del readme.uxyn.md de cada sistema, generado a partir de su manifiesto (sobre todo de «piezas»).
 
 El bloque va entre marcas; el resto del README es del autor. Así el README no se desfasa al agregar o quitar piezas.
-`actualizar` también pone al día el bloque de PERMISOS.md (`uxyn_permisos`).
+`actualizar` también pone al día el bloque de permisos.uxyn.md (`uxyn_permisos`).
 """
 
 from __future__ import annotations
@@ -21,11 +21,11 @@ def bloque(m: dict) -> str:
     frases = m.get("activacion") or [pid]
     protocolo = next((f for f in frases if f != pid), pid)
     pasos = ["Integridad: `python3 $P/scripts/comun/verificar-integridad.py`. Si falla, **detente y avisa**.",
-             "Alcance: lee `$P/SISTEMA.md`. Si el pedido cae en «Fuera de alcance», dilo y propón el sistema indicado; no lo resuelvas aquí.",
-             "Memorias: lee `$P/MEMORIAS.md` y ejecuta `python3 $P/scripts/comun/memorias.py listar`. Aplica las vigentes; "
+             "Alcance: lee `$P/sistema.uxyn.md`. Si el pedido cae en «Fuera de alcance», dilo y propón el sistema indicado; no lo resuelvas aquí.",
+             "Memorias: lee `$P/memorias.uxyn.md` y ejecuta `python3 $P/scripts/comun/memorias.py listar`. Aplica las vigentes; "
              "las propuestas son solo contexto. Lo que valga la pena recordar, propónlo con `memorias.py nueva` "
              "(queda «propuesta»); nunca las apruebes ni archives: eso lo hace la persona.",
-             "Límites y permisos: lee `$P/LIMITES.md` (se cumplen en todo el trabajo) y `$P/PERMISOS.md`. "
+             "Límites y permisos: lee `$P/limites.uxyn.md` (se cumplen en todo el trabajo) y `$P/permisos.uxyn.md`. "
              "No ejecutes las acciones de «Solo una persona» ni escribas o leas las rutas que excluye: "
              "detente y pídeselo a la persona."]
     if "proceso" in piezas:
@@ -74,7 +74,7 @@ def con_bloque(texto: str, m: dict) -> str:
 
 
 def actualizar(carpeta: Path) -> bool:
-    """Regenera el bloque del README y el de PERMISOS.md del sistema; devuelve True si cambió alguno."""
+    """Regenera el bloque del README y el de permisos.uxyn.md del sistema; devuelve True si cambió alguno."""
     import uxyn_permisos as permisos
     ruta = Path(carpeta) / base.ENTRADA
     actual = ruta.read_text(encoding="utf-8")

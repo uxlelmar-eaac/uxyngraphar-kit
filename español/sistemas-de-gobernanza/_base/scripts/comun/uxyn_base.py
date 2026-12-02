@@ -14,14 +14,26 @@ import re
 import sys
 from pathlib import Path
 
-MANIFIESTO = "sistema.json"
-INTEGRIDAD = "INTEGRIDAD.json"
-ENTRADA = "README.md"
-DESCRIPCION = "SISTEMA.md"
-MEMORIAS = "MEMORIAS.md"
-LIMITES = "LIMITES.md"
-PERMISOS = "PERMISOS.md"
+# Núcleo: nombre.uxyn.<ext> (el sello .uxyn marca archivos del protocolo; la extensión real sigue siendo .md/.json).
+MANIFIESTO = "sistema.uxyn.json"
+INTEGRIDAD = "integridad.uxyn.json"
+ENTRADA = "readme.uxyn.md"
+DESCRIPCION = "sistema.uxyn.md"
+MEMORIAS = "memorias.uxyn.md"
+LIMITES = "limites.uxyn.md"
+PERMISOS = "permisos.uxyn.md"
 NUCLEO = (MANIFIESTO, ENTRADA, DESCRIPCION, MEMORIAS, LIMITES, PERMISOS)
+# Nombres anteriores del núcleo (se migran al leer/validar un sistema).
+# Las claves son literales del protocolo viejo; no renombrarlas a *.uxyn.*.
+NUCLEO_ANTERIOR = {
+    "sistema.json": MANIFIESTO,
+    "INTEGRIDAD.json": INTEGRIDAD,
+    "README.md": ENTRADA,
+    "SISTEMA.md": DESCRIPCION,
+    "MEMORIAS.md": MEMORIAS,
+    "LIMITES.md": LIMITES,
+    "PERMISOS.md": PERMISOS,
+}
 SCRIPTS = "scripts"
 CARPETA_RAIZ = ".uxyngraphar"
 CARPETA_RAIZ_ANTERIOR = "uxyngraphar"  # nombre previo; se migra solo a CARPETA_RAIZ
@@ -120,11 +132,35 @@ def migrar_carpeta_raiz(raiz: str | Path) -> Path:
     return nueva
 
 
+def migrar_nucleo(sistema: str | Path) -> Path:
+    """Renombra en la carpeta del sistema los archivos del núcleo con nombre anterior a `*.uxyn.*`.
+    Solo toca archivos sueltos en la raíz del sistema (no `config/README.md` ni similares)."""
+    sistema = Path(sistema)
+    for anterior, nuevo in NUCLEO_ANTERIOR.items():
+        origen = sistema / anterior
+        destino = sistema / nuevo
+        if origen.is_file() and not destino.exists():
+            origen.rename(destino)
+    manifiesto = sistema / MANIFIESTO
+    if manifiesto.is_file():
+        try:
+            datos = json.loads(manifiesto.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return sistema
+        if datos.get("entrada") != ENTRADA:
+            datos["entrada"] = ENTRADA
+            manifiesto.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return sistema
+
+
 def carpeta_sistema(desde: str | Path) -> Path:
     """Carpeta del sistema: la primera, subiendo desde `desde`, que contiene el manifiesto."""
     p = Path(desde).resolve()
+    legado = "sistema.json"  # nombre anterior del manifiesto; no usar *.uxyn.* aquí
     for c in [p, *p.parents]:
-        if (c / MANIFIESTO).is_file():
+        if (c / MANIFIESTO).is_file() or (c / legado).is_file():
+            if (c / legado).is_file() and not (c / MANIFIESTO).is_file():
+                migrar_nucleo(c)
             return c
     raise FileNotFoundError(f"no encuentro {MANIFIESTO} subiendo desde {p}")
 
@@ -145,7 +181,9 @@ def carpeta_trabajo(sistema: Path, crear: bool = True) -> Path:
 
 
 def leer_manifiesto(sistema: Path) -> dict:
-    return json.loads((Path(sistema) / MANIFIESTO).read_text(encoding="utf-8"))
+    sistema = Path(sistema)
+    migrar_nucleo(sistema)
+    return json.loads((sistema / MANIFIESTO).read_text(encoding="utf-8"))
 
 
 def leer_ajustes(sistema: Path) -> dict:
@@ -422,7 +460,7 @@ def validar_permisos(permisos) -> list[str]:
                 and _relativa(script_de_accion(a)) for a in valor):
             errores.append(
                 f"permisos.acciones.{clave}: lista de «scripts/….py [subcomando]» "
-                f"(o []; texto libre no vale — va en LIMITES.md / PERMISOS.md «Por qué»)"
+                f"(o []; texto libre no vale — va en limites.uxyn.md / permisos.uxyn.md «Por qué»)"
             )
             continue
         for a in valor:
@@ -531,7 +569,7 @@ def sha256(ruta: Path) -> str:
 
 
 def archivos_del_sistema(sistema: Path) -> list[str]:
-    """Rutas relativas (con «/») de todo lo que forma el sistema, sin INTEGRIDAD.json ni cachés."""
+    """Rutas relativas (con «/») de todo lo que forma el sistema, sin integridad.uxyn.json ni cachés."""
     base = Path(sistema)
     salida = []
     for p in sorted(base.rglob("*")):
@@ -559,7 +597,7 @@ def comprobar_integridad(sistema: Path) -> dict:
         informe["errores"].append(f"no puedo leer {INTEGRIDAD} o el manifiesto: {e}")
         return informe
     if registro.get("sistema") != m.get("id") or registro.get("version") != m.get("version"):
-        informe["errores"].append("INTEGRIDAD.json no corresponde al id/versión del manifiesto")
+        informe["errores"].append("integridad.uxyn.json no corresponde al id/versión del manifiesto")
     presentes = set(archivos_del_sistema(sistema))
     for rel, h in esperados.items():
         if rel not in presentes:

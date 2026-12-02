@@ -36,8 +36,8 @@ class TestCapas(unittest.TestCase):
     def test_capa_de_cada_ruta(self):
         codigo = (
             f"import {{ capaDe, contarCapas }} from {json.dumps(ESTRUCTURA.as_uri())};"
-            "const r = ['LIMITES.md','proceso/diagnosticar.md','skills','scripts/comun/memorias.py','scripts',"
-            "'config/ajustes.json','prompts/agente.md','CHANGELOG.md','INTEGRIDAD.json'];"
+            "const r = ['limites.uxyn.md','proceso/diagnosticar.md','skills','scripts/comun/memorias.py','scripts',"
+            "'config/ajustes.json','prompts/agente.md','CHANGELOG.md','integridad.uxyn.json'];"
             "console.log(JSON.stringify([r.map(capaDe), contarCapas(r)]));"
         )
         salida = subprocess.run(["node", "--input-type=module", "-e", codigo], capture_output=True, text=True, check=True)

@@ -46,9 +46,9 @@ JSON. `generar plantilla` da una completa y válida en forma, con una clave `_ay
 | Campo | Obligatorio | Se convierte en |
 |-------|-------------|-----------------|
 | `formato` | no (1) | — |
-| `id`, `titulo`, `descripcion`, `familia` | sí | `sistema.json` (NOMENCLATURA.md §1–2) |
+| `id`, `titulo`, `descripcion`, `familia` | sí | `sistema.uxyn.json` (NOMENCLATURA.md §1–2) |
 | `activacion` | no | frases extra; el id y el id con espacios se añaden solos |
-| `resumen`, `que_resuelve` | sí | apertura y «Qué resuelve» de `SISTEMA.md` |
+| `resumen`, `que_resuelve` | sí | apertura y «Qué resuelve» de `sistema.uxyn.md` |
 | `problemas` `[{id, descripcion}]` | sí, ≥1 | `alcance.problemas` y «Problemas que cubre» |
 | `fuera_de_alcance` `[{tema, derivar_a}]` | sí, ≥1 | `alcance.fuera_de_alcance` y «Fuera de alcance»; `derivar_a` es un sistema del catálogo o `null` |
 | `cuando_usarlo` | sí, ≥1 | «Cuándo usarlo» |
@@ -56,14 +56,14 @@ JSON. `generar plantilla` da una completa y válida en forma, con una clave `_ay
 | `entradas`, `salidas` | sí | «Entradas y salidas» |
 | `complementarios` `[{id, motivo}]` | no | «Sistemas complementarios» |
 | `decide_la_persona` | no | sección «Lo que decide la persona» del README |
-| `limites` `{reglas, detenerse}` | no (recomendado) | `LIMITES.md` del núcleo: reglas numeradas y «Cuándo detenerse y preguntar» (al menos una de cada); sin él, reglas genéricas y un aviso |
-| `permisos` `{rutas: {protegidas, fuera_de_ia}, acciones: {agente, solo_persona}}` | no | `permisos` del manifiesto y bloque de `PERMISOS.md` (núcleo); sin él, vacío (solo lo implícito de memorias y fichas). `decide_la_persona` va también a «Por qué» de `PERMISOS.md` |
+| `limites` `{reglas, detenerse}` | no (recomendado) | `limites.uxyn.md` del núcleo: reglas numeradas y «Cuándo detenerse y preguntar» (al menos una de cada); sin él, reglas genéricas y un aviso |
+| `permisos` `{rutas: {protegidas, fuera_de_ia}, acciones: {agente, solo_persona}}` | no | `permisos` del manifiesto y bloque de `permisos.uxyn.md` (núcleo); sin él, vacío (solo lo implícito de memorias y fichas). `decide_la_persona` va también a «Por qué» de `permisos.uxyn.md` |
 | `proceso` `[{fase, titulo?, condicion?, objetivo, entradas?, pasos, criterio_salida, resuelve, skills?}]` | no | pieza `proceso`: `proceso/<fase>.md`, en el orden dado |
 | `skills` `[{nombre, titulo?, descripcion, resuelve, cuando, pasos, resultado?}]` | no | pieza `skills`: `skills/<nombre>/SKILL.md` |
 | `fichas` `{tipo: {prefijo?, inicial, estados \| status_validos, solo_humano?, espera_humano?, comandos?, carpeta?, secciones?}}` | no | pieza `plantillas` y `fichas` del manifiesto; sin `prefijo`, se propone uno libre |
 | `ajustes` | no | `ajustes` del manifiesto (valores por defecto que cada proyecto cambia en su `ajustes.json`) |
 | `ejemplos` `[{nombre, titulo, pedido, recorrido, resultado}]` | no | pieza `ejemplos`: `ejemplos/<nombre>.md` |
-| `memorias` `{recordar, no_recordar}` | no (recomendado) | `MEMORIAS.md` del núcleo: «Qué recordar» y «Qué no recordar»; sin él, un texto genérico y un aviso |
+| `memorias` `{recordar, no_recordar}` | no (recomendado) | `memorias.uxyn.md` del núcleo: «Qué recordar» y «Qué no recordar»; sin él, un texto genérico y un aviso |
 | `piezas_extra` | no | piezas sin generador (`componentes`, `herramientas`, `andamiaje`, `referencia`, `pruebas`) que se añaden con marcadores para completar en modo guiado |
 
 `cambios` (`CHANGELOG.md` con la versión 0.1.0) se crea siempre.
@@ -100,7 +100,7 @@ El Creador web y el Creador local usan este mismo generador.
   `creador validar --dir D --json` (errores, avisos, marcadores y «siguiente»), `creador nuevo --dir D --id … --titulo …`
   (desde `_base`), `creador desde-spec --dir D` (la especificación por la entrada estándar; la IA la rellena a partir de
   una descripción) y `creador empaquetar --dir D --destino OUT` (el zip que se publica). Así no hay dos validadores.
-- **Borradores.** No llevan `scripts/comun/` ni `INTEGRIDAD.json`: los añade la construcción.
+- **Borradores.** No llevan `scripts/comun/` ni `integridad.uxyn.json`: los añade la construcción.
 - **Sincronización.** `creador borradores`, `creador bajar <id>` y `creador subir <id>` con sesión iniciada. Cada
   borrador tiene una `revision` en el servidor y este equipo recuerda la última que sincronizó (`creador.json` en la
   carpeta de uxyngraphar). Si cambió en los dos lados, el comando termina con código 3 y muestra las diferencias;

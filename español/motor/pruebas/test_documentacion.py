@@ -13,7 +13,7 @@ import _rutas  # noqa: F401
 MOTOR = Path(__file__).resolve().parents[1]
 ES = MOTOR.parent
 KIT = ES.parent
-NORMATIVOS = [MOTOR / "docs" / n for n in ("ESPECIFICACION.md", "GUIA-DE-SISTEMAS.md", "GENERADOR.md", "GUIA-PARA-AGENTES.md")] + [MOTOR / "README.md"]
+NORMATIVOS = [MOTOR / "docs" / n for n in ("ESPECIFICACION.md", "GUIA-DE-SISTEMAS.md", "GENERADOR.md", "GUIA-PARA-AGENTES.md")] + [MOTOR / "readme.uxyn.md"]
 NORMATIVOS += sorted((ES / "sistemas-de-gobernanza" / "_base").rglob("*.md"))
 PROHIBIDOS = re.compile(r"\b(approved|archived|pending|done|draft|rejected|cancelled|superseded|deprecated|authorized|revoked)\b")
 
@@ -58,7 +58,7 @@ class TestDocumentacion(unittest.TestCase):
         self.assertEqual(prohibidos_fuera_de_norma("p. ej. `approved` → `scripts/ciclo.py aprobar`"), ["1: approved"])
 
     def test_lineas_de_instalacion_del_readme(self):   # C-24
-        readme = lineas_instalacion((KIT / "README.md").read_text(encoding="utf-8"))
+        readme = lineas_instalacion((KIT / "readme.uxyn.md").read_text(encoding="utf-8"))
         instalador = lineas_instalacion((MOTOR / "modules" / "distribucion" / "application" / "arranque_descarga_carpeta.py").read_text(encoding="utf-8"))
         self.assertEqual(len(instalador), 2, "Linux/macOS y Windows")
         self.assertEqual(readme, instalador)

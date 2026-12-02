@@ -13,7 +13,7 @@ from pathlib import Path
 import uxyn_base as base
 
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-NO_FICHAS = {"INDICE.md", "README.md", "RESUMEN.md", "ESTADO.md", "ajustes.json"}
+NO_FICHAS = {"INDICE.md", "readme.uxyn.md", "RESUMEN.md", "ESTADO.md", "ajustes.json"}
 
 
 @dataclass

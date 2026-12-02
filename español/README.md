@@ -4,12 +4,12 @@ Fuente del producto en español: motor, catálogo `_base` y scripts de desarroll
 
 ```text
 español/
-  README.md                 # este mapa
+  readme.uxyn.md                 # este mapa
   AGENTES.md / AGENTS.md    # cómo trabajar aquí (agentes)
   panel · probar · parar    # entrada diaria desde el repo
   sistemas-de-gobernanza/   # catálogo fuente (_base = protocolo)
   motor/                    # herramienta + panel + instalador
-    README.md · VERSION · CHANGELOG.md · ARQUITECTURA.md
+    readme.uxyn.md · VERSION · CHANGELOG.md · ARQUITECTURA.md
     uxyngraphar.py           # entrada CLI
     fachadas/<área>/         # fachadas públicas (import estable)
     docs/ · common/config/
@@ -24,7 +24,7 @@ español/
 - Pruebas: `./probar`
 - Parar panel: `./parar`
 - Agentes: [`AGENTES.md`](AGENTES.md)
-- Motor (contrato, instalación, catálogo): [`motor/README.md`](motor/README.md)
+- Motor (contrato, instalación, catálogo): [`motor/readme.uxyn.md`](motor/readme.uxyn.md)
 - Arquitectura del código: [`motor/ARQUITECTURA.md`](motor/ARQUITECTURA.md)
 - Protocolo de sistemas: [`sistemas-de-gobernanza/_base/`](sistemas-de-gobernanza/_base/)
 

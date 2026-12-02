@@ -211,7 +211,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { hash: '', pathname: '/' };
 const m = await import('./vistas/agente-chat.js');
 const acciones = [{ cambios: [{ ruta: 'config/ajustes.json', tipo: 'borrado', mas: 0, menos: 1 },
-                              { ruta: 'sistema.json', tipo: 'cambiado', mas: 1, menos: 1 }] }];
+                              { ruta: 'sistema.uxyn.json', tipo: 'cambiado', mas: 1, menos: 1 }] }];
 console.log(JSON.stringify([m.archivosQueBorra(acciones), m.avisoBorrado(m.archivosQueBorra(acciones)),
                             m.archivosQueBorra([{ cambios: [{ ruta: 'a.md', tipo: 'nuevo' }] }])]));
 """

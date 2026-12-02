@@ -25,7 +25,7 @@ def editor_actual(pid: str, raiz: Path | None = None) -> str:
 
 
 def fijar_editor(pid: str, editor: str, raiz: Path | None = None) -> str:
-    """Escribe `editor` en sistema.json. Devuelve el valor anterior (o el por defecto)."""
+    """Escribe `editor` en sistema.uxyn.json. Devuelve el valor anterior (o el por defecto)."""
     editor = (editor or "").strip().lstrip("@")
     if not editor or not base.ID_VALIDO.match(editor):
         raise ValueError(f"editor inválido «{editor}»")
@@ -66,7 +66,7 @@ def publicar_local(pid: str, *, simular: bool = False, alinear_editor: bool = Fa
                    raiz: Path | None = None) -> dict:
     """Empaqueta el sistema y, si no simula, lo publica en el Mercado.
 
-    Si `alinear_editor`, escribe en sistema.json el @usuario de la sesión antes de empaquetar.
+    Si `alinear_editor`, escribe en sistema.uxyn.json el @usuario de la sesión antes de empaquetar.
     """
     _exigir_sin_errores(pid, raiz)
     editor = editor_actual(pid, raiz)

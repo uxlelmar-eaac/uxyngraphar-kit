@@ -47,7 +47,7 @@ Ramas: `tipo/short-description` en inglés kebab-case. El historial antiguo en e
 ## Versiones
 
 - La **herramienta** sigue semver en `español/motor/VERSION`: PARCHE para correcciones, MENOR si añade comandos, rutas de API o campos opcionales, MAYOR si rompe algo publicado. Cada versión tiene su entrada en `español/motor/CHANGELOG.md` (una prueba comprueba que coinciden).
-- Cada **sistema** tiene su versión en `sistema.json` (`uxyngraphar version <id> parche|menor|mayor`) y su `CHANGELOG.md`. Un cambio que deba llegar a los proyectos instalados exige subir la versión del sistema: `actualizar` solo reconstruye si la versión sube. Eso incluye los cambios de `sistemas-de-gobernanza/_base/scripts/comun/`.
+- Cada **sistema** tiene su versión en `sistema.uxyn.json` (`uxyngraphar version <id> parche|menor|mayor`) y su `CHANGELOG.md`. Un cambio que deba llegar a los proyectos instalados exige subir la versión del sistema: `actualizar` solo reconstruye si la versión sube. Eso incluye los cambios de `sistemas-de-gobernanza/_base/scripts/comun/`.
 - El **protocolo de sistemas** va por su versión 1: solo cambia si un sistema válido deja de serlo.
 
 ## Publicar

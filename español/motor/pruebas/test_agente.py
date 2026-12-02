@@ -50,7 +50,7 @@ class PruebasAgente(unittest.TestCase):
     def test_progreso_en_vivo(self):
         parche, llamadas = self._con([
             (200, {"conversacion": 5, "respuesta": "Listo"}),
-            (200, {"fase": "herramientas", "pasos": [{"herramienta": "leer_archivo", "etiqueta": "Leyendo SISTEMA.md",
+            (200, {"fase": "herramientas", "pasos": [{"herramienta": "leer_archivo", "etiqueta": "Leyendo sistema.uxyn.md",
                                                      "estado": "running"}]}),
         ])
         with parche:
@@ -58,7 +58,7 @@ class PruebasAgente(unittest.TestCase):
             r = agente.progreso("turno-123456")
         self.assertEqual(llamadas[0][1]["progreso"], "turno-123456")
         self.assertEqual(llamadas[1][:3], ("/me/agente/progreso/turno-123456", None, "GET"))
-        self.assertEqual(r["pasos"][0]["etiqueta"], "Leyendo SISTEMA.md")
+        self.assertEqual(r["pasos"][0]["etiqueta"], "Leyendo sistema.uxyn.md")
         with self.assertRaises(ValueError):
             agente.progreso("../fuera")
         with self.assertRaises(ValueError):
@@ -100,16 +100,16 @@ class PruebasAgente(unittest.TestCase):
                 agente.turno("hola")
 
     def test_propuestas_y_decidir(self):
-        lista = [{"id": 9, "titulo": "Rellenar", "archivos": [{"ruta": "SISTEMA.md", "estado": "pendiente"}]}]
+        lista = [{"id": 9, "titulo": "Rellenar", "archivos": [{"ruta": "sistema.uxyn.md", "estado": "pendiente"}]}]
         parche, llamadas = self._con([(200, lista), (404, {}), (200, {"id": 9, "estado": "ACCEPTED"})])
         with parche:
             self.assertEqual(agente.propuestas("contratos"), lista)
             self.assertEqual(agente.propuestas("otro"), [])
-            r = agente.decidir("contratos", 9, ["SISTEMA.md"], [])
+            r = agente.decidir("contratos", 9, ["sistema.uxyn.md"], [])
         self.assertEqual(r["estado"], "ACCEPTED")
         self.assertEqual(llamadas[0][:3], ("/me/creador/borradores/contratos/propuestas", None, "GET"))
         self.assertEqual(llamadas[2][0], "/me/creador/borradores/contratos/propuestas/9")
-        self.assertEqual(llamadas[2][1], {"aceptar": ["SISTEMA.md"], "rechazar": []})
+        self.assertEqual(llamadas[2][1], {"aceptar": ["sistema.uxyn.md"], "rechazar": []})
 
 
 class PruebasPanelAgente(unittest.TestCase):

@@ -37,7 +37,7 @@ export function ayudaSinIA(mensaje, codigo = "", { breve = false } = {}) {
 }
 
 /** «Completar el sistema»: el mismo pedido que la web (uxyngraphar-frontend, creator.fillPrompt). */
-export const PEDIDO_COMPLETAR = "Completa el sistema entero: primero el núcleo (SISTEMA.md, LIMITES.md, PERMISOS.md, MEMORIAS.md, README.md y sistema.json) y después el resto del esqueleto (proceso/, skills/, HERRAMIENTAS.md, prompts/, config/, plantillas/, referencia/, ejemplos/, pruebas/ y CHANGELOG.md). Sustituye todos los marcadores {{…}} con gobernanza concreta para agentes de IA, crea las piezas que falten y déjalo como sugerencia en «Por revisar». En sistema.json, permisos.acciones.agente y solo_persona son listas de «scripts/….py [subcomando]» (o []); sin texto libre.";
+export const PEDIDO_COMPLETAR = "Completa el sistema entero: primero el núcleo (sistema.uxyn.md, limites.uxyn.md, permisos.uxyn.md, memorias.uxyn.md, readme.uxyn.md y sistema.uxyn.json) y después el resto del esqueleto (proceso/, skills/, HERRAMIENTAS.md, prompts/, config/, plantillas/, referencia/, ejemplos/, pruebas/ y CHANGELOG.md). Sustituye todos los marcadores {{…}} con gobernanza concreta para agentes de IA, crea las piezas que falten y déjalo como sugerencia en «Por revisar». En sistema.uxyn.json, permisos.acciones.agente y solo_persona son listas de «scripts/….py [subcomando]» (o []); sin texto libre.";
 
 const TIPOS_CAMBIO = { nuevo: ["mas", "nuevo"], cambiado: ["editar", "cambiado"], borrado: ["basura", "borrado"] };
 

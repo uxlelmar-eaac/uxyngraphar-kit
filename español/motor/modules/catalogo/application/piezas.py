@@ -293,7 +293,7 @@ def completitud(carpeta: Path, m: dict) -> dict:
 
 
 def limites_y_permisos(carpeta: Path, m: dict) -> list[str]:
-    """Errores de LIMITES.md (reglas numeradas y «Cuándo detenerse y preguntar») y PERMISOS.md (bloque al día y
+    """Errores de limites.uxyn.md (reglas numeradas y «Cuándo detenerse y preguntar») y permisos.uxyn.md (bloque al día y
     scripts de «permisos.acciones» que existen)."""
     import uxyn_permisos as permisos
     errores = []
@@ -318,7 +318,7 @@ def limites_y_permisos(carpeta: Path, m: dict) -> list[str]:
 
 
 def nucleo(carpeta: Path, m: dict) -> list[str]:
-    """Errores de SISTEMA.md, MEMORIAS.md, LIMITES.md, PERMISOS.md, README.md y marcadores en el núcleo."""
+    """Errores de sistema.uxyn.md, memorias.uxyn.md, limites.uxyn.md, permisos.uxyn.md, readme.uxyn.md y marcadores en el núcleo."""
     errores = []
     ruta = carpeta / base.DESCRIPCION
     if ruta.is_file():

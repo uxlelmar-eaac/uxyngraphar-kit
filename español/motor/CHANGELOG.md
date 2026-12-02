@@ -68,8 +68,8 @@
 
 - **Capas de uxyngraphar en la revisión de archivos**: cada archivo y carpeta del árbol lleva el tono de su capa, con
   una leyenda arriba (cuántos hay de cada una) y una insignia junto al nombre del archivo abierto:
-  - **Núcleo** (dorado): `sistema.json`, `README.md`, `SISTEMA.md`, `MEMORIAS.md`, `LIMITES.md`, `PERMISOS.md` e
-    `INTEGRIDAD.json`.
+  - **Núcleo** (dorado): `sistema.uxyn.json`, `readme.uxyn.md`, `sistema.uxyn.md`, `memorias.uxyn.md`, `limites.uxyn.md`, `permisos.uxyn.md` e
+    `integridad.uxyn.json`.
   - **Estándar** (verde): las piezas estándar (`proceso/`, `skills/`, `COMPONENTES.md`, `HERRAMIENTAS.md`,
     `andamiaje/`, `plantillas/`, `referencia/`, `ejemplos/`, `pruebas/`, `CHANGELOG.md`).
   - **Común** (melocotón): `scripts/comun/`, los scripts del motor iguales en todos los sistemas.
@@ -129,7 +129,7 @@ llega entero y el sistema instalado mejora sin editarlo.
   `.uxyngraphar/trabajo/<id>/propuestas-de-mejora/PMS-….md` (carpeta y prefijo reservados), con diff opcional solo de
   archivos del sistema; `uxyngraphar reportar <id> --mejora PMS-…` la envía al autor con vista previa (hasta 12 000
   caracteres; servidor 1.1.0). AGENTES.md lo indica a los agentes.
-- La base trae «Rol del agente» en SISTEMA.md, la regla «No edites este sistema» y huecos para 5 límites, 3 casos de
+- La base trae «Rol del agente» en sistema.uxyn.md, la regla «No edites este sistema» y huecos para 5 límites, 3 casos de
   «detente y pregunta» y 3 + 2 memorias.
 - Mercado del panel: estrellas, valoración e insignia «implementado» de cada sistema, y «Flujos del Mercado»
   (traer un flujo con sus sistemas). `flujos-guardados publicar` y `traer` (servidor 1.1.0).
@@ -146,8 +146,8 @@ enseñaba botones de salida desactivados y no decía qué hacer a continuación.
 - Sistema abierto: cabecera con el título, dónde está y «Sistemas» para cambiar de uno a otro; la ruta Propósito →
   Reglas → Flujo y piezas → Probar → Entregar, con los huecos de cada paso; «Ahora» con una sola acción (ir al paso,
   ir al primer hueco, revisar los cambios de uxyn, abrir el simulador o entregar).
-- Cada paso explica qué se decide en él y lista sus archivos con los huecos y su papel (LIMITES.md: las reglas duras;
-  PERMISOS.md: qué queda para la persona…). «Rellenar» abre el archivo en el hueco; «Que uxyn complete este paso» le
+- Cada paso explica qué se decide en él y lista sus archivos con los huecos y su papel (limites.uxyn.md: las reglas duras;
+  permisos.uxyn.md: qué queda para la persona…). «Rellenar» abre el archivo en el hueco; «Que uxyn complete este paso» le
   pide a uxyn solo ese paso. Propósito usa el formulario de lo básico; Reglas y Flujo y piezas, el editor; Probar,
   la validación y el simulador; Entregar, instalar, la web, el .zip, el Mercado y la versión.
 - Abrir un archivo desde cualquier sitio (la guía, «Por revisar» o un error) lleva al paso que lo trabaja.
@@ -346,7 +346,7 @@ Nueva sección **Mis sistemas** en el panel para ver, ordenar y gestionar los si
 
 Arreglos de crear un sistema desde el panel (Taller), paso a paso, como una persona normal.
 
-- Un sistema nuevo ya no se cita a sí mismo en «Sistemas complementarios» de SISTEMA.md:
+- Un sistema nuevo ya no se cita a sí mismo en «Sistemas complementarios» de sistema.uxyn.md:
   queda un hueco para otro sistema del catálogo (o «ninguno por ahora»).
 - «Lo básico»: los ids de los problemas se cortan entre palabras (máx. 40 caracteres) en
   vez de a mitad de palabra, y las palabras de activación se guardan en minúsculas, sin
@@ -439,7 +439,7 @@ Arreglos del informe de QA de la 1.5.15.
   pinta el marco al instante y rellena lista/editor/franjas en segundo plano.
 - Menos llamadas repetidas (caché de catálogo, borradores y proyectos en la vista);
   el editor no dispara un repintado en cascada al montarse.
-- El editor abre por defecto `sistema.json` (luego README / SISTEMA), no el primer
+- El editor abre por defecto `sistema.uxyn.json` (luego README / SISTEMA), no el primer
   archivo alfabético (`CHANGELOG.md`).
 - «Por revisar» y el chat de uxyn se montan aparte: el cajón uxyn puede seguir
   cerrado sin bloquear la carga; «Traer y Subir» cuando el sistema está en web y equipo.
@@ -472,7 +472,7 @@ Arreglos del informe de QA de la 1.5.15.
 
 - **Permisos:** el error de `permisos.acciones.*` aclara que hace falta
   `scripts/….py [subcomando]` (o `[]`); el texto libre no vale y va en
-  LIMITES.md / PERMISOS.md «Por qué».
+  limites.uxyn.md / permisos.uxyn.md «Por qué».
 
 ## 1.5.9
 
@@ -532,7 +532,7 @@ Arreglos del informe de QA de la 1.5.15.
   y configuración, hasta 80 archivos y 200 mil caracteres. Se explica qué se tomó y qué se omitió
   (binarios, .git, node_modules, lo que no cabe).
 - **Asistente del Creador inspirado en Deo (uxconstructar):** mientras trabaja se ven sus pasos en
-  vivo («Leyendo SISTEMA.md», «Proponiendo cambios…»); respuestas con formato (negritas, listas,
+  vivo («Leyendo sistema.uxyn.md», «Proponiendo cambios…»); respuestas con formato (negritas, listas,
   código), hora y copiar; los pasos hechos bajo cada respuesta y «Reintentar» si un turno falla.
   Nueva ruta `GET /api/agente/progreso`; `POST /api/agente/turno` acepta `progreso`.
 
@@ -572,7 +572,7 @@ Arreglos del informe de QA de la 1.5.15.
 
 - Se quita el «Modo avanzado»: todas las funciones del panel están siempre visibles.
 - Nueva sección **Creador de sistemas** con tres zonas que se pueden ocultar (Mis sistemas, el sistema abierto y el
-  agente); lo que se ve se recuerda en el navegador. Lo básico de `sistema.json` se edita con un formulario, las piezas
+  agente); lo que se ve se recuerda en el navegador. Lo básico de `sistema.uxyn.json` se edita con un formulario, las piezas
   con interruptores, «Lo que falta» lleva a cada marcador por rellenar, y la tarjeta de borradores de la web vive aquí
   (antes en «Herramienta y ajustes»). El Catálogo queda para buscar e instalar; su botón «Editar» abre el Creador.
 - El chat del Creador habla con el **Asistente del Creador** del servidor (protocolo creacion-agente): lee y valida
@@ -588,7 +588,7 @@ Arreglos del informe de QA de la 1.5.15.
 
 - El panel (Catálogo › modo avanzado) permite **Publicar en el Mercado**: misma ruta que
   `uxyngraphar publicar` (empaquetar + subir), con simulación, confirmación de tamaño/sha256 y opción
-  de alinear el campo `editor` de `sistema.json` con el `@usuario` de la sesión antes de publicar.
+  de alinear el campo `editor` de `sistema.uxyn.json` con el `@usuario` de la sesión antes de publicar.
 - Distinto de «Subir al Creador web» (borrador sincronizado).
 
 ## 1.1.1
@@ -623,14 +623,14 @@ Primera versión pública de uxyngraphar: herramienta 1.0.0, protocolo de sistem
 
 ### Protocolo
 
-- Cada sistema de gobernanza es una carpeta con `sistema.json`, `README.md`, `DESCRIPCION.md`, `MEMORIAS.md`,
-  `LIMITES.md` y `PERMISOS.md` en su núcleo, más piezas estándar opcionales (`proceso`, `skills`, `plantillas`,
+- Cada sistema de gobernanza es una carpeta con `sistema.uxyn.json`, `readme.uxyn.md`, `DESCRIPCION.md`, `memorias.uxyn.md`,
+  `limites.uxyn.md` y `permisos.uxyn.md` en su núcleo, más piezas estándar opcionales (`proceso`, `skills`, `plantillas`,
   `referencia`, `ejemplos`, `pruebas`, `CHANGELOG.md`…) y `scripts/comun/` de `_base`.
-- `permisos` `{rutas: {protegidas, fuera_de_ia}, acciones: {agente, solo_persona}}`: `PERMISOS.md` lleva un bloque
+- `permisos` `{rutas: {protegidas, fuera_de_ia}, acciones: {agente, solo_persona}}`: `permisos.uxyn.md` lleva un bloque
   generado y `scripts/comun/uxyn_permisos.py` ofrece `exigir(sistema, accion)` a los scripts propios.
 - Memorias del proyecto en `.uxyngraphar/trabajo/<id>/memorias/MEM-AAAAMMDD-slug.md`: el agente solo las propone; la
   persona las aprueba o archiva (`scripts/comun/memorias.py`).
-- `INTEGRIDAD.json` (sha256 de cada archivo) para detectar sistemas alterados; `FLUJO.json` decide qué sistemas se
+- `integridad.uxyn.json` (sha256 de cada archivo) para detectar sistemas alterados; `FLUJO.json` decide qué sistemas se
   aplican (`manual`, `leer_por_defecto`, `trabajar_con`, `secuencia`).
 - Nombres, status y prefijos según `NOMENCLATURA.md` y `nomenclatura.json`.
 

@@ -8,7 +8,7 @@
   "verbos": ["aplicar", "buscar", "comprobar", "crear", "ejecutar", "escanear", "generar", "gestionar", "revisar", "validar", "verificar"],
   "prefijos_reservados": ["FIC", "MEM", "TMP", "UXY", "XXX"],
   "carpetas_reservadas": ["memorias"],
-  "archivos_nucleo": ["sistema.json", "README.md", "SISTEMA.md", "MEMORIAS.md", "LIMITES.md", "PERMISOS.md"],
+  "archivos_nucleo": ["sistema.uxyn.json", "readme.uxyn.md", "sistema.uxyn.md", "memorias.uxyn.md", "limites.uxyn.md", "permisos.uxyn.md"],
   "frases_de_una_palabra": ["adr", "endpoints", "runbook", "uxyn", "uxynar", "uxyngraphar"],
   "status": {
     "canonicos": ["propuesta", "propuesto", "en-evaluacion", "aprobada", "aprobado", "activa", "activo", "vigente", "hecha", "hecho",

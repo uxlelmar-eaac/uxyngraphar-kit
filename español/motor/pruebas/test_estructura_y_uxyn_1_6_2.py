@@ -32,12 +32,12 @@ class TestEstructura(unittest.TestCase):
         return json.loads(r.stdout)
 
     def test_cuenta_carpetas_anidadas_y_archivos(self):
-        r = self.node("console.log(JSON.stringify(m.contarEstructura(['README.md', 'proceso/01.md', 'proceso/02.md',"
+        r = self.node("console.log(JSON.stringify(m.contarEstructura(['readme.uxyn.md', 'proceso/01.md', 'proceso/02.md',"
                       " 'skills/revisar/SKILL.md'])));")
         self.assertEqual(r, {"carpetas": 3, "archivos": 4})
 
     def test_describe_las_piezas_del_esqueleto(self):
-        r = self.node("console.log(JSON.stringify(['LIMITES.md', 'proceso', 'skills', 'config'].map((k) => Boolean(m.QUE_ES[k]))));")
+        r = self.node("console.log(JSON.stringify(['limites.uxyn.md', 'proceso', 'skills', 'config'].map((k) => Boolean(m.QUE_ES[k]))));")
         self.assertEqual(r, [True, True, True, True])
 
     def test_mis_sistemas_ofrece_revisar_archivos_y_el_taller_abre_el_archivo(self):

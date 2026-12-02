@@ -4,12 +4,12 @@
 
 /** Qué es cada pieza conocida de un sistema de gobernanza (archivos del núcleo y carpetas del esqueleto). */
 export const QUE_ES = {
-  "sistema.json": "Manifiesto: título, alcance, permisos y cuándo se activa",
-  "README.md": "Presentación para quien lo instala",
-  "SISTEMA.md": "Qué garantiza, cuándo se usa y qué deja",
-  "LIMITES.md": "Reglas duras y cuándo parar a preguntar",
-  "PERMISOS.md": "Qué hace el agente solo y qué decide la persona",
-  "MEMORIAS.md": "Qué recordar entre conversaciones",
+  "sistema.uxyn.json": "Manifiesto: título, alcance, permisos y cuándo se activa",
+  "readme.uxyn.md": "Presentación para quien lo instala",
+  "sistema.uxyn.md": "Qué garantiza, cuándo se usa y qué deja",
+  "limites.uxyn.md": "Reglas duras y cuándo parar a preguntar",
+  "permisos.uxyn.md": "Qué hace el agente solo y qué decide la persona",
+  "memorias.uxyn.md": "Qué recordar entre conversaciones",
   "HERRAMIENTAS.md": "Herramientas y scripts que puede usar",
   "CHANGELOG.md": "Historial de versiones",
   proceso: "Fases del trabajo, en orden",
@@ -38,7 +38,7 @@ export function contarEstructura(rutas) {
 // `_base/scripts/comun/uxyn_base.py` (NUCLEO, INTEGRIDAD y PIEZAS) y que la web (creator/systemStructure.ts).
 
 /** Archivos del núcleo: todo sistema los tiene (más la huella de integridad). */
-export const NUCLEO = ["sistema.json", "README.md", "SISTEMA.md", "MEMORIAS.md", "LIMITES.md", "PERMISOS.md", "INTEGRIDAD.json"];
+export const NUCLEO = ["sistema.uxyn.json", "readme.uxyn.md", "sistema.uxyn.md", "memorias.uxyn.md", "limites.uxyn.md", "permisos.uxyn.md", "integridad.uxyn.json"];
 /** Rutas de las piezas estándar (opcionales, de forma fija). */
 export const PIEZAS = ["proceso", "skills", "COMPONENTES.md", "HERRAMIENTAS.md", "andamiaje", "plantillas", "referencia",
   "ejemplos", "pruebas", "CHANGELOG.md"];

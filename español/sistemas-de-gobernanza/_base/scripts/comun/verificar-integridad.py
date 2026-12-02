@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprueba que este sistema no fue modificado (INTEGRIDAD.json). Código 0 = íntegro; 1 = alterado.
+"""Comprueba que este sistema no fue modificado (integridad.uxyn.json). Código 0 = íntegro; 1 = alterado.
 
 Si falla, el agente se detiene y avisa a la persona: el sistema se repara reinstalándolo desde el panel.
 """

@@ -52,7 +52,7 @@ class TestCatalogo(Base):
     def test_recien_creado_no_valida_hasta_rellenar_el_nucleo(self):
         nuevo = catalogo.crear("pruebas-nuevas", "Pruebas nuevas", "", self.cat)
         errores = catalogo.esp.validar_sistema(nuevo)
-        self.assertTrue(any(e.startswith("SISTEMA.md: marcadores") for e in errores), errores)
+        self.assertTrue(any(e.startswith("sistema.uxyn.md: marcadores") for e in errores), errores)
         self.assertEqual(catalogo.esp.validar_sistema(completar(nuevo)), [])
 
     def test_crear_parte_de_la_plantilla(self):
@@ -75,7 +75,7 @@ class TestCatalogo(Base):
         self.assertEqual(catalogo.guardar_archivo("pruebas-demo", "docs/nueva.md", "# Guía\n", self.cat), [])
         self.assertEqual(catalogo.versionar("pruebas-demo", "menor", self.cat), "0.2.0")
         with self.assertRaises(ValueError):
-            catalogo.leer_archivo("pruebas-demo", "../pruebas-otras/README.md", self.cat)
+            catalogo.leer_archivo("pruebas-demo", "../pruebas-otras/readme.uxyn.md", self.cat)
         malo = json.dumps({"id": "pruebas-demo"})
         self.assertTrue(catalogo.guardar_archivo("pruebas-demo", base.MANIFIESTO, malo, self.cat)[0].startswith("no guardado"))
         self.assertEqual(base.leer_manifiesto(self.cat / "pruebas-demo")["version"], "0.2.0")
@@ -99,7 +99,7 @@ class TestRepo(Base):
         sistema = self.repo / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo"
         self.assertTrue((sistema / base.INTEGRIDAD).is_file())
         # bits de permiso y no os.access: como root os.access dice que todo se puede escribir (C-01)
-        self.assertEqual(stat.S_IMODE((sistema / "README.md").stat().st_mode) & 0o222, 0)
+        self.assertEqual(stat.S_IMODE((sistema / "readme.uxyn.md").stat().st_mode) & 0o222, 0)
         self.assertTrue((self.repo / ".uxyngraphar" / "trabajo" / "pruebas-demo").is_dir())
         self.assertIn("`pruebas-demo`", (self.repo / ".uxyngraphar" / "INDICE.md").read_text(encoding="utf-8"))
         agentes = (self.repo / "AGENTES.md").read_text(encoding="utf-8")
@@ -118,7 +118,7 @@ class TestRepo(Base):
         (trabajo / "ajustes.json").write_text('{"limite": 3}', encoding="utf-8")
         antes = huella(self.repo / ".uxyngraphar" / "trabajo")
         self.assertEqual(repo.actualizar(self.repo, None, self.cat), [])
-        catalogo.guardar_archivo("pruebas-demo", "README.md", con_titulo(self.cat / "pruebas-demo", "Demo v2"), self.cat)
+        catalogo.guardar_archivo("pruebas-demo", "readme.uxyn.md", con_titulo(self.cat / "pruebas-demo", "Demo v2"), self.cat)
         catalogo.versionar("pruebas-demo", "menor", self.cat)
         self.assertTrue(repo.estado(self.repo, self.cat)[0]["actualizable"])
         self.assertEqual(repo.actualizar(self.repo, None, self.cat), ["pruebas-demo"])
@@ -127,7 +127,7 @@ class TestRepo(Base):
 
     def test_alterado_se_detecta_y_se_repara(self):
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
-        reglas = self.repo / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo" / "README.md"
+        reglas = self.repo / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo" / "readme.uxyn.md"
         reglas.chmod(0o644)
         reglas.write_text("# hackeado\n", encoding="utf-8")
         self.assertFalse(repo.estado(self.repo, self.cat)[0]["integro"])
@@ -166,7 +166,7 @@ class TestRepo(Base):
         ajustes.write_text(json.dumps({"permissions": {"deny": ["Read(.env)"]}}), encoding="utf-8")
         m = base.leer_manifiesto(self.cat / "pruebas-demo")
         m["permisos"]["rutas"] = {"protegidas": ["reglas/**"], "fuera_de_ia": ["archivo/"]}
-        self.assertEqual(catalogo.guardar_archivo("pruebas-demo", "sistema.json", json.dumps(m), self.cat), [])
+        self.assertEqual(catalogo.guardar_archivo("pruebas-demo", "sistema.uxyn.json", json.dumps(m), self.cat), [])
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
         deny = json.loads(ajustes.read_text(encoding="utf-8"))["permissions"]["deny"]
         for regla in ("Read(.env)", "Edit(.uxyngraphar/sistemas-de-gobernanza/**)", "Write(.uxyngraphar/FLUJO.json)",

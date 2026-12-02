@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("--que", required=True, help="qué falla o qué falta en el sistema")
     n.add_argument("--porque", default="", help="por qué importa")
     n.add_argument("--evidencia", default="", help="qué pasó (sin código del proyecto ni datos privados)")
-    n.add_argument("--archivo", default="", help="archivo del sistema afectado (p. ej. LIMITES.md)")
+    n.add_argument("--archivo", default="", help="archivo del sistema afectado (p. ej. limites.uxyn.md)")
     n.add_argument("--diff", default="", help="archivo con un diff de archivos del sistema, o «-» para leerlo de la entrada")
     a = p.parse_args(argv)
     try:

@@ -1,7 +1,7 @@
 # Permisos
 
 Qué hace el agente solo y qué decide una persona al trabajar con {{titulo}}. El bloque siguiente se genera a partir de
-«permisos» en `sistema.json` (`uxyngraphar indice-sistema <id>` lo pone al día); lo demás es del autor.
+«permisos» en `sistema.uxyn.json` (`uxyngraphar indice-sistema <id>` lo pone al día); lo demás es del autor.
 
 <!-- uxyngraphar:permisos:inicio -->
 <!-- uxyngraphar:permisos:fin -->

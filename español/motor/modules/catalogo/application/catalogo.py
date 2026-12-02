@@ -1,6 +1,6 @@
 """Catálogo de sistemas (fuente en `sistemas-de-gobernanza/<id>/`): listar, crear, editar, versionar y construir.
 
-Editar un sistema solo ocurre aquí. Cada sistema fuente es completo; construido = fuente + INTEGRIDAD.json.
+Editar un sistema solo ocurre aquí. Cada sistema fuente es completo; construido = fuente + integridad.uxyn.json.
 """
 from __future__ import annotations
 import json
@@ -62,7 +62,7 @@ def crear(pid: str, titulo: str, descripcion: str = "", raiz: Path | None = None
           piezas: list[str] | tuple[str, ...] | None = None) -> Path:
     """Sistema nuevo (versión 0.1.0): núcleo de `_base` más las `piezas` pedidas, con nombres según NOMENCLATURA.md.
 
-    Deja marcadores {{…}} en el núcleo (SISTEMA.md y alcance): el sistema no valida hasta que el autor los rellena.
+    Deja marcadores {{…}} en el núcleo (sistema.uxyn.md y alcance): el sistema no valida hasta que el autor los rellena.
     """
     piezas = list(PIEZAS_AL_CREAR if piezas is None else piezas)
     errores = nomenclatura.problemas_id(pid) + nomenclatura.problemas_titulo(pid, titulo)

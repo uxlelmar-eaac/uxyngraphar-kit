@@ -16,7 +16,7 @@ export async function visorBorradorWeb(slug, { alTraer = null } = {}) {
   }
   const rutas = datos.rutas || Object.keys(datos.archivos || {}).sort();
   const plegadas = new Set();
-  let activa = rutas.find((r) => r === "SISTEMA.md") || rutas[0] || null;
+  let activa = rutas.find((r) => r === "sistema.uxyn.md") || rutas[0] || null;
   const arbol = h("ul", { class: "ide-arbol-lista", role: "tree", "aria-label": `Archivos de ${slug} en la web` });
   const visor = h("div", { class: "visor-web-contenido" });
   const pintar = () => {

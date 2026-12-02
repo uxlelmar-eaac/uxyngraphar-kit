@@ -1,6 +1,6 @@
 # Especificación del protocolo de sistemas — versión 1
 
-Esta es la versión 1 del **protocolo** de sistemas de gobernanza (manifiesto `manifiesto_formato` 1, `FLUJO.json` formato 1). Su núcleo obligatorio incluye las **memorias** (`MEMORIAS.md` y `scripts/comun/memorias.py`) y los **límites y permisos** (`LIMITES.md`, `PERMISOS.md` y el campo `permisos`). Es independiente de la versión de la **herramienta** (`motor/VERSION`, hoy 1.x): la herramienta puede publicar versiones nuevas sin cambiar el protocolo, y el protocolo solo cambia de versión cuando un sistema o un `FLUJO.json` válidos dejan de serlo.
+Esta es la versión 1 del **protocolo** de sistemas de gobernanza (manifiesto `manifiesto_formato` 1, `FLUJO.json` formato 1). Su núcleo obligatorio incluye las **memorias** (`memorias.uxyn.md` y `scripts/comun/memorias.py`) y los **límites y permisos** (`limites.uxyn.md`, `permisos.uxyn.md` y el campo `permisos`). Es independiente de la versión de la **herramienta** (`motor/VERSION`, hoy 1.x): la herramienta puede publicar versiones nuevas sin cambiar el protocolo, y el protocolo solo cambia de versión cuando un sistema o un `FLUJO.json` válidos dejan de serlo.
 
 Validadores: [`especificacion.py`](../fachadas/catalogo/especificacion.py) (sistema y flujo), [`piezas.py`](../fachadas/catalogo/piezas.py) (una función por pieza estándar) y [`sistemas-de-gobernanza/_base/scripts/comun/uxyn_base.py`](../../sistemas-de-gobernanza/_base/scripts/comun/uxyn_base.py) (manifiesto e integridad; cada sistema lleva su propia copia en `scripts/comun/`).
 
@@ -32,17 +32,17 @@ La base (`sistemas-de-gobernanza/_base/`) es un **protocolo con un listón de co
 
 ```
 <id>/
-  sistema.json                    manifiesto (§3): identidad, alcance, piezas y extensiones
-  README.md                       entrada del agente: bloque generado entre <!-- uxyngraphar:entrada:inicio --> y
+  sistema.uxyn.json                    manifiesto (§3): identidad, alcance, piezas y extensiones
+  readme.uxyn.md                       entrada del agente: bloque generado entre <!-- uxyngraphar:entrada:inicio --> y
                                   <!-- uxyngraphar:entrada:fin --> a partir del manifiesto; el resto es libre del autor
-  SISTEMA.md                      ficha de descripción (§2.1)
-  MEMORIAS.md                     qué conviene recordar del proyecto al trabajar con el sistema (§2.3)
-  LIMITES.md                      reglas duras y cuándo detenerse a preguntar (§2.4)
-  PERMISOS.md                     qué hace el agente solo, qué decide una persona y qué rutas no toca (§2.4)
+  sistema.uxyn.md                      ficha de descripción (§2.1)
+  memorias.uxyn.md                     qué conviene recordar del proyecto al trabajar con el sistema (§2.3)
+  limites.uxyn.md                      reglas duras y cuándo detenerse a preguntar (§2.4)
+  permisos.uxyn.md                     qué hace el agente solo, qué decide una persona y qué rutas no toca (§2.4)
   scripts/comun/                  infraestructura común (nace de sistemas-de-gobernanza/_base): uxyn_base.py, uxyn_fichas.py, fichas.py,
                                   uxyn_memorias.py, memorias.py, uxyn_mejoras.py, mejoras.py, uxyn_permisos.py, verificar.py,
                                   verificar-integridad.py, andamiar.py
-  INTEGRIDAD.json                 solo en sistemas construidos/instalados (§4)
+  integridad.uxyn.json                 solo en sistemas construidos/instalados (§4)
 ```
 
 **Nivel 2. Piezas estándar** (opcionales; se declaran en «piezas»; si existen, siguen su forma — §2.2):
@@ -64,7 +64,7 @@ La base (`sistemas-de-gobernanza/_base/`) es un **protocolo con un listón de co
 
 Cualquier otra entrada de primer nivel es una carpeta propia sin declarar: en el catálogo y en los borradores es un **aviso** (`uxyngraphar indice-sistema <id>` la declara sola con una frase provisional, y `uxyngraphar extension <id> declarar <carpeta> "<frase>"` con la tuya) y **para publicar es un error** (`validar --implementado`). Nunca hace falta borrarla ni moverla. «extensiones» escrita como lista de nombres (`["prompts", "config"]`) se acepta con aviso, `indice-sistema` la convierte en objeto y para publicar debe ser objeto. Los scripts propios del sistema van en `scripts/` (fuera de `scripts/comun/`).
 
-### 2.1 `SISTEMA.md`
+### 2.1 `sistema.uxyn.md`
 
 Empieza por `# <título>` y una o dos frases de lo que garantiza; después, «Rol del agente» (quién es el agente con este sistema, de qué responde y cómo decide; la introducción puede hacer ese papel si lo dice). Secciones obligatorias: «Qué resuelve», «Problemas que cubre» (cita cada id de `alcance.problemas` entre comillas invertidas), «Fuera de alcance», «Cuándo usarlo», «Entradas y salidas». Recomendadas: «Cuándo no usarlo», «Sistemas complementarios».
 
@@ -72,7 +72,7 @@ Empieza por `# <título>` y una o dos frases de lo que garantiza; después, «Ro
 
 El validador separa lo que rompe el sistema de lo que solo orienta:
 
-- **Errores:** falta un archivo del núcleo; marcadores `{{…}}` en el núcleo (`sistema.json`, `README.md`, `SISTEMA.md`, `MEMORIAS.md`, `LIMITES.md`, `PERMISOS.md`); secciones obligatorias de `SISTEMA.md`, `MEMORIAS.md` o `LIMITES.md`; bloque de `PERMISOS.md` desfasado; `permisos` inválido o que cita scripts inexistentes; `limites` en «piezas» o `protegidos`/`fuera_de_ia` sueltos; un tipo de ficha con carpeta `memorias` o prefijo `MEM`; bloque de entrada del README desfasado (`uxyngraphar indice-sistema <id>` lo regenera); una pieza declarada que falta o no sigue su forma; una pieza presente sin declarar; una fase o skill citada que no existe; un `resuelve` que cita un problema inexistente; una extensión declarada que falta; portabilidad. Si el manifiesto solo falla por «extensiones», el resto se valida igual.
+- **Errores:** falta un archivo del núcleo; marcadores `{{…}}` en el núcleo (`sistema.uxyn.json`, `readme.uxyn.md`, `sistema.uxyn.md`, `memorias.uxyn.md`, `limites.uxyn.md`, `permisos.uxyn.md`); secciones obligatorias de `sistema.uxyn.md`, `memorias.uxyn.md` o `limites.uxyn.md`; bloque de `permisos.uxyn.md` desfasado; `permisos` inválido o que cita scripts inexistentes; `limites` en «piezas» o `protegidos`/`fuera_de_ia` sueltos; un tipo de ficha con carpeta `memorias` o prefijo `MEM`; bloque de entrada del README desfasado (`uxyngraphar indice-sistema <id>` lo regenera); una pieza declarada que falta o no sigue su forma; una pieza presente sin declarar; una fase o skill citada que no existe; un `resuelve` que cita un problema inexistente; una extensión declarada que falta; portabilidad. Si el manifiesto solo falla por «extensiones», el resto se valida igual.
 - **Avisos:** más de 5 problemas (posible sistema generalista); un problema que no cubre ninguna fase ni skill; una skill sin `resuelve`; piezas recomendadas para la familia que faltan; marcadores en piezas opcionales; scripts sin documentar en `HERRAMIENTAS.md`; `scripts/comun/` distinto de `_base`.
 
 `uxyngraphar validar --completitud` muestra, por sistema, las piezas presentes, las recomendadas que faltan y las extensiones.
@@ -81,8 +81,8 @@ El validador separa lo que rompe el sistema de lo que solo orienta:
 
 Validar dice si un sistema *cumple el protocolo*; la compuerta **implementado** (`uxyngraphar validar <id> --implementado`, `implementado.evaluar`) dice si su contenido basta para que cualquier agente trabaje con él. Se aplica al crear con uxyn, al marcar «listo» y al publicar (el servidor no publica sin ella). El protocolo sigue siendo v1.
 
-- **Errores** (bloquean): texto sin rellenar (`{{…}}`, `TODO`, `FIXME`, «por definir») en el núcleo, `proceso/`, `skills/`, `ejemplos/`, `CHANGELOG.md`, `HERRAMIENTAS.md` o `COMPONENTES.md`; `alcance.problemas` vacío; menos de 2 temas en `fuera_de_alcance` (cada uno con `derivar_a`, o `null`) o de 2 frases de `activacion`; `SISTEMA.md` sin «Rol del agente» (o introducción equivalente) o con una sección obligatoria casi vacía; un problema sin explicar en `SISTEMA.md` o sin fase ni skill que lo cubra; `LIMITES.md` con menos de 5 reglas numeradas o de 3 casos en «Cuándo detenerse y preguntar»; `MEMORIAS.md` con menos de 2 puntos en «Qué recordar» o en «Qué no recordar»; `PERMISOS.md` sin su bloque; sin al menos una fase (con «Objetivo», «Pasos» —2 o más— y «Criterio de salida»), una skill, un ejemplo y `CHANGELOG.md`; scripts propios sin `HERRAMIENTAS.md` o sin pruebas; citar archivos de otro sistema instalado (`sistemas-de-gobernanza/<otro>/`) fuera de `ejemplos/`, `referencia/`, `plantillas/` y `andamiaje/`: los sistemas solo se combinan con flujos.
-- **Avisos** (solo se muestran, no impiden publicar): núcleo de menos de 9 KB; menos de 3 fases o de 2 skills; fases con menos de 3 pasos; más de 5 problemas (conviene dividir el sistema y unirlo con un flujo); `PERMISOS.md` sin «Por qué»; `README.md` sin parte del autor.
+- **Errores** (bloquean): texto sin rellenar (`{{…}}`, `TODO`, `FIXME`, «por definir») en el núcleo, `proceso/`, `skills/`, `ejemplos/`, `CHANGELOG.md`, `HERRAMIENTAS.md` o `COMPONENTES.md`; `alcance.problemas` vacío; menos de 2 temas en `fuera_de_alcance` (cada uno con `derivar_a`, o `null`) o de 2 frases de `activacion`; `sistema.uxyn.md` sin «Rol del agente» (o introducción equivalente) o con una sección obligatoria casi vacía; un problema sin explicar en `sistema.uxyn.md` o sin fase ni skill que lo cubra; `limites.uxyn.md` con menos de 5 reglas numeradas o de 3 casos en «Cuándo detenerse y preguntar»; `memorias.uxyn.md` con menos de 2 puntos en «Qué recordar» o en «Qué no recordar»; `permisos.uxyn.md` sin su bloque; sin al menos una fase (con «Objetivo», «Pasos» —2 o más— y «Criterio de salida»), una skill, un ejemplo y `CHANGELOG.md`; scripts propios sin `HERRAMIENTAS.md` o sin pruebas; citar archivos de otro sistema instalado (`sistemas-de-gobernanza/<otro>/`) fuera de `ejemplos/`, `referencia/`, `plantillas/` y `andamiaje/`: los sistemas solo se combinan con flujos.
+- **Avisos** (solo se muestran, no impiden publicar): núcleo de menos de 9 KB; menos de 3 fases o de 2 skills; fases con menos de 3 pasos; más de 5 problemas (conviene dividir el sistema y unirlo con un flujo); `permisos.uxyn.md` sin «Por qué»; `readme.uxyn.md` sin parte del autor.
 
 Los sistemas publicados antes de la compuerta, o que no la pasan, llevan en el Mercado un aviso permanente («por debajo de implementado»), sin plazo.
 
@@ -94,7 +94,7 @@ El sistema instalado no se edita nunca. Si se queda corto o falla, el agente del
 
 ### 2.3 Memorias
 
-Cada sistema lleva en su núcleo `MEMORIAS.md`: empieza por `# Memorias`, una o dos frases y las secciones obligatorias «Qué recordar» y «Qué no recordar», con la guía propia del tema (qué dato del proyecto necesita el sistema y se pierde entre conversaciones, y qué no vale la pena memorizar porque ya vive en fichas, código u otro sistema).
+Cada sistema lleva en su núcleo `memorias.uxyn.md`: empieza por `# Memorias`, una o dos frases y las secciones obligatorias «Qué recordar» y «Qué no recordar», con la guía propia del tema (qué dato del proyecto necesita el sistema y se pierde entre conversaciones, y qué no vale la pena memorizar porque ya vive en fichas, código u otro sistema).
 
 Las memorias de cada proyecto viven en `.uxyngraphar/trabajo/<id>/memorias/<MEM-AAAAMMDD-slug>.md` (fuera del sistema, que es inmutable) y se gestionan con `scripts/comun/memorias.py` (`listar [--vigentes|--status S] [--json]`, `ver`, `nueva`, `aprobar --humano`, `archivar --humano`). Frontmatter:
 
@@ -117,8 +117,8 @@ aprobada_por: persona      # la pone `aprobar` en las memorias del agente
 
 Cada sistema lleva en su núcleo:
 
-- `LIMITES.md`: empieza por `# Límites`, al menos una regla dura numerada («1. …») y la sección obligatoria «## Cuándo detenerse y preguntar». Las reglas se cumplen en todo el trabajo; romper una lo decide una persona.
-- `PERMISOS.md`: empieza por `# Permisos`; lleva un bloque entre `<!-- uxyngraphar:permisos:inicio -->` y `<!-- uxyngraphar:permisos:fin -->` generado desde `permisos` del manifiesto (§3; `uxyngraphar indice-sistema <id>` lo regenera junto con el del README) con tres secciones: «El agente puede», «Solo una persona» y «Rutas». El resto es del autor (p. ej. «## Por qué»).
+- `limites.uxyn.md`: empieza por `# Límites`, al menos una regla dura numerada («1. …») y la sección obligatoria «## Cuándo detenerse y preguntar». Las reglas se cumplen en todo el trabajo; romper una lo decide una persona.
+- `permisos.uxyn.md`: empieza por `# Permisos`; lleva un bloque entre `<!-- uxyngraphar:permisos:inicio -->` y `<!-- uxyngraphar:permisos:fin -->` generado desde `permisos` del manifiesto (§3; `uxyngraphar indice-sistema <id>` lo regenera junto con el del README) con tres secciones: «El agente puede», «Solo una persona» y «Rutas». El resto es del autor (p. ej. «## Por qué»).
 
 Reglas:
 
@@ -127,7 +127,7 @@ Reglas:
 - Una acción es `scripts/….py [subcomando]`; declarada sin subcomando cubre todo el script. No puede estar a la vez en `agente` y `solo_persona`.
 - Los scripts propios llaman a `uxyn_permisos.exigir(sistema, "scripts/x.py subcomando")` antes de una acción de la persona: si no la ejecuta una persona (terminal interactiva o `UXYNGRAPHAR_HUMANO=1`), falla con `PermissionError`. El validador avisa de un script con acciones `solo_persona` que nunca llama a `exigir`.
 - **Rutas** (relativas a `trabajo/<id>/`): `protegidas` → reglas `deny` de escritura; `fuera_de_ia` → exclusiones de IA (§6.1). `ajustes.json` siempre está protegido.
-- `verificar.py` comprueba que `LIMITES.md` y `PERMISOS.md` existen, que el bloque de permisos está al día y que los scripts citados existen.
+- `verificar.py` comprueba que `limites.uxyn.md` y `permisos.uxyn.md` existen, que el bloque de permisos está al día y que los scripts citados existen.
 
 ### 2.5 Portabilidad
 
@@ -139,7 +139,7 @@ Reglas:
 
 `sistemas-de-gobernanza/_base/` guarda el núcleo de partida y, en `piezas/<pieza>/`, la semilla de cada pieza estándar (sus archivos y, si la pieza añade campos al manifiesto, un `manifiesto.json` con ellos). No es un sistema: el catálogo lo ignora, no se construye ni se instala. `crear` copia el núcleo y las piezas pedidas; `pieza <id> agregar|quitar <pieza>` añade o retira una pieza después.
 
-## 3. Manifiesto `sistema.json`
+## 3. Manifiesto `sistema.uxyn.json`
 
 | Campo | Tipo | Regla |
 |-------|------|-------|
@@ -150,7 +150,7 @@ Reglas:
 | `familia` | texto | `proceso`, `codigo`, `arquitectura`, `documentacion`, `seguridad`, `producto` o `plataforma` |
 | `motor` | texto | `>=X.Y`; versión mínima del motor |
 | `activacion` | lista | frases que activan el sistema: el `id`, el id con espacios y otras sin repetir ni contener las de otro sistema |
-| `entrada` | texto | `README.md` |
+| `entrada` | texto | `readme.uxyn.md` |
 | `verificaciones` | lista | `scripts/*.py` que el agente ejecuta antes de cerrar (la genérica: `scripts/comun/verificar.py`) |
 | `fichas` | objeto | opcional; tipos de ficha (§3.1) |
 | `ajustes` | objeto | opcional; valores por defecto que el proyecto puede sobrescribir en `ajustes.json` |
@@ -215,20 +215,20 @@ Un tipo plano usa `status_validos` en lugar de `estados`:
 - `comandos`: `{status: "scripts/… {id} …"}` para los status que no se ponen con `fichas.py estado` (p. ej. `aprobada` → `scripts/ciclo.py aprobar {id} --humano`).
 - `variantes`: `{nombre: "plantillas/….md"}` plantillas alternativas del tipo (`fichas.py nueva <tipo> --variante <nombre>`).
 - Id de ficha nueva: `<PREFIJO>-<AAAAMMDD>-<slug>`.
-- No son fichas: `INDICE.md`, `README.md`, `RESUMEN.md`, `ESTADO.md`, lo que empieza por `_` y los `.md` con nombre en MAYÚSCULAS sin `id` en el frontmatter (índices, registros, matrices, informes). `CONTEXTO.md` con `id` sí lo es.
+- No son fichas: `INDICE.md`, `readme.uxyn.md`, `RESUMEN.md`, `ESTADO.md`, lo que empieza por `_` y los `.md` con nombre en MAYÚSCULAS sin `id` en el frontmatter (índices, registros, matrices, informes). `CONTEXTO.md` con `id` sí lo es.
 - Las plantillas usan `{{id}}`, `{{fecha}}`, `{{titulo}}`, `{{status}}`.
 
-## 4. `INTEGRIDAD.json`
+## 4. `integridad.uxyn.json`
 
 ```json
 {"formato": 1, "algoritmo": "sha256", "sistema": "<id>", "version": "X.Y.Z", "archivos": {"<ruta>": "<sha256>"}}
 ```
 
-Cubre todos los archivos del sistema salvo el propio `INTEGRIDAD.json`, `__pycache__/` y `*.pyc`. `scripts/comun/verificar-integridad.py` informa de archivos alterados, faltantes y añadidos; cualquiera de ellos es un fallo y el agente se detiene.
+Cubre todos los archivos del sistema salvo el propio `integridad.uxyn.json`, `__pycache__/` y `*.pyc`. `scripts/comun/verificar-integridad.py` informa de archivos alterados, faltantes y añadidos; cualquiera de ellos es un fallo y el agente se detiene.
 
 ### 4.1 Artefacto (lo que se publica en el servidor)
 
-`<id>-<version>.zip` con una sola carpeta raíz `<id>/` que contiene el sistema construido (con `INTEGRIDAD.json`).
+`<id>-<version>.zip` con una sola carpeta raíz `<id>/` que contiene el sistema construido (con `integridad.uxyn.json`).
 Reproducible: fecha 1980-01-01, entradas en orden, permisos 0644 (0755 los `.py`). Quien lo recibe rechaza rutas
 absolutas o con `..`, `\`, enlaces, nombres no ASCII o con espacios, más de una raíz, cifrado, más de 2000 archivos o
 más de 50 MB descomprimido, y lo valida como construido. La sha256 del zip es la que publica el índice del servidor
@@ -243,9 +243,9 @@ más de 50 MB descomprimido, y lo valida como construido. La sha256 del zip es l
 | Modo | Comportamiento del agente |
 |------|---------------------------|
 | `manual` | Solo usa sistemas nombrados en el pedido. |
-| `leer_por_defecto` | En cada pedido lee el `README.md` de `leer_por_defecto`; aplica solo los nombrados. |
+| `leer_por_defecto` | En cada pedido lee el `readme.uxyn.md` de `leer_por_defecto`; aplica solo los nombrados. |
 | `trabajar_con` | Sistema base: aplica `trabajar_con` en cada pedido aunque no lo nombre, y además los que el pedido nombre; también lee `leer_por_defecto`. Se fija al instalar con `--base <id>`. |
-| `secuencia` | Recorre `secuencia` en orden (cada sistema con su `README.md` y sus verificaciones); también lee `leer_por_defecto`. |
+| `secuencia` | Recorre `secuencia` en orden (cada sistema con su `readme.uxyn.md` y sus verificaciones); también lee `leer_por_defecto`. |
 
 - Un sistema nombrado en el pedido siempre se aplica, sea cual sea el modo.
 - `conflictos: "preguntar"`: si dos sistemas activos se contradicen, el agente se detiene y pregunta.
@@ -260,9 +260,9 @@ Un flujo guardado (`uxyngraphar flujos-guardados guardar`) se publica en el Merc
 El agente activa un sistema cuando el pedido contiene «usa el sistema de gobernanza <frase>», «usa el sistema <frase>» o «sigue el protocolo <frase>», con `<frase>` en `activacion`, o cuando `FLUJO.json` lo indica. El bloque de entrada del README, generado desde el manifiesto, fija el orden:
 
 1. `python3 .uxyngraphar/sistemas-de-gobernanza/<id>/scripts/comun/verificar-integridad.py` → si falla, detenerse y avisar.
-2. Leer `SISTEMA.md`: si el pedido cae en «Fuera de alcance», decirlo y proponer el sistema indicado.
-3. Memorias: leer `MEMORIAS.md` y `scripts/comun/memorias.py listar`; aplicar las vigentes; proponer lo que valga la pena recordar con `memorias.py nueva` (nunca aprobar ni archivar).
-4. Límites y permisos: leer `LIMITES.md` y `PERMISOS.md`; no ejecutar las acciones de «Solo una persona» ni tocar las rutas excluidas: detenerse y pedírselo a la persona.
+2. Leer `sistema.uxyn.md`: si el pedido cae en «Fuera de alcance», decirlo y proponer el sistema indicado.
+3. Memorias: leer `memorias.uxyn.md` y `scripts/comun/memorias.py listar`; aplicar las vigentes; proponer lo que valga la pena recordar con `memorias.py nueva` (nunca aprobar ni archivar).
+4. Límites y permisos: leer `limites.uxyn.md` y `permisos.uxyn.md`; no ejecutar las acciones de «Solo una persona» ni tocar las rutas excluidas: detenerse y pedírselo a la persona.
 5. Si hay `proceso`: recorrer las fases en orden; cada fase cita las skills que usa.
 6. Si hay `skills`: leer cada `SKILL.md` cuando una fase la cite o el pedido encaje con su descripción.
 7. Consultar `COMPONENTES.md`, `HERRAMIENTAS.md`, `referencia/` y `ejemplos/` cuando haga falta.

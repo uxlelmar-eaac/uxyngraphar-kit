@@ -230,8 +230,8 @@ class ConGitHubFalso(unittest.TestCase):
     def sistema(self, pid: str) -> Path:
         c = self.cat / pid
         c.mkdir(parents=True)
-        (c / "sistema.json").write_text(json.dumps({"id": pid, "version": "1.0.0", "titulo": pid}), encoding="utf-8")
-        (c / "SISTEMA.md").write_bytes(f"# {pid}\n".encode())
+        (c / "sistema.uxyn.json").write_text(json.dumps({"id": pid, "version": "1.0.0", "titulo": pid}), encoding="utf-8")
+        (c / "sistema.uxyn.md").write_bytes(f"# {pid}\n".encode())
         return c
 
     def servir(self, gh: GitHubFalso):
@@ -312,7 +312,7 @@ class PruebasRepositorioPrivado(ConGitHubFalso):
         self.assertFalse(self.gh.refs)                          # la prueba no dejó nada en el repositorio
         rg.guardar("general", self.REPO, TOKEN, "manual")
         self.assertTrue(rg.respaldar("general")["commit"])
-        self.assertIn("sistemas/demo/SISTEMA.md", self.gh.archivos())
+        self.assertIn("sistemas/demo/sistema.uxyn.md", self.gh.archivos())
 
     def test_privado_con_contenido_no_cambia_nada_al_probar(self):
         self.gh = GitHubFalso(vacio=False)
@@ -402,8 +402,8 @@ class PruebasRespaldo(ConGitHubFalso):
         r = rg.respaldar("general")
         self.assertTrue(r["commit"])
         archivos = self.gh.archivos()
-        self.assertIn("sistemas/demo/SISTEMA.md", archivos)
-        self.assertIn("sistemas/otro/sistema.json", archivos)
+        self.assertIn("sistemas/demo/sistema.uxyn.md", archivos)
+        self.assertIn("sistemas/otro/sistema.uxyn.json", archivos)
         self.assertIn("flujos/mi-flujo.json", archivos)
         self.assertIn(rg.MANIFIESTO, archivos)
         self.assertNotIn("sistemas/demo/.env", archivos)
@@ -422,21 +422,21 @@ class PruebasRespaldo(ConGitHubFalso):
         self.servir(self.gh)
         rg.guardar("general", "https://github.com/yo/respaldo", TOKEN, "manual")
         rg.respaldar("general")
-        (self.cat / "demo" / "SISTEMA.md").write_bytes(b"# demo v2\n")
+        (self.cat / "demo" / "sistema.uxyn.md").write_bytes(b"# demo v2\n")
         shutil.rmtree(self.cat / "otro")
         r = rg.respaldar("general")
         self.assertEqual((r["cambiados"] >= 1, r["borrados"]), (True, 2))
         archivos = self.gh.archivos()
-        self.assertEqual(archivos["sistemas/demo/SISTEMA.md"], b"# demo v2\n")
-        self.assertNotIn("sistemas/otro/SISTEMA.md", archivos)
+        self.assertEqual(archivos["sistemas/demo/sistema.uxyn.md"], b"# demo v2\n")
+        self.assertNotIn("sistemas/otro/sistema.uxyn.md", archivos)
         self.assertEqual(archivos["OTRO.md"], b"de la persona\n")   # lo que no subió uxyngraphar no se toca
 
     def test_sistema_con_repositorio_propio(self):
         rg.guardar("general", "https://github.com/yo/respaldo", TOKEN, "manual")
         rg.guardar("demo", "https://github.com/yo/demo", TOKEN, "manual")
         rg.respaldar("demo")
-        self.assertIn("SISTEMA.md", self.gh.archivos())          # en la raíz
-        self.assertNotIn("sistemas/otro/SISTEMA.md", self.gh.archivos())
+        self.assertIn("sistema.uxyn.md", self.gh.archivos())          # en la raíz
+        self.assertNotIn("sistemas/otro/sistema.uxyn.md", self.gh.archivos())
         contenido, _ = rg._contenido("general")
         self.assertFalse(any(k.startswith("sistemas/demo/") for k in contenido))
         rg.quitar("demo")                                         # vuelve a la general

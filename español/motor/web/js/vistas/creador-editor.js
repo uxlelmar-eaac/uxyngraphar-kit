@@ -118,7 +118,7 @@ export async function publicarEnMercado(id, zona, { alPublicar = null } = {}) {
 
 const leerJSON = (texto) => { try { return JSON.parse(texto); } catch { return null; } };
 
-/** Formulario de lo básico de sistema.json: título, qué resuelve, tipo, problemas y lo que queda fuera. */
+/** Formulario de lo básico de sistema.uxyn.json: título, qué resuelve, tipo, problemas y lo que queda fuera. */
 
 /**
  * Editor de un sistema del catálogo local. Archivos visibles por defecto.
@@ -155,7 +155,7 @@ export async function editorSistema(id, { alCambiar = async () => {}, pestanaIni
   }
   const archivos = await explorador(id, {
     alGuardado: async (rel) => {
-      if (rel === "sistema.json") vaciar(basico, await formularioBasico(id, recargar));
+      if (rel === "sistema.uxyn.json") vaciar(basico, await formularioBasico(id, recargar));
       await alCambiar();
     },
     alCambiarArchivos: async () => { await pintarPiezas(); await alCambiar(); },

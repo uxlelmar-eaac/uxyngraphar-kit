@@ -55,7 +55,7 @@ El código de negocio vive en `modules/<área>/{application,shared,integrations}
 El trabajo de `.uxyngraphar/trabajo/` nunca entra en el respaldo: no se toca, salvo las carpetas vacías que creó una transacción fallida.
 
 - **Memorias.** Las memorias del proyecto (`trabajo/<id>/memorias/`) las gestiona `scripts/comun/uxyn_memorias.py` en cada sistema; el panel las lee y decide con `memorias_repo.py` (rutas `/api/repo/memorias…`), actuando como persona.
-- **Límites y permisos.** `permisos` del manifiesto es la única fuente: `scripts/comun/uxyn_permisos.py` genera el bloque de `PERMISOS.md` y da `exigir` a los scripts propios; `protecciones.py` traduce `permisos.rutas` a reglas `deny` y exclusiones de IA; `piezas.limites_y_permisos` y `verificar.py` lo validan.
+- **Límites y permisos.** `permisos` del manifiesto es la única fuente: `scripts/comun/uxyn_permisos.py` genera el bloque de `permisos.uxyn.md` y da `exigir` a los scripts propios; `protecciones.py` traduce `permisos.rutas` a reglas `deny` y exclusiones de IA; `piezas.limites_y_permisos` y `verificar.py` lo validan.
 
 ## Pruebas
 

@@ -1,6 +1,6 @@
 """El artefacto de un sistema de gobernanza: el zip que se sube al servidor, se guarda en él y se descarga.
 
-Un artefacto es la construcción del sistema (fuente + `scripts/comun/` de `_base` + INTEGRIDAD.json) dentro de una carpeta
+Un artefacto es la construcción del sistema (fuente + `scripts/comun/` de `_base` + integridad.uxyn.json) dentro de una carpeta
 raíz `<id>/`, en un zip reproducible: mismo contenido, misma huella (fecha fija, orden fijo, permisos fijos). El servidor
 guarda el zip tal cual y publica su sha256; el motor lo comprueba al traerlo.
 """
@@ -44,7 +44,7 @@ def sha256_de(ruta: Path) -> str:
 
 
 def empaquetar_carpeta(construido: Path, destino: Path) -> Path:
-    """Zip reproducible de un sistema ya construido (`construido` es la carpeta `<id>/` con INTEGRIDAD.json)."""
+    """Zip reproducible de un sistema ya construido (`construido` es la carpeta `<id>/` con integridad.uxyn.json)."""
     construido = Path(construido)
     errores = esp.validar_sistema(construido, construido=True)
     if errores:

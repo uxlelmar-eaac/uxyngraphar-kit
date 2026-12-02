@@ -1,4 +1,4 @@
-"""Límites y permisos en el núcleo (protocolo v3, ADR 0010): LIMITES.md, PERMISOS.md, «permisos» y `exigir`."""
+"""Límites y permisos en el núcleo (protocolo v3, ADR 0010): limites.uxyn.md, permisos.uxyn.md, «permisos» y `exigir`."""
 
 from __future__ import annotations
 
@@ -73,8 +73,8 @@ class TestNucleo(Base):
     def test_crear_deja_marcadores_en_limites_y_permisos(self):
         nuevo = catalogo.crear("pruebas-marcadores", "Pruebas marcadores", "", self.cat)
         errores = esp.validar_sistema(nuevo)
-        self.assertTrue(any(e.startswith("LIMITES.md: marcadores") for e in errores), errores)
-        self.assertTrue(any(e.startswith("PERMISOS.md: marcadores") for e in errores), errores)
+        self.assertTrue(any(e.startswith("limites.uxyn.md: marcadores") for e in errores), errores)
+        self.assertTrue(any(e.startswith("permisos.uxyn.md: marcadores") for e in errores), errores)
 
     def test_forma_de_limites(self):
         ruta = self.c / base.LIMITES
@@ -88,15 +88,15 @@ class TestNucleo(Base):
         m = base.leer_manifiesto(self.c)
         m["permisos"]["rutas"]["protegidas"] = ["reglas/**"]
         (self.c / base.MANIFIESTO).write_text(json.dumps(m), encoding="utf-8")
-        self.assertTrue(any(e.startswith("PERMISOS.md: el bloque") for e in self.errores()))
+        self.assertTrue(any(e.startswith("permisos.uxyn.md: el bloque") for e in self.errores()))
         self.assertTrue(catalogo.indice_sistema("pruebas-permisos", self.cat))
         self.assertEqual(self.errores(), [])
         self.assertIn("`reglas/**`", (self.c / base.PERMISOS).read_text(encoding="utf-8"))
 
     def test_el_readme_lleva_siempre_el_paso_de_limites_y_permisos(self):
         texto = (self.c / base.ENTRADA).read_text(encoding="utf-8")
-        self.assertIn("Límites y permisos: lee `$P/LIMITES.md`", texto)
-        self.assertIn("`$P/PERMISOS.md`", texto)
+        self.assertIn("Límites y permisos: lee `$P/limites.uxyn.md`", texto)
+        self.assertIn("`$P/permisos.uxyn.md`", texto)
 
 
 class TestManifiesto(Base):

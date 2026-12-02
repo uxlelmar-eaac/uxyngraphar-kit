@@ -76,7 +76,7 @@ class TestDesdeSpec(Base):
         r = generador.desde_spec(spec_completa(), aplicar=False, raiz=self.cat)
         self.assertEqual(r["errores"], [])
         self.assertFalse(r["aplicado"])
-        self.assertIn("SISTEMA.md", r["archivos"])
+        self.assertIn("sistema.uxyn.md", r["archivos"])
         self.assertFalse((self.cat / "contratos-de-pago").exists())
         self.assertEqual(self.ocultas(), [])
 
@@ -122,8 +122,8 @@ class TestPendientes(Base):
         p = generador.pendientes("pagos-de-proveedor", self.cat)
         self.assertFalse(p["listo"])
         primero = p["marcadores"][0]
-        self.assertEqual((primero["archivo"], primero["linea"]), ("SISTEMA.md", 3))
-        self.assertIn("SISTEMA.md:3", p["siguiente"])
+        self.assertEqual((primero["archivo"], primero["linea"]), ("sistema.uxyn.md", 3))
+        self.assertIn("sistema.uxyn.md:3", p["siguiente"])
         self.assertFalse(any(x["archivo"].startswith("plantillas/") for x in p["marcadores"]))
 
     def test_sistema_completo_esta_listo(self):

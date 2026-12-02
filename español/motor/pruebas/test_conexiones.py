@@ -19,10 +19,10 @@ import mcp_servidor
 def proyecto(raiz: Path) -> Path:
     sis = raiz / ".uxyngraphar" / "sistemas-de-gobernanza" / "demo"
     sis.mkdir(parents=True)
-    (sis / "sistema.json").write_text(json.dumps({"id": "demo", "version": "1.0.0", "titulo": "Demo", "descripcion": "d",
+    (sis / "sistema.uxyn.json").write_text(json.dumps({"id": "demo", "version": "1.0.0", "titulo": "Demo", "descripcion": "d",
                                                   "activacion": ["demo"]}), encoding="utf-8")
-    (sis / "README.md").write_text("# Demo\n", encoding="utf-8")
-    (sis / "LIMITES.md").write_text("límites\n", encoding="utf-8")
+    (sis / "readme.uxyn.md").write_text("# Demo\n", encoding="utf-8")
+    (sis / "limites.uxyn.md").write_text("límites\n", encoding="utf-8")
     (raiz / ".uxyngraphar" / "FLUJO.json").write_text('{"modo": "manual"}', encoding="utf-8")
     return raiz
 
@@ -135,7 +135,7 @@ class PruebasMcp(unittest.TestCase):
         self.assertEqual(r[0]["result"]["protocolVersion"], "2025-03-26")
         self.assertEqual({t["name"] for t in r[1]["result"]["tools"]}, {"buscar_sistemas", "sistemas_del_proyecto", "leer_sistema", "flujo"})
         self.assertIn('"demo"', r[2]["result"]["content"][0]["text"])
-        self.assertIn("=== LIMITES.md ===", r[3]["result"]["content"][0]["text"])
+        self.assertIn("=== limites.uxyn.md ===", r[3]["result"]["content"][0]["text"])
         self.assertTrue(r[4]["result"]["isError"])
         self.assertEqual(r[5]["error"]["code"], -32601)
 

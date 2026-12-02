@@ -3,12 +3,12 @@
 Primero se crea el esqueleto de serie (`catalogo.crear`: núcleo, prompts/, config/ y las piezas con contenido de
 arranque) y después se colocan encima los archivos de la persona:
 
-  - los reconocibles van a su sitio (README.md, LIMITES.md… en la raíz; `docs/` → `referencia/`, `templates/` →
+  - los reconocibles van a su sitio (readme.uxyn.md, limites.uxyn.md… en la raíz; `docs/` → `referencia/`, `templates/` →
     `plantillas/`, prompts sueltos → `prompts/`, configuraciones sueltas → `config/`…) y sustituyen al de la base;
-  - `sistema.json` y los JSON de `config/` que chocan con los de la base se fusionan: los valores de la persona mandan;
+  - `sistema.uxyn.json` y los JSON de `config/` que chocan con los de la base se fusionan: los valores de la persona mandan;
   - todo lo demás se conserva en su ruta relativa original (con el nombre saneado a ASCII sin espacios si hace falta),
     incluidos los binarios;
-  - lo que la construcción añade sola (`INTEGRIDAD.json`, `scripts/comun/`) se guarda en `importado/` en vez de tirarlo.
+  - lo que la construcción añade sola (`integridad.uxyn.json`, `scripts/comun/`) se guarda en `importado/` en vez de tirarlo.
 
 Solo se ignora basura de sistema (`__MACOSX/`, `.DS_Store`, `__pycache__/`, `*.pyc`, `.git/`), y se dice cuál.
 Devuelve el resumen: qué se mapeó, qué puso la base, qué se conservó tal cual, qué se fusionó y qué se renombró.
@@ -190,7 +190,7 @@ def importar(archivos: dict[str, bytes], pid: str = "", titulo: str = "", descri
                     (c / original).parent.mkdir(parents=True, exist_ok=True)
                     (c / original).write_bytes(limpios[base.MANIFIESTO])
                     conservados.append({"de": base.MANIFIESTO, "a": original, "motivo": "no encaja en el formato del manifiesto: guardado tal cual"})
-                    avisos.append(f"sistema.json no se pudo fusionar ({'; '.join(errores_m[:3])}): el original está en {original}")
+                    avisos.append(f"sistema.uxyn.json no se pudo fusionar ({'; '.join(errores_m[:3])}): el original está en {original}")
                 else:
                     catalogo._escribir_manifiesto(c, m)
                     fusionados.append({"de": base.MANIFIESTO, "a": base.MANIFIESTO, "motivo": "manifiesto fusionado con el de la base: tus valores mandan"})

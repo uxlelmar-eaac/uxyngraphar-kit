@@ -43,7 +43,7 @@ class TestCarpetas(Entorno):
         # persistido en .organizacion.json dentro del catálogo y sin mover carpetas en el disco
         datos = json.loads((self.cat / ".organizacion.json").read_text(encoding="utf-8"))
         self.assertEqual(datos["sistemas"]["pruebas-demo"]["carpeta"], b)
-        self.assertTrue((self.cat / "pruebas-demo" / "sistema.json").is_file())
+        self.assertTrue((self.cat / "pruebas-demo" / "sistema.uxyn.json").is_file())
         self.assertEqual(sorted(m["id"] for m in catalogo.listar()), ["pruebas-demo", "pruebas-otras"])
         self.assertEqual(ms.arbol()[:2], ["Pruebas/", "  Dentro/"])
         # de vuelta a la raíz
@@ -98,7 +98,7 @@ class TestPapelera(Entorno):
         (hecho,) = ms.eliminar(["pruebas-demo"])
         self.assertFalse((self.cat / "pruebas-demo").exists())
         entrada = ms.carpeta_papelera() / hecho["entrada"]
-        self.assertTrue((entrada / "pruebas-demo" / "sistema.json").is_file())
+        self.assertTrue((entrada / "pruebas-demo" / "sistema.uxyn.json").is_file())
         (e,) = ms.papelera()
         self.assertEqual((e["id"], e["nombre_carpeta"], e["choca"]), ("pruebas-demo", "Pruebas", False))
         # 1.5.26: lo que está en la papelera sigue entre «mis sistemas» (en su carpeta, con estado «papelera»)
@@ -172,7 +172,7 @@ class TestDuplicarYRenombrar(Entorno):
         prefijos = {d["prefijo"] for d in original["fichas"].values()}
         self.assertFalse(prefijos & {d["prefijo"] for d in m["fichas"].values()})
         self.assertEqual(r["prefijos"], {t: d["prefijo"] for t, d in m["fichas"].items()})
-        readme = (self.cat / "copia-de-demo" / "README.md").read_text(encoding="utf-8")
+        readme = (self.cat / "copia-de-demo" / "readme.uxyn.md").read_text(encoding="utf-8")
         self.assertIn("# Copia de demo", readme)
         self.assertNotIn("pruebas-demo", readme)
         self.assertEqual(_errores("copia-de-demo"), [])
@@ -204,7 +204,7 @@ class TestDuplicarYRenombrar(Entorno):
         r = ms.renombrar("pruebas-demo", "Prúebas demo")
         self.assertIsNone(r["anterior"])
         self.assertEqual(catalogo.base.leer_manifiesto(self.cat / "pruebas-demo")["titulo"], "Prúebas demo")
-        self.assertIn("# Prúebas demo", (self.cat / "pruebas-demo" / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("# Prúebas demo", (self.cat / "pruebas-demo" / "readme.uxyn.md").read_text(encoding="utf-8"))
 
     def test_renombrar_id_conserva_posicion_prefijos_y_frases_y_es_recuperable(self):
         a = ms.crear_carpeta("Pruebas")["carpetas"][0]["id"]
@@ -223,7 +223,7 @@ class TestDuplicarYRenombrar(Entorno):
     def test_renombrar_que_falla_deja_el_original(self):
         with self.assertRaises(ValueError):
             ms.renombrar("pruebas-demo", "Pruebas otras", "pruebas-otras")
-        self.assertTrue((self.cat / "pruebas-demo" / "sistema.json").is_file())
+        self.assertTrue((self.cat / "pruebas-demo" / "sistema.uxyn.json").is_file())
         self.assertEqual(ms.papelera(), [])
 
 

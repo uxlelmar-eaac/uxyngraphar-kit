@@ -1,6 +1,6 @@
 # Configuración
 
-Ajustes propios del sistema que no forman parte del manifiesto (`sistema.json`): parámetros, valores por defecto,
+Ajustes propios del sistema que no forman parte del manifiesto (`sistema.uxyn.json`): parámetros, valores por defecto,
 listas de referencia. El kit no los interpreta; los leen tus prompts, scripts o fases.
 
 - `ajustes.json`: punto de partida. Cambia los valores o añade claves nuevas.

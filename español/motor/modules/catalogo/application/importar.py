@@ -3,12 +3,12 @@
 Primero se crea el esqueleto de serie (`catalogo.crear`: núcleo, prompts/, config/ y las piezas con contenido de
 arranque) y después se colocan encima los archivos de la persona:
 
-  - los reconocibles van a su sitio (README.md, LIMITES.md… en la raíz; `docs/` → `referencia/`, `templates/` →
+  - los reconocibles van a su sitio (readme.uxyn.md, limites.uxyn.md… en la raíz; `docs/` → `referencia/`, `templates/` →
     `plantillas/`, prompts sueltos → `prompts/`, configuraciones sueltas → `config/`…) y sustituyen al de la base;
-  - `sistema.json` y los JSON de `config/` que chocan con los de la base se fusionan: los valores de la persona mandan;
+  - `sistema.uxyn.json` y los JSON de `config/` que chocan con los de la base se fusionan: los valores de la persona mandan;
   - todo lo demás se conserva en su ruta relativa original (con el nombre saneado a ASCII sin espacios si hace falta),
     incluidos los binarios;
-  - lo que la construcción añade sola (`INTEGRIDAD.json`, `scripts/comun/`) se guarda en `importado/` en vez de tirarlo.
+  - lo que la construcción añade sola (`integridad.uxyn.json`, `scripts/comun/`) se guarda en `importado/` en vez de tirarlo.
 
 Solo se ignora basura de sistema (`__MACOSX/`, `.DS_Store`, `__pycache__/`, `*.pyc`, `.git/`), y se dice cuál.
 Devuelve el resumen: qué se mapeó, qué puso la base, qué se conservó tal cual, qué se fusionó y qué se renombró.
@@ -162,7 +162,7 @@ def fusionar_manifiesto(m_base: dict, m_usuario: dict, pid: str, titulo: str) ->
     fijos = {"manifiesto_formato": m_base["manifiesto_formato"], "id": pid, "titulo": titulo}
     for k in ("id", "titulo"):
         if k in m_usuario and m_usuario[k] != fijos[k]:
-            avisos.append(f"sistema.json: «{k}» era «{m_usuario[k]}»; queda «{fijos[k]}» (el del sistema creado)")
+            avisos.append(f"sistema.uxyn.json: «{k}» era «{m_usuario[k]}»; queda «{fijos[k]}» (el del sistema creado)")
     m = _fusionar(m_base, {k: v for k, v in m_usuario.items() if k not in fijos and k != "piezas"})
     if not base.SEMVER.match(str(m.get("version", ""))):
         m["version"] = m_base["version"]
@@ -185,7 +185,7 @@ def _titulo_de(pid: str) -> str:
     return t[:1].upper() + t[1:]
 MODOS = ("auto", "crear", "adaptar")
 def detectar_modo(archivos: dict[str, bytes]) -> str:
-    """«adaptar» si el material ya es un sistema (trae sistema.json con id, o SISTEMA.md con proceso/ o skills/);
+    """«adaptar» si el material ya es un sistema (trae sistema.uxyn.json con id, o sistema.uxyn.md con proceso/ o skills/);
     si no, «crear» (sistema nuevo a partir de los archivos)."""
     rutas, _ = _quitar_raiz_comun({r: b"" for r in archivos})
     m = _manifiesto_de({r: archivos[r] for r in archivos if r.split("/")[-1] == base.MANIFIESTO and r.count("/") <= 1})
