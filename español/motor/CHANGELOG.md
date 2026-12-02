@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.6.12
+
+- **Panel roto en Mis sistemas / Proyectos / Flujos**: el split mecánico de las vistas JS dejó variables
+  sueltas (`lista`, `grupos`, `org`, `ico`) y sombreó el estado `s` con cada ítem (`s.pasa is not a
+  function`, `lista is not defined`, `ico is not defined`). Se restauran los módulos monolíticos de
+  `mis-sistemas.js`, `proyectos.js` y `flujos.js` (como en 1.6.9) y se corrige el sombreado en el
+  selector de sistemas del Taller.
+
+
 ## 1.6.11
 
 - **Panel en blanco tras 1.6.10**: un paréntesis de más en la UI de presets de flujo

@@ -143,12 +143,12 @@ function pintarCabecera(donde) {
     cambiar.addEventListener("click", async (ev) => {
       ev.stopPropagation();
       const mios = s.cache.mios || await obtener("/api/mis-sistemas").catch(() => ({ sistemas: [] }));
-      const otros = (mios.sistemas || []).filter((s) => s.local && !s.archivado && s.estado !== "papelera" && s.id !== s.idAbierto)
+      const otros = (mios.sistemas || []).filter((sis) => sis.local && !sis.archivado && sis.estado !== "papelera" && sis.id !== s.idAbierto)
         .sort((a, b) => (a.titulo || "").localeCompare(b.titulo || "", "es")).slice(0, 12);
       menu(cambiar, [
         { texto: "Nuevo sistema", icono: "mas", accion: () => s.abrir("") },
         otros.length ? "-" : null,
-        ...otros.map((s) => ({ texto: s.titulo || s.id, icono: "editar", accion: () => s.abrir(s.id) })),
+        ...otros.map((sis) => ({ texto: sis.titulo || sis.id, icono: "editar", accion: () => s.abrir(sis.id) })),
         "-",
         { texto: "Todos mis sistemas", icono: "lista", accion: () => s.abrir("") },
       ].filter(Boolean));

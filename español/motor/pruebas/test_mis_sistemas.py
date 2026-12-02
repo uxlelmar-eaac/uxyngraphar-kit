@@ -315,9 +315,7 @@ class TestWeb(unittest.TestCase):
         app = (WEB / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('import * as misSistemas from "./vistas/mis-sistemas.js"', app)
         self.assertIn('"mis-sistemas": misSistemas', app)
-        js = "\n".join((WEB / "js" / "vistas" / n).read_text(encoding="utf-8")
-                       for n in ("mis-sistemas.js", "mis-sistemas.acciones.js", "mis-sistemas.arbol.js",
-                                 "mis-sistemas.pasos.js", "mis-sistemas.pintar.js", "mis-sistemas.tarjetas.js"))
+        js = (WEB / "js" / "vistas" / "mis-sistemas.js").read_text(encoding="utf-8")
         for ruta in ("/api/mis-sistemas/mover", "/api/mis-sistemas/eliminar", "/api/mis-sistemas/restaurar", "/api/mis-sistemas/duplicar",
                      "/api/mis-sistemas/renombrar", "/api/mis-sistemas/vaciar", "Deshacer", "Mover a…"):
             self.assertIn(ruta, js)
@@ -325,11 +323,11 @@ class TestWeb(unittest.TestCase):
     def test_js_valido_y_slug_cumple_la_nomenclatura(self):
         if not shutil.which("node"):
             self.skipTest("sin node")
-        js = (WEB / "js" / "vistas" / "mis-sistemas.pasos.js").read_text(encoding="utf-8")
+        js = (WEB / "js" / "vistas" / "mis-sistemas.js").read_text(encoding="utf-8")
         for archivo in ("vistas/mis-sistemas.js", "ui.js", "app.js"):
             subprocess.run(["node", "--check", str(WEB / "js" / archivo)], check=True, capture_output=True)
         inicio = js.index("const sinTildes = ")
-        fin = js.index("export const porTitulo")
+        fin = js.index("const porTitulo")
         programa = js[inicio:fin].replace("export const", "const") + (
             'console.log(JSON.stringify(["Revisión de diseño", "Guía  de estilo 2", "Ñandú y pingüino"].map(slugDe)));')
         with tempfile.TemporaryDirectory() as t:

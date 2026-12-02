@@ -534,7 +534,7 @@ class PruebasPanelWeb(unittest.TestCase):
                       'contents: "write"', "target_name", "Only select repositories", "SOLO al repositorio", 'target: "_blank"'):
             self.assertIn(texto, github)
         self.assertIn("seccionGithub", (WEB / "js" / "vistas" / "conexiones.js").read_text(encoding="utf-8"))
-        self.assertIn("Respaldo en GitHub…", (WEB / "js" / "vistas" / "mis-sistemas.acciones.js").read_text(encoding="utf-8"))
+        self.assertIn("Respaldo en GitHub…", (WEB / "js" / "vistas" / "mis-sistemas.js").read_text(encoding="utf-8"))
         self.assertIn("interruptorGit", (WEB / "js" / "vistas" / "proyecto.js").read_text(encoding="utf-8"))
         self.assertIn("role=switch", (WEB / "estilos.css").read_text(encoding="utf-8"))
 
