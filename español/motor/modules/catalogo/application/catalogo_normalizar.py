@@ -99,11 +99,22 @@ def leer_archivo(pid: str, rel: str, raiz: Path | None = None) -> str:
     return _ruta_segura(pid, rel, raiz).read_text(encoding="utf-8")
 
 
-def abrir_archivo(pid: str, rel: str, raiz: Path | None = None) -> dict:
-    """Lo que el editor necesita para abrir un archivo: su texto, o si es binario, una vista de solo lectura
-    (tamaño y, para imágenes no muy grandes, los datos en base64). Ningún tipo de archivo se queda sin abrir."""
+def _ruta_en(carpeta_sistema: Path, rel: str) -> Path:
+    c = Path(carpeta_sistema).resolve()
+    destino = (c / rel).resolve()
+    if c not in destino.parents and destino != c:
+        raise ValueError(f"ruta fuera del sistema: {rel}")
+    if base.IGNORAR.search(rel) or rel == base.INTEGRIDAD:
+        raise ValueError(f"ruta reservada: {rel}")
+    if not destino.is_file():
+        raise FileNotFoundError(rel)
+    return destino
+
+
+def abrir_en(carpeta_sistema: Path, rel: str) -> dict:
+    """Igual que abrir_archivo, pero sobre una carpeta de sistema ya resuelta (catálogo o instalado)."""
     import base64
-    ruta = _ruta_segura(pid, rel, raiz)
+    ruta = _ruta_en(carpeta_sistema, rel)
     datos = ruta.read_bytes()
     if b"\x00" not in datos:
         try:
@@ -115,6 +126,32 @@ def abrir_archivo(pid: str, rel: str, raiz: Path | None = None) -> dict:
     if tipo.startswith("image/") and tipo != "image/svg+xml" and len(datos) <= MAX_VISTA_BINARIO:
         salida["datos"] = base64.b64encode(datos).decode("ascii")
     return salida
+
+
+def reloj_en(carpeta_sistema: Path) -> dict:
+    """mtimes de cada archivo del sistema: para el espejo en vivo del panel sin reenviar el contenido."""
+    c = Path(carpeta_sistema)
+    archivos_m = {}
+    for rel in base.archivos_del_sistema(c):
+        try:
+            archivos_m[rel] = (c / rel).stat().st_mtime_ns
+        except OSError:
+            continue
+    try:
+        raiz_mtime = c.stat().st_mtime_ns
+    except OSError:
+        raiz_mtime = 0
+    return {"archivos": archivos_m, "raiz_mtime": raiz_mtime}
+
+
+def reloj(pid: str, raiz: Path | None = None) -> dict:
+    return reloj_en(carpeta(pid, raiz))
+
+
+def abrir_archivo(pid: str, rel: str, raiz: Path | None = None) -> dict:
+    """Lo que el editor necesita para abrir un archivo: su texto, o si es binario, una vista de solo lectura
+    (tamaño y, para imágenes no muy grandes, los datos en base64). Ningún tipo de archivo se queda sin abrir."""
+    return abrir_en(carpeta(pid, raiz), rel)
 
 
 def guardar_archivo(pid: str, rel: str, contenido: str, raiz: Path | None = None) -> list[str]:

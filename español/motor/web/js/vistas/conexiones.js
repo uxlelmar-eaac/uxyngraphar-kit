@@ -1,26 +1,44 @@
-// Conexiones: tus agentes de IA, la IA del Creador y el respaldo en GitHub (github.js). Conectar un agente a un proyecto le da las instrucciones de
-// uxyngraphar y registra uxyngraphar como servidor MCP (solo lectura) para que consulte tus sistemas por sí mismo.
+// Agentes: franja de vínculos + workspace con editor en vivo del sistema de gobernanza.
 
-import { obtener, enviar, nombreDe } from "../api.js";
-import { h, vaciar, cabecera, boton, insignia, avisar, dialogo, elegirVarios, confirmar } from "../ui.js";
-import { seccionGithub } from "./github.js";
+import { obtener, enviar, nombreDe, catalogo } from "../api.js";
+import { h, vaciar, boton, avisar, dialogo, elegirVarios, icono } from "../ui.js";
+import {
+  montarWorkspace, leerContexto, guardarContexto, opcionesSistemas, parseValorSistema,
+} from "./agentes-vivo.js";
 
-export async function vista(params, { recargar }) {
-  const [datos, lista, cuenta, subs, github] = await Promise.all([
+const CLAVE_LATERAL = "uxyn-agentes-lateral-colapsado";
+
+export async function vista(params, { ir, recargar }) {
+  const [datos, lista, cat] = await Promise.all([
     obtener("/api/conexiones"),
     obtener("/api/proyectos"),
-    obtener("/api/cuenta").catch(() => null),
-    obtener("/api/ia/suscripciones").catch(() => null),
-    seccionGithub({ recargar }).catch((e) => h("div", { class: "banda mal", texto: `GitHub: ${e.message}` })),
+    catalogo(true).catch(() => []),
   ]);
   const existentes = lista.filter((p) => p.existe);
+  const ctx = leerContexto();
+  if (params.sistema) {
+    ctx.sistema = params.sistema.startsWith("local:") || params.sistema.startsWith("inst:")
+      ? params.sistema
+      : `local:${params.sistema}`;
+    if (params.repo) ctx.repo = params.repo;
+    guardarContexto(ctx);
+  }
+
+  let workspaceActivo = null;
+  const zonaIde = h("div", { class: "agentes-ide" });
+  const selProyecto = h("select", { "aria-label": "Proyecto", class: "agentes-sel" });
+  const selSistema = h("select", { "aria-label": "Sistema", class: "agentes-sel" });
 
   async function elegir(agente, accion) {
     const opciones = (accion === "desconectar" ? lista.filter((p) => agente.proyectos.includes(p.ruta)) : existentes)
       .map((p) => ({ valor: p.ruta, titulo: p.nombre || nombreDe(p.ruta), detalle: p.ruta }));
-    const marcados = accion === "desconectar" ? agente.proyectos : opciones.map((o) => o.valor).filter((r) => !agente.proyectos.includes(r));
+    const marcados = accion === "desconectar"
+      ? agente.proyectos
+      : opciones.map((o) => o.valor).filter((r) => !agente.proyectos.includes(r));
     if (!opciones.length) {
-      avisar(accion === "conectar" ? "Añade antes un proyecto en «Mis proyectos» e instala algún sistema." : "No está conectado a ningún proyecto.", "mal");
+      avisar(accion === "conectar"
+        ? "Añade antes un proyecto en Proyectos e instala algún sistema."
+        : "No está conectado a ningún proyecto.", "mal");
       return;
     }
     const sel = elegirVarios(opciones, marcados);
@@ -28,165 +46,152 @@ export async function vista(params, { recargar }) {
       titulo: `${accion === "conectar" ? "Conectar" : "Desconectar"} ${agente.nombre}`,
       contenido: h("div", { class: "pila" },
         h("p", { class: "tenue", texto: accion === "conectar"
-          ? `En cada proyecto se añaden las instrucciones de uxyngraphar a ${agente.instrucciones}` + (agente.mcp ? " y se registra uxyngraphar como servidor MCP para este agente." : ".")
-          : "Se quita la entrada de uxyngraphar de su configuración. Tus sistemas y tu trabajo no se tocan." }),
+          ? `Se añaden las instrucciones de uxyngraphar a ${agente.instrucciones}` + (agente.mcp ? " y el MCP." : ".")
+          : "Se quita uxyngraphar de su configuración. Tus sistemas no se tocan." }),
         sel.nodo),
-      acciones: [{ texto: accion === "conectar" ? "Conectar" : "Desconectar", clase: accion === "conectar" ? "primario" : "peligro", accion: () => sel.valores() }],
+      acciones: [{
+        texto: accion === "conectar" ? "Conectar" : "Desconectar",
+        clase: accion === "conectar" ? "primario" : "peligro",
+        accion: () => sel.valores(),
+      }],
     });
     if (!elegidos?.length) return;
     await enviar(`/api/conexiones/${accion}`, { agente: agente.id, proyectos: elegidos });
-    avisar(`${agente.nombre}: ${accion === "conectar" ? "conectado" : "desconectado"} (${elegidos.length})`);
+    avisar(`${agente.nombre}: ${accion === "conectar" ? "conectado" : "desconectado"}`);
     recargar();
   }
 
-  const tarjetaAgente = (a) => h("div", { class: "tarjeta tarjeta-item" },
-    h("div", { class: "fila separada" }, h("h3", { texto: a.nombre }),
-      a.detectado ? insignia("en este equipo", "bien") : insignia("no detectado")),
-    h("p", { class: "tenue", texto: a.proyectos.length
-      ? `Conectado en: ${a.proyectos.map(nombreDe).join(", ")}`
-      : "Aún no está conectado a ningún proyecto." }),
-    h("ul", { class: "detalles-conexion" },
-      h("li", { texto: `Instrucciones: ${a.instrucciones}` }),
-      h("li", { texto: a.mcp ? "Consulta tus sistemas con MCP: sí" : "MCP: configúralo a mano (abajo)" })),
-    h("div", { class: "acciones" },
-      boton("Conectar", () => elegir(a, "conectar"), { clase: "primario pequeno", icono: "mas" }),
-      a.proyectos.length ? boton("Desconectar", () => elegir(a, "desconectar"), { clase: "pequeno" }) : null));
-
-  function abrirUrl(url) {
-    if (url) window.open(url, "_blank", "noopener,noreferrer");
+  function chipAgente(a) {
+    const conectado = a.proyectos.length > 0;
+    const estado = !a.detectado ? "ausente" : (conectado ? "conectado" : "listo");
+    return h("div", {
+      class: `agentes-chip ${estado}`,
+      role: "listitem",
+    },
+      h("div", { class: "agentes-chip-fila" },
+        h("span", { class: "agentes-chip-punto", "aria-hidden": "true" }),
+        h("strong", { class: "agentes-chip-nombre", texto: a.nombre })),
+      h("p", { class: "tenue agentes-chip-detalle", texto: conectado
+        ? a.proyectos.map(nombreDe).join(", ")
+        : (a.detectado ? "Sin proyectos" : "No detectado") }),
+      h("div", { class: "agentes-chip-acciones" },
+        boton("Conectar", () => elegir(a, "conectar"), { clase: "pequeno primario" }),
+        conectado ? boton("Quitar", () => elegir(a, "desconectar"), { clase: "pequeno" }) : null));
   }
 
-  async function iniciarSesionCli(s) {
-    let estado;
+  let colapsado = false;
+  try { colapsado = localStorage.getItem(CLAVE_LATERAL) === "1"; } catch { /* */ }
+  let raiz;
+
+  const btnPlegar = h("button", {
+    type: "button",
+    class: "boton pequeno fantasma agentes-lateral-plegar",
+    title: "Ocultar agentes",
+    "aria-expanded": "true",
+    "aria-controls": "agentes-lateral",
+  }, icono("plegar"));
+
+  const btnMostrar = h("button", {
+    type: "button",
+    class: "boton pequeno agentes-mostrar",
+    title: "Mostrar agentes",
+    "aria-expanded": "false",
+    "aria-controls": "agentes-lateral",
+  }, icono("conexiones"), h("span", { texto: "Agentes" }));
+
+  function aplicarLateral(si) {
+    colapsado = si;
+    raiz?.classList.toggle("lateral-colapsado", si);
+    btnPlegar.setAttribute("aria-expanded", String(!si));
+    btnMostrar.setAttribute("aria-expanded", String(!si));
+    try { localStorage.setItem(CLAVE_LATERAL, si ? "1" : "0"); } catch { /* */ }
+  }
+  btnPlegar.addEventListener("click", () => aplicarLateral(true));
+  btnMostrar.addEventListener("click", () => aplicarLateral(false));
+
+  vaciar(selProyecto,
+    h("option", { value: "", texto: "Solo equipo (catálogo local)" }),
+    ...existentes.map((p) => h("option", {
+      value: p.ruta,
+      texto: p.nombre || nombreDe(p.ruta),
+      selected: ctx.repo === p.ruta,
+    })));
+
+  async function refrescarSistemas() {
+    const repo = selProyecto.value || "";
+    const opts = await opcionesSistemas(repo, lista, cat);
+    const preferido = ctx.sistema;
+    vaciar(selSistema,
+      h("option", { value: "", texto: opts.length ? "Elegir sistema…" : "No hay sistemas" }),
+      ...opts.map((o) => h("option", {
+        value: o.valor,
+        texto: `${o.titulo} · ${o.detalle}`,
+        selected: o.valor === preferido || (!preferido && false),
+      })));
+    if (preferido && ![...selSistema.options].some((o) => o.value === preferido)) {
+      selSistema.value = "";
+    } else if (preferido) {
+      selSistema.value = preferido;
+    }
+  }
+
+  async function montarIde() {
+    workspaceActivo?.parar?.();
+    workspaceActivo = null;
+    const repo = selProyecto.value || "";
+    const valor = selSistema.value || "";
+    guardarContexto({ repo, sistema: valor });
+    const { modo, id, repo: repoSis } = parseValorSistema(valor);
+    vaciar(zonaIde, h("p", { class: "tenue", texto: "Cargando…" }));
     try {
-      estado = await enviar("/api/ia/suscripciones/iniciar", { proveedor: s.proveedor });
+      const ws = await montarWorkspace({
+        repo: modo === "instalado" ? (repoSis || repo) : "",
+        sistemaId: id,
+        modo: modo || (id ? "local" : ""),
+        ir,
+      });
+      workspaceActivo = ws;
+      vaciar(zonaIde, ws.nodo);
     } catch (e) {
-      avisar(e?.message || `No se pudo iniciar sesión en ${s.nombre}`, "mal");
-      return;
-    }
-    const contenedor = h("div", { class: "pila" });
-    let vivo = true;
-    let temporizador = null;
-
-    function pintar(est) {
-      const nodos = [];
-      if (est.estado === "listo") {
-        nodos.push(h("div", { class: "banda acento", style: "display:block" },
-          h("strong", { texto: "Sesión iniciada. " }), `Ya puedes elegir ${s.nombre} en «Creador de sistemas».`));
-      } else if (est.estado === "error") {
-        nodos.push(h("div", { class: "banda aviso", style: "display:block" },
-          h("strong", { texto: "No se completó el inicio de sesión: " }),
-          est.error || `prueba a ejecutar «${s.iniciar_sesion}» en una terminal.`));
-      } else {
-        nodos.push(h("p", { class: "tenue", texto: est.url
-          ? "Se abrió la página del proveedor en tu navegador. Completa el inicio de sesión allí y vuelve aquí."
-          : `Esperando enlace de inicio de sesión de ${s.nombre}…` }));
-      }
-      if (est.codigo) {
-        nodos.push(h("div", { class: "banda acento fila separada" },
-          h("span", {}, "Código: ", h("strong", { style: "font-size:1.15em;letter-spacing:0.08em", texto: est.codigo })),
-          boton("Copiar código", async () => { await navigator.clipboard.writeText(est.codigo); avisar("Código copiado"); }, { clase: "pequeno" })));
-      }
-      if (est.url) {
-        nodos.push(h("div", { class: "acciones" },
-          boton("Abrir página de inicio de sesión", () => abrirUrl(est.url), { clase: "primario pequeno" }),
-          boton("Copiar enlace", async () => { await navigator.clipboard.writeText(est.url); avisar("Enlace copiado"); }, { clase: "pequeno" })));
-      }
-      if (est.salida?.length) {
-        nodos.push(h("pre", { class: "informe", texto: est.salida.join("\n") }));
-      }
-      vaciar(contenedor, nodos);
-    }
-
-    pintar(estado);
-    if (estado.estado === "listo") avisar(`${s.nombre}: sesión iniciada`, "bien");
-
-    const sondear = async () => {
-      if (!vivo || estado.estado !== "en_curso") return;
-      try {
-        estado = await obtener(`/api/ia/suscripciones/estado?id=${encodeURIComponent(estado.id)}`);
-        if (!vivo) return;
-        pintar(estado);
-        if (estado.estado === "listo") {
-          avisar(`${s.nombre}: sesión iniciada`, "bien");
-          return;
-        }
-        if (estado.estado === "en_curso") temporizador = setTimeout(sondear, 1200);
-      } catch {
-        if (vivo) temporizador = setTimeout(sondear, 2000);
-      }
-    };
-    if (estado.estado === "en_curso") temporizador = setTimeout(sondear, 1000);
-
-    await dialogo({
-      titulo: `Iniciar sesión en ${s.nombre}`,
-      contenido: contenedor,
-      cancelar: "Cerrar",
-      acciones: s.url_claves ? [{ texto: "Abrir página de claves", clase: "pequeno", accion: () => { abrirUrl(s.url_claves); return false; } }] : [],
-    });
-    vivo = false;
-    if (temporizador) clearTimeout(temporizador);
-    if (estado.estado === "en_curso") {
-      enviar("/api/ia/suscripciones/cancelar", { id: estado.id }).catch(() => {});
+      vaciar(zonaIde, h("div", { class: "banda mal", texto: e.message || String(e) }));
     }
   }
 
-  // Suscripciones en este equipo (ADR 0014): la CLI oficial de cada proveedor responde con tu sesión.
-  const tarjetaSuscripcion = (s) => h("div", { class: "tarjeta tarjeta-item" },
-    h("div", { class: "fila separada" }, h("h3", { texto: s.nombre }),
-      h("div", { class: "fila" },
-        insignia(`riesgo ${s.riesgo}`, s.riesgo === "bajo" ? "bien" : "nota"),
-        s.instalada ? insignia("en este equipo", "bien") : insignia("no instalada"))),
-    h("p", { class: "tenue", texto: s.planes }),
-    h("div", { class: s.riesgo === "bajo" ? "banda acento" : "banda aviso", style: "display:block" },
-      h("strong", { texto: s.riesgo === "bajo" ? "Cómo funciona: " : "Antes de usar tu suscripción: " }), s.aviso),
-    h("p", { class: "tenue", texto: `Comando de sesión: ${s.iniciar_sesion}` }),
-    h("div", { class: "acciones" },
-      s.instalada
-        ? boton("Iniciar sesión", () => iniciarSesionCli(s), { clase: "primario pequeno" })
-        : (s.url_instalar ? boton("Instalar CLI", () => abrirUrl(s.url_instalar), { clase: "primario pequeno" }) : null),
-      s.url_claves ? boton("Abrir clave en la web", () => abrirUrl(s.url_claves), { clase: "pequeno" }) : null,
-      boton("Copiar comando", async () => { await navigator.clipboard.writeText(s.iniciar_sesion.split("  ")[0]); avisar("Copiado"); }, { clase: "pequeno fantasma" })));
+  selProyecto.addEventListener("change", async () => {
+    ctx.repo = selProyecto.value;
+    ctx.sistema = "";
+    guardarContexto(ctx);
+    await refrescarSistemas();
+    await montarIde();
+  });
+  selSistema.addEventListener("change", () => montarIde());
 
-  const tarjetaWeb = (w) => h("div", { class: "tarjeta tarjeta-item" },
-    h("div", { class: "fila separada" }, h("h3", { texto: w.nombre }),
-      insignia(`riesgo ${w.riesgo}`, w.riesgo === "bajo" ? "bien" : "nota")),
-    h("p", { class: "tenue", texto: w.planes }),
-    h("div", { class: w.riesgo === "bajo" ? "banda acento" : "banda aviso", style: "display:block" },
-      h("strong", { texto: "Cómo funciona: " }), w.aviso),
-    h("div", { class: "acciones" },
-      boton("Abrir clave en la web", () => abrirUrl(w.url_claves), { clase: "primario pequeno" }),
-      subs?.url_cuenta_ia ? boton("Pegar en mi cuenta", () => abrirUrl(subs.url_cuenta_ia), { clase: "pequeno" }) : null));
+  await refrescarSistemas();
 
-  const seccionSuscripciones = subs ? h("div", { class: "pila" },
-    h("h2", { texto: "Tus suscripciones de IA" }),
-    h("p", { class: "tenue", texto: "Inicia sesión con un botón en las CLI instaladas en tu equipo, o abre directamente la página web del proveedor para obtener tu clave y pegarla en tu cuenta." }),
-    h("div", { class: "rejilla" }, subs.disponibles.map(tarjetaSuscripcion)),
-    subs.web?.length ? h("h3", { texto: "Planes y suscripciones por clave en la web" }) : null,
-    subs.web?.length ? h("div", { class: "rejilla" }, subs.web.map(tarjetaWeb)) : null,
-    subs.no_permitidas.map((n) => h("div", { class: "banda aviso", style: "display:block" },
-      h("strong", { texto: `${n.nombre}: no disponible. ` }), n.motivo)),
-    h("p", { class: "tenue", texto: `Términos revisados el ${subs.revisado}.` })) : null;
+  const contexto = h("div", { class: "agentes-contexto" },
+    h("label", { class: "agentes-label" }, h("span", { texto: "Proyecto" }), selProyecto),
+    h("label", { class: "agentes-label" }, h("span", { texto: "Sistema" }), selSistema),
+    btnMostrar);
 
-  const detectados = datos.agentes.filter((a) => a.detectado);
-  const otros = datos.agentes.filter((a) => !a.detectado);
-  const manual = JSON.stringify({ mcpServers: { uxyngraphar: datos.mcp_manual } }, null, 2);
+  const principal = h("div", { class: "agentes-principal" }, contexto, zonaIde);
 
-  return h("div", {},
-    cabecera("Agentes", "Conecta Claude Code, Cursor, Codex y otros con tus proyectos: instrucciones + MCP (integridad incluida). uxyn (chat) está en la web."),
-    h("div", { class: "banda acento" },
-      h("span", { texto: "Este kit es la herramienta de tus agentes locales. El chat uxyn vive en " }),
-      h("a", { href: "https://app.uxyngraphar.com", target: "_blank", rel: "noopener noreferrer", texto: "app.uxyngraphar.com" }),
-      h("span", { texto: cuenta?.tipo === "sesion" ? ` · sesión ${cuenta.usuario || "activa"}` : " · sin sesión de cuenta (opcional para Mercado/borradores)" })),
-    h("h2", { texto: "Tus agentes" }),
-    detectados.length ? h("div", { class: "rejilla" }, detectados.map(tarjetaAgente))
-      : h("p", { class: "tenue", texto: "No encontré agentes instalados en este equipo. Puedes conectarlos igualmente:" }),
-    otros.length ? h("details", { class: "tarjeta" }, h("summary", { texto: `Otros agentes (${otros.length})` }),
-      h("div", { class: "rejilla", style: "margin-top:12px" }, otros.map(tarjetaAgente))) : null,
-    h("details", { class: "tarjeta", open: true }, h("summary", { texto: "Configurar MCP a mano (Grok y cualquier agente)" }),
-      h("p", { class: "tenue", texto: "Si tu agente admite servidores MCP (p. ej. Grok sin conector automático), añade esta entrada. Solo lectura + núcleo: buscar, listar, verificar integridad, leer sistemas íntegros, flujo, permisos, estado y alertas." }),
-      h("pre", { class: "informe", texto: manual }),
-      boton("Copiar", async () => { await navigator.clipboard.writeText(manual); avisar("Copiado"); }, { clase: "pequeno" })),
-    github,
-    seccionSuscripciones);
+  const lateral = h("aside", {
+    id: "agentes-lateral",
+    class: "agentes-lateral",
+    "aria-label": "Agentes vinculados",
+  },
+    h("div", { class: "agentes-lateral-cabeza" },
+      h("span", { class: "agentes-lateral-titulo", texto: "Agentes" }),
+      btnPlegar),
+    h("div", { class: "agentes-chips", role: "list", "aria-label": "Agentes" },
+      ...datos.agentes.map(chipAgente)));
+
+  raiz = h("div", { class: `agentes-workspace${colapsado ? " lateral-colapsado" : ""}` },
+    principal, lateral);
+
+  // Al salir de la vista, app.js vacía main; el poll se corta con isConnected.
+  raiz.addEventListener("DOMNodeRemovedFromDocument", () => workspaceActivo?.parar?.(), { once: true });
+
+  await montarIde();
+  return raiz;
 }

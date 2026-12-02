@@ -21,7 +21,7 @@ function abrirDiferencias(rel, antes, despues, titulo = "Sugerencia") {
 
 function activar(p) {
     if (s.activa !== p) s.guardarEstadoActiva();
-    activa = p;
+    s.activa = p;
     s.mostrarActiva();
     s.pintarPestanas();
     s.pintarArbol();
@@ -30,7 +30,7 @@ function activar(p) {
 
 function mostrarActiva() {
     const p = s.activa && s.pestanas.includes(s.activa) ? s.activa : null;
-    if (!p) activa = null;
+    if (!p) s.activa = null;
     s.vacio.hidden = Boolean(p);
     s.editor.nodo.hidden = p?.tipo !== "archivo";
     s.zonaDiff.hidden = p?.tipo !== "diff";
@@ -78,7 +78,7 @@ function quitarPestana(p) {
     const i = s.pestanas.indexOf(p);
     if (i < 0) return;
     s.pestanas.splice(i, 1);
-    if (s.activa === p) activa = s.pestanas[Math.min(i, s.pestanas.length - 1)] || null;
+    if (s.activa === p) s.activa = s.pestanas[Math.min(i, s.pestanas.length - 1)] || null;
   }
   s.quitarPestana = quitarPestana;
 
@@ -160,7 +160,7 @@ function aplicarPrevia() {
 async function refrescarErrores(validacion) {
     let p = null;
     try { p = await obtener("/api/catalogo/pendientes", { id: s.id }); } catch { p = { errores: validacion || [], marcadores: [] }; }
-    errores = erroresPorArchivo(p, s.rutas);
+    s.errores = erroresPorArchivo(p, s.rutas);
     const total = [...s.errores.mapa.values()].reduce((s, l) => s + l.length, 0) + s.errores.generales.length;
     vaciar(s.problemas,
       h("summary", {}, total ? `Problemas (${total})` : "Sin problemas de validación"),

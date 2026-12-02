@@ -74,8 +74,12 @@ GET = {
     # catálogo
     "/api/catalogo": lambda d: catalogo.listar(),
     "/api/catalogo/archivos": lambda d: catalogo.archivos(_campo(d, "id")),
+    "/api/catalogo/reloj": lambda d: catalogo.reloj(_campo(d, "id")),
     "/api/anotaciones": lambda d: __import__("anotaciones").listar(_campo(d, "id", str)),
     "/api/catalogo/archivo": lambda d: catalogo.abrir_archivo(_campo(d, "id"), _campo(d, "rel")),
+    "/api/repo/sistema/archivos": lambda d: _sistema_instalado_archivos(d),
+    "/api/repo/sistema/archivo": lambda d: _sistema_instalado_abrir(d),
+    "/api/repo/sistema/reloj": lambda d: _sistema_instalado_reloj(d),
     "/api/creador/borrador": lambda d: _borrador_web(_campo(d, "slug", str)),
     "/api/catalogo/completitud": lambda d: catalogo.completitud(_campo(d, "id")),
     "/api/catalogo/pendientes": lambda d: generador.pendientes(_campo(d, "id")),
@@ -251,3 +255,27 @@ POST = {
     "/api/herramienta/path": lambda d: herramienta.agregar_path(),
     "/api/accesos": lambda d: herramienta.cambiar_accesos(list(d.get("tipos") or [])),
 }
+
+
+def _carpeta_sistema_instalado(d: dict):
+    """Carpeta de un sistema ya instalado en el proyecto (solo lectura en el panel de Agentes)."""
+    import especificacion as esp
+    raiz = _raiz(d)
+    pid = _campo(d, "id", str)
+    c = raiz / esp.base.CARPETA_SISTEMAS_DE_GOBERNANZA / pid
+    if not c.is_dir() or not esp.base.tiene_manifiesto(c):
+        raise FileNotFoundError(f"«{pid}» no está instalado en {raiz}")
+    return c
+
+
+def _sistema_instalado_archivos(d: dict) -> list[str]:
+    import especificacion as esp
+    return esp.base.archivos_del_sistema(_carpeta_sistema_instalado(d))
+
+
+def _sistema_instalado_abrir(d: dict) -> dict:
+    return catalogo.abrir_en(_carpeta_sistema_instalado(d), _campo(d, "rel"))
+
+
+def _sistema_instalado_reloj(d: dict) -> dict:
+    return catalogo.reloj_en(_carpeta_sistema_instalado(d))

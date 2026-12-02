@@ -156,7 +156,7 @@ export async function dialogoGithubSistema(id, titulo) {
       h("div", { class: "banda acento", style: "display:block" }, propio
         ? "Este sistema usa su propio repositorio."
         : c.general ? `Ahora se respalda con la configuración general (${c.general.repo}). Rellena esto para darle su propio repositorio.`
-          : "Aún no tienes respaldo general (Conexiones › GitHub). Puedes darle a este sistema su propio repositorio aquí."),
+          : "Aún no tienes respaldo general (Cuenta › GitHub). Puedes darle a este sistema su propio repositorio aquí."),
       formularioGithub({ destino: id, cfg: propio ? { ...propio } : null, estado: propio?.estado, frecuencias: c.frecuencias, alCambiar: pintar }));
   };
   await pintar();

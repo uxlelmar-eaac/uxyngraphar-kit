@@ -17,7 +17,7 @@ const haySinGuardar = () => s.pestanas.some(s.sucia);
   s.haySinGuardar = haySinGuardar;
 
 async function cargarLista() {
-    rutas = await obtener("/api/catalogo/archivos", { id: s.id });
+    s.rutas = await obtener("/api/catalogo/archivos", { id: s.id });
     for (const v of [...s.virtuales]) if (s.rutas.some((r) => r.startsWith(`${v}/`))) s.virtuales.delete(v);
   }
   s.cargarLista = cargarLista;

@@ -1,8 +1,10 @@
-// Cuenta: hub de sesión, herramienta y logs (1.7.0: Agentes es sección propia del menú).
+// Cuenta: sesión, herramienta, GitHub, suscripciones IA, borradores y logs.
 
 import { h, cabecera, boton, icono } from "../ui.js";
 import { panelLogs } from "./logs-ui.js";
 import { tarjetaCreador } from "./creador.js";
+import { seccionGithub } from "./github.js";
+import { seccionSuscripciones } from "./suscripciones-ia.js";
 
 function tarjetaCuenta(titulo, iconoNombre, texto, accion) {
   return h("div", { class: "tarjeta tarjeta-item tarjeta-acceso" },
@@ -11,7 +13,7 @@ function tarjetaCuenta(titulo, iconoNombre, texto, accion) {
     h("div", { class: "acciones" }, boton("Abrir", accion, { clase: "pequeno", icono: "flecha" })));
 }
 
-export async function vista(params, { ir }) {
+export async function vista(params, { ir, recargar }) {
   const pestana = params.pestana || "inicio";
 
   if (pestana === "logs") {
@@ -29,11 +31,30 @@ export async function vista(params, { ir }) {
       await tarjetaCreador({ alTraer: async (r, slug) => ir("creador", { id: r?.slug || r?.id || slug }) }));
   }
 
+  if (pestana === "github") {
+    const github = await seccionGithub({ recargar: () => ir("cuenta", { pestana: "github" }) })
+      .catch((e) => h("div", { class: "banda mal", texto: `GitHub: ${e.message}` }));
+    return h("div", {},
+      cabecera("GitHub", "Respaldo de sistemas y flujos.",
+        boton("Volver a Cuenta", () => ir("cuenta"), { clase: "pequeno fantasma" })),
+      github);
+  }
+
+  if (pestana === "suscripciones") {
+    const subs = await seccionSuscripciones();
+    return h("div", {},
+      cabecera("Suscripciones de IA", "CLI en el equipo y claves en la cuenta web.",
+        boton("Volver a Cuenta", () => ir("cuenta"), { clase: "pequeno fantasma" })),
+      subs || h("p", { class: "tenue", texto: "No se pudo cargar el listado de suscripciones." }));
+  }
+
   return h("div", {},
-    cabecera("Cuenta", "Sesión, herramienta, borradores web y registro. Los agentes locales están en Agentes."),
+    cabecera("Cuenta", "Sesión, respaldos, suscripciones y registro. Los agentes locales están en Agentes."),
     h("div", { class: "rejilla" },
       tarjetaCuenta("Herramienta y sesión", "herramienta", "Versión, actualizar, reparar y cerrar sesión.", () => ir("herramienta")),
-      tarjetaCuenta("Agentes", "conexiones", "Conectar Claude, Cursor, Codex… y MCP.", () => ir("conexiones")),
+      tarjetaCuenta("Agentes", "conexiones", "Barra de vínculos y editor en vivo del sistema.", () => ir("conexiones")),
+      tarjetaCuenta("GitHub", "subir", "Respaldo automático de sistemas y flujos.", () => ir("cuenta", { pestana: "github" })),
+      tarjetaCuenta("Suscripciones de IA", "creador", "CLI oficiales y claves en la cuenta web.", () => ir("cuenta", { pestana: "suscripciones" })),
       tarjetaCuenta("Borradores web", "subir", "Traer o subir borradores sincronizados con la cuenta.", () => ir("cuenta", { pestana: "borradores" })),
       tarjetaCuenta("Logs", "lista", "Eventos del panel y errores.", () => ir("cuenta", { pestana: "logs" }))));
 }

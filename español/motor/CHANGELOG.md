@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.7.3
+
+- **Agentes (workspace)**: sección con barra lateral derecha colapsable (vínculos a Claude, Cursor, Codex…),
+  selector proyecto/sistema y editor en vivo del sistema de gobernanza. Sistemas instalados: solo lectura;
+  locales: edición completa con espejo de cambios en disco. GitHub y suscripciones de IA pasan a Cuenta.
+- **API**: `/api/catalogo/reloj`, `/api/repo/sistema/{archivos,archivo,reloj}` para el espejo en vivo.
+- **IDE**: corrige `rutas` / `errores` / `activa` no definidos al abrir el explorador de archivos.
+
 ## 1.7.2
 
 - **CI / publicar**: corrige lint (ruff E731/S110) que impedía publicar 1.7.0 y 1.7.1; sin cambio de comportamiento.

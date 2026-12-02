@@ -158,5 +158,5 @@ IMAGENES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".
             ".svg": "image/svg+xml", ".ico": "image/x-icon", ".bmp": "image/bmp"}
 NOTA_POR_DEFECTO = "Describe aquí qué cambió en esta versión."
 
-from .catalogo_normalizar import normalizar_extensiones, indice_sistema, declarar_extension, completitud, _ruta_segura, archivos, leer_archivo, abrir_archivo, guardar_archivo, borrar_archivo, _protegido, renombrar_archivo, borrar_carpeta_de_sistema, anotar_version, versionar, sincronizar_comun, construir  # noqa: E402
+from .catalogo_normalizar import normalizar_extensiones, indice_sistema, declarar_extension, completitud, _ruta_segura, archivos, leer_archivo, abrir_archivo, abrir_en, reloj, reloj_en, guardar_archivo, borrar_archivo, _protegido, renombrar_archivo, borrar_carpeta_de_sistema, anotar_version, versionar, sincronizar_comun, construir  # noqa: E402
 

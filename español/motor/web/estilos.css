@@ -1363,3 +1363,82 @@ mark.marca.destacada, .revision-nota.destacada { outline: 2px solid var(--acento
   .revision-arbol, .revision-notas { max-height: 40vh; }
   .revision-centro { min-height: 60vh; }
 }
+
+/* Agentes workspace: editor + sidebar derecha (oculta del todo al colapsar) */
+main:has(.agentes-workspace) { max-width: none; padding: 12px 12px 12px 16px; }
+.agentes-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 0;
+  min-height: calc(100vh - 40px);
+}
+.agentes-workspace.lateral-colapsado { grid-template-columns: minmax(0, 1fr); }
+.agentes-workspace.lateral-colapsado .agentes-lateral { display: none; }
+.agentes-mostrar { display: none; margin-left: auto; flex: none; gap: 6px; }
+.agentes-workspace.lateral-colapsado .agentes-mostrar { display: inline-flex; align-items: center; }
+.agentes-mostrar svg { width: 16px; height: 16px; }
+.agentes-principal { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-right: 12px; }
+.agentes-workspace.lateral-colapsado .agentes-principal { padding-right: 0; }
+.agentes-lateral {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  border-left: 1px solid var(--borde); padding: 0 0 0 12px; background: var(--superficie-2);
+}
+.agentes-lateral-cabeza {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 36px;
+}
+.agentes-lateral-titulo { font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
+.agentes-lateral-plegar { width: 32px; height: 32px; min-width: 32px; padding: 0; flex: none; }
+.agentes-lateral-plegar svg { width: 16px; height: 16px; }
+.agentes-chips {
+  display: flex; flex-direction: column; gap: 10px;
+  overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0;
+  padding: 0 2px 12px 0;
+}
+.agentes-chip {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--borde); border-radius: var(--radio);
+  background: var(--superficie); min-width: 0;
+}
+.agentes-chip.conectado { border-color: color-mix(in srgb, var(--bien) 45%, var(--borde)); background: color-mix(in srgb, var(--bien) 7%, var(--superficie)); }
+.agentes-chip.ausente { opacity: 0.78; }
+.agentes-chip-fila { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.agentes-chip-punto {
+  width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: var(--tenue);
+}
+.agentes-chip.listo .agentes-chip-punto { background: var(--acento); }
+.agentes-chip.conectado .agentes-chip-punto { background: var(--bien); }
+.agentes-chip.ausente .agentes-chip-punto { background: var(--tenue); }
+.agentes-chip-nombre {
+  flex: 1; min-width: 0; font-size: var(--font-size-sm);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.agentes-chip-detalle { margin: 0; font-size: var(--font-size-xs); line-height: 1.35; }
+.agentes-chip-acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+.agentes-contexto {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  padding: 0 0 8px; border-bottom: 1px solid var(--borde);
+}
+.agentes-label {
+  display: flex; flex-direction: row; align-items: center; gap: 8px;
+  min-width: min(100%, 240px); flex: 1 1 220px;
+  font-size: var(--font-size-xs); color: var(--tenue);
+}
+.agentes-label > span { flex: none; min-width: 4.5rem; }
+.agentes-sel { flex: 1; min-width: 0; width: auto; }
+.agentes-ide { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.agentes-vivo { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
+.agentes-vivo-cuerpo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.agentes-vivo-cuerpo > .ide { flex: 1; min-height: min(62vh, 580px); }
+.agentes-conflicto:empty, .agentes-conflicto[hidden] { display: none; }
+.agentes-protegido { flex-wrap: wrap; gap: 8px; }
+.agentes-vacio { padding: 32px 16px; text-align: center; }
+.agentes-ro { min-height: min(62vh, 580px); }
+.agentes-ro-doc { margin: 0; padding: 16px; overflow: auto; flex: 1; font-family: var(--font-mono); font-size: var(--font-size-sm); white-space: pre-wrap; }
+@media (max-width: 860px) {
+  .agentes-workspace { grid-template-columns: minmax(0, 1fr); }
+  .agentes-lateral { border-left: 0; border-top: 1px solid var(--borde); padding: 10px 0 0; max-height: 46vh; order: 2; }
+  .agentes-principal { padding-right: 0; order: 1; }
+}
