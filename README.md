@@ -61,7 +61,7 @@ Los sistemas que ya no trabajas se pueden **archivar** (menú «…» en el Tall
 
 En el Taller, los archivos de cada sistema se ven como en un editor de código: árbol con carpetas (crear, renombrar, mover y borrar), pestañas, resaltado de Markdown, JSON, Python, YAML y shell, números de línea, buscar y reemplazar (Ctrl+F / Ctrl+H), Ctrl+S, aviso de cambios sin guardar, vista previa de Markdown, «Ampliar» para usar toda la ventana y los errores de validación por archivo y línea. Las sugerencias de uxyn («Por revisar») se abren como diferencias en el editor y nunca bloquean: se aceptan, corrigen o descartan una a una o todas a la vez, y si un archivo cambió después de la sugerencia se elige entre aceptarla igualmente, aceptar solo lo que no choca o descartarla.
 
-Al desinstalar, el trabajo de cada proyecto (`uxyngraphar/trabajo/`) se conserva salvo que pidas borrarlo (`--con-trabajo`). Sin terminal: `uxyngraphar desinstalar --alcance todo|herramienta|proyectos|accesos [--proyectos RUTA,RUTA] [--con-trabajo] [--con-catalogo] [--simular] --si`.
+Al desinstalar, el trabajo de cada proyecto (`.uxyngraphar/trabajo/`) se conserva salvo que pidas borrarlo (`--con-trabajo`). Sin terminal: `uxyngraphar desinstalar --alcance todo|herramienta|proyectos|accesos [--proyectos RUTA,RUTA] [--con-trabajo] [--con-catalogo] [--simular] --si`.
 
 ## Para quien contribuye
 

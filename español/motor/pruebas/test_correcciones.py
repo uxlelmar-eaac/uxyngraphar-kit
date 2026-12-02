@@ -175,7 +175,7 @@ class TestHerramienta(Entorno):
 
         def actualizar(raiz, *a, **k):
             if Path(raiz).name == "b":
-                raise PermissionError(13, "Permiso denegado", str(raiz / "uxyngraphar" / "sistemas-de-gobernanza"))
+                raise PermissionError(13, "Permiso denegado", str(raiz / ".uxyngraphar" / "sistemas-de-gobernanza"))
             return real(raiz, *a, **k)
 
         with mock.patch.object(repo, "actualizar", side_effect=actualizar) as llamado:
@@ -198,7 +198,7 @@ class TestAjustesClaude(Entorno):
             repo.instalar(app, ["pruebas-demo"])
         self.assertIn("no es JSON válido (línea 2)", str(ctx.exception))
         self.assertEqual(ruta.read_text(encoding="utf-8"), malo)
-        self.assertFalse((app / "uxyngraphar").exists(), "la transacción deja el proyecto como estaba")
+        self.assertFalse((app / ".uxyngraphar").exists(), "la transacción deja el proyecto como estaba")
         ruta.write_text('["no es un objeto"]', encoding="utf-8")
         with self.assertRaises(ValueError):
             repo.instalar(app, ["pruebas-demo"])
@@ -279,12 +279,12 @@ class TestApi(ConServidor):
     def test_acciones_destructivas_piden_confirmar(self):   # C-11
         self.pedir("/api/proyectos/agregar", {"rutas": [str(self.app)]})
         self.pedir("/api/repo/instalar", {"repo": str(self.app), "ids": ["pruebas-demo"]})
-        (self.app / "uxyngraphar" / "trabajo" / "pruebas-demo" / "mio.md").write_text("mío\n", encoding="utf-8")
+        (self.app / ".uxyngraphar" / "trabajo" / "pruebas-demo" / "mio.md").write_text("mío\n", encoding="utf-8")
         for ruta, datos in (("/api/repo/desinstalar", {"con_trabajo": True}), ("/api/repo/quitar", {"id": "pruebas-demo", "con_trabajo": True})):
             codigo, mensaje = self.error(ruta, {"repo": str(self.app), **datos})
             self.assertEqual(codigo, 400, ruta)
             self.assertIn("confirmar", mensaje)
-        self.assertTrue((self.app / "uxyngraphar" / "trabajo" / "pruebas-demo" / "mio.md").is_file())
+        self.assertTrue((self.app / ".uxyngraphar" / "trabajo" / "pruebas-demo" / "mio.md").is_file())
         self.pedir("/api/repo/desinstalar", {"repo": str(self.app), "con_trabajo": True, "confirmar": "app"})
         self.assertFalse((self.app / "uxyngraphar").exists())
 
@@ -429,7 +429,7 @@ class TestClaudeMd(Entorno):
             with self.assertRaises(RuntimeError):
                 repo.instalar(app, ["pruebas-demo"])
         self.assertEqual((app / "CLAUDE.md").read_text(encoding="utf-8"), "propio\n")
-        self.assertFalse((app / "uxyngraphar").exists(), "tampoco queda la carpeta de trabajo vacía (C-40)")
+        self.assertFalse((app / ".uxyngraphar").exists(), "tampoco queda la carpeta de trabajo vacía (C-40)")
 
 
 class TestNormaDelCatalogo(unittest.TestCase):

@@ -147,7 +147,7 @@ class TestActualizaciones(Entorno):
         self.servir()
         self.instalar()
         proyecto = self.t / "proyecto"
-        (proyecto / "uxyngraphar" / "trabajo").mkdir(parents=True)
+        (proyecto / ".uxyngraphar" / "trabajo").mkdir(parents=True)
         (proyecto / "codigo.py").write_text("x = 1\n")
         (self.uxy / "proyectos.json").write_text(json.dumps({"proyectos": [str(proyecto)]}), encoding="utf-8")
         simulado = self.uxyngraphar("desinstalar", "--alcance", "todo", "--simular")
@@ -162,7 +162,7 @@ class TestActualizaciones(Entorno):
         self.assertFalse(self.lanzador().exists())
         self.assertNotIn(arranque.BLOQUE_INI, (self.home / ".bashrc").read_text() if (self.home / ".bashrc").exists() else "")
         self.assertTrue((proyecto / "codigo.py").is_file(), "el código del proyecto no se toca")
-        self.assertTrue((proyecto / "uxyngraphar" / "trabajo").is_dir(), "el trabajo se conserva sin --con-trabajo")
+        self.assertTrue((proyecto / ".uxyngraphar" / "trabajo").is_dir(), "el trabajo se conserva sin --con-trabajo")
 
 
 if __name__ == "__main__":

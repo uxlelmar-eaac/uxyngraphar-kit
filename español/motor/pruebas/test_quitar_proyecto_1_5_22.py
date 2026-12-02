@@ -15,7 +15,7 @@ import repo
 from test_quitar_y_taller_1_5_21 import SISTEMAS, ConProyecto
 
 MOTOR = Path(__file__).resolve().parents[1]
-TRABAJO = Path("uxyngraphar") / "trabajo"
+TRABAJO = Path(".uxyngraphar") / "trabajo"
 
 
 class TestQuitarSinRestos(ConProyecto):
@@ -23,9 +23,9 @@ class TestQuitarSinRestos(ConProyecto):
         r = self.proyecto()
         (r / TRABAJO / "pruebas-demo" / "vacia").mkdir(parents=True, exist_ok=True)
         p = qp.plan(str(r))
-        self.assertIn("uxyngraphar/trabajo/ (solo carpetas vacías)", p["borrar"])
+        self.assertIn(".uxyngraphar/trabajo/ (solo carpetas vacías)", p["borrar"])
         qp.quitar(str(r), todo=True)
-        self.assertFalse((r / "uxyngraphar").exists(), sorted(x.as_posix() for x in r.rglob("*")))
+        self.assertFalse((r / ".uxyngraphar").exists(), sorted(x.as_posix() for x in r.rglob("*")))
         self.assertEqual((r / "src" / "main.py").read_text(encoding="utf-8"), "print('mío')\n")
 
     def test_conserva_el_trabajo_y_las_carpetas_ajenas(self):
@@ -35,7 +35,7 @@ class TestQuitarSinRestos(ConProyecto):
         (r / SISTEMAS / "mi-carpeta").mkdir()
         (r / SISTEMAS / "mi-carpeta" / "nota.md").write_text("nota\n", encoding="utf-8")
         p = qp.plan(str(r))
-        self.assertIn("uxyngraphar/trabajo/ (tu trabajo con los sistemas)", p["conservar"])
+        self.assertIn(".uxyngraphar/trabajo/ (tu trabajo con los sistemas)", p["conservar"])
         qp.quitar(str(r), todo=True)
         self.assertEqual((r / TRABAJO / "pruebas-demo" / "ficha.md").read_text(encoding="utf-8"), "mía\n")
         self.assertEqual((r / SISTEMAS / "mi-carpeta" / "nota.md").read_text(encoding="utf-8"), "nota\n")

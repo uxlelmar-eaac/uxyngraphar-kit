@@ -30,7 +30,7 @@ criterio decide y qué tono usa con la persona.}}
 ## Entradas y salidas
 
 - Entradas: {{qué necesita del proyecto o de la persona}}
-- Salidas: {{qué deja: fichas y memorias en uxyngraphar/trabajo/<id>/, código, informes}}
+- Salidas: {{qué deja: fichas y memorias en .uxyngraphar/trabajo/<id>/, código, informes}}
 
 ## Sistemas complementarios
 

@@ -28,7 +28,7 @@ TEXTOS_OBLIGATORIOS = ("id", "titulo", "descripcion", "familia", "resumen", "que
 GENERADAS = ("proceso", "skills", "plantillas", "ejemplos", "cambios")
 NUCLEO = base.NUCLEO
 LIMITES_POR_DEFECTO = {
-    "reglas": ["Solo se escribe en `uxyngraphar/trabajo/<id>/` y en el código que el pedido pida."],
+    "reglas": [f"Solo se escribe en `{base.CARPETA_TRABAJO}/<id>/` y en el código que el pedido pida."],
     "detenerse": ["El pedido cae fuera del alcance del sistema o pide una acción de «Solo una persona» (PERMISOS.md)."],
 }
 PERMISOS_VACIOS = {"rutas": {"protegidas": [], "fuera_de_ia": []}, "acciones": {"agente": [], "solo_persona": []}}
@@ -110,8 +110,8 @@ def _memorias_md(spec: dict) -> str:
     memorias = spec.get("memorias") or MEMORIAS_POR_DEFECTO
     pid = spec["id"]
     return (f"# Memorias\n\nLo que el agente y la persona acuerdan recordar de este proyecto al trabajar con {spec['titulo'].lower()}.\n\n"
-            f"Viven en `uxyngraphar/trabajo/{pid}/memorias/` y se gestionan con "
-            f"`python3 uxyngraphar/sistemas-de-gobernanza/{pid}/scripts/comun/memorias.py`. El agente las lee al activar el "
+            f"Viven en `{base.CARPETA_TRABAJO}/{pid}/memorias/` y se gestionan con "
+            f"`python3 {base.CARPETA_SISTEMAS_DE_GOBERNANZA}/{pid}/scripts/comun/memorias.py`. El agente las lee al activar el "
             "sistema, aplica las vigentes y propone nuevas (quedan «propuesta»); solo una persona las aprueba o archiva (`--humano`).\n\n"
             f"## Qué recordar\n\n{_vinetas(memorias['recordar'])}\n\n## Qué no recordar\n\n{_vinetas(memorias['no_recordar'])}\n")
 

@@ -61,7 +61,7 @@ Sin este sistema los pull requests se aprueban sin pruebas y los riesgos se desc
 ## Entradas y salidas
 
 - Entradas: el diff del pull request, su descripción y el resultado de la integración continua.
-- Salidas: un informe en uxyngraphar/trabajo/revision-de-pull-requests/ con la decisión y los riesgos.
+- Salidas: un informe en .uxyngraphar/trabajo/revision-de-pull-requests/ con la decisión y los riesgos.
 
 ## Sistemas complementarios
 
@@ -139,7 +139,7 @@ Dejar el pull request revisado con una decisión clara y los riesgos escritos.
 
 1. Lee la descripción del pull request y el resultado de la integración continua.
 2. Recorre el diff con la skill `revisar-diff` y anota cada observación con su archivo y línea.
-3. Escribe el informe en uxyngraphar/trabajo/revision-de-pull-requests/ con la decisión.
+3. Escribe el informe en .uxyngraphar/trabajo/revision-de-pull-requests/ con la decisión.
 
 ## Criterio de salida
 
@@ -255,7 +255,7 @@ class Compuerta(unittest.TestCase):
     def test_citar_otro_sistema_es_error(self):
         c = sistema_implementado(self.tmp)
         ruta = c / "skills" / "revisar-diff" / "SKILL.md"
-        ruta.write_text(ruta.read_text(encoding="utf-8") + "\n4. Ejecuta `python3 uxyngraphar/sistemas-de-gobernanza/otro-sistema/scripts/x.py`.\n",
+        ruta.write_text(ruta.read_text(encoding="utf-8") + "\n4. Ejecuta `python3 .uxyngraphar/sistemas-de-gobernanza/otro-sistema/scripts/x.py`.\n",
                         encoding="utf-8")
         r = implementado.evaluar(c)
         self.assertTrue(any("otro sistema" in e and "otro-sistema" in e for e in r["errores"]))

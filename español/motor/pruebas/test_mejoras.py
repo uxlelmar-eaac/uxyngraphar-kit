@@ -160,7 +160,7 @@ class TestVocabulario(unittest.TestCase):
         parche_tabla.start()
         self.addCleanup(parche_tabla.stop)
         repo.instalar(self.app, ["pruebas-demo", "pruebas-otras"])
-        trabajo = self.app / "uxyngraphar" / "trabajo"
+        trabajo = self.app / ".uxyngraphar" / "trabajo"
         self.ins = trabajo / "pruebas-demo" / "completadas" / "PRU-20260101-vieja.md"
         self.eva = trabajo / "pruebas-otras" / "pendientes" / "PRU-20260101-alta.md"
         for ruta, status in ((self.ins, "done"), (self.eva, "abierta")):
@@ -328,11 +328,11 @@ class TestProteccionesAmpliadas(unittest.TestCase):
     def test_reglas_nuevas_y_propias(self):
         import repo
         (self.app / ".claude").mkdir()
-        propia = "Edit(uxyngraphar/trabajo/notas-de-memoria/privado.md)"
+        propia = "Edit(.uxyngraphar/trabajo/notas-de-memoria/privado.md)"
         (self.app / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"deny": [propia, "Read(.env)"]}}), encoding="utf-8")
         repo.instalar(self.app, ["pruebas-demo"])
         deny = self.deny()
-        self.assertIn("Bash(rm -rf uxyngraphar/sistemas-de-gobernanza:*)", deny)
+        self.assertIn("Bash(rm -rf .uxyngraphar/sistemas-de-gobernanza:*)", deny)
         self.assertIn(propia, deny, "una regla propia que menciona uxyngraphar/ sobrevive")
         repo.actualizar(self.app, forzar=True)
         repo.desinstalar(self.app)
@@ -356,7 +356,7 @@ class TestProteccionesAmpliadas(unittest.TestCase):
         import generar
         import repo
         repo.instalar(self.app, ["pruebas-demo"])
-        script = self.app / "uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo" / "scripts" / "comun" / "verificar-integridad.py"
+        script = self.app / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo" / "scripts" / "comun" / "verificar-integridad.py"
         correr = lambda: subprocess.run([sys.executable, str(script)], cwd=self.app, capture_output=True, text=True, env=dict(os.environ))  # noqa: E731
         self.assertNotIn("AVISO", correr().stderr)
         generar.guardar_flujo(self.app, {**generar.leer_flujo(self.app), "modo": "leer_por_defecto", "leer_por_defecto": ["pruebas-demo"]})
@@ -540,24 +540,24 @@ class TestRespaldosLigeros(unittest.TestCase):
         self.addCleanup(parche.stop)
 
     def archivos_respaldados(self, respaldo):
-        return [q for q in (respaldo / "copia" / "uxyngraphar" / "sistemas-de-gobernanza").rglob("*") if q.is_file()]
+        return [q for q in (respaldo / "copia" / ".uxyngraphar" / "sistemas-de-gobernanza").rglob("*") if q.is_file()]
 
     def test_respaldo_proporcional_y_vuelta_atras(self):
         import repo
         import transaccion
         diez = self.diez
         repo.instalar(self.app, diez)
-        instalados = sum(1 for q in (self.app / "uxyngraphar" / "sistemas-de-gobernanza").rglob("*") if q.is_file())
+        instalados = sum(1 for q in (self.app / ".uxyngraphar" / "sistemas-de-gobernanza").rglob("*") if q.is_file())
         repo.instalar(self.app, ["pruebas-ultimo"])
         self.assertEqual(self.archivos_respaldados(transaccion.ultimo(self.app)), [], "el sistema nuevo no existía: nada que copiar")
         repo.actualizar(self.app, ["pruebas-ultimo"], forzar=True)
         uno = len(self.archivos_respaldados(transaccion.ultimo(self.app)))
         self.assertLess(uno * 5, instalados, "solo se respalda el sistema que se actualiza")
-        antes = {q.relative_to(self.app).as_posix(): q.read_bytes() for q in (self.app / "uxyngraphar" / "sistemas-de-gobernanza").rglob("*") if q.is_file()}
+        antes = {q.relative_to(self.app).as_posix(): q.read_bytes() for q in (self.app / ".uxyngraphar" / "sistemas-de-gobernanza").rglob("*") if q.is_file()}
         with mock.patch.object(repo.generar, "regenerar", side_effect=RuntimeError("fallo")):
             with self.assertRaises(RuntimeError):
                 repo.actualizar(self.app, [diez[0]], forzar=True)
-        despues = {q.relative_to(self.app).as_posix(): q.read_bytes() for q in (self.app / "uxyngraphar" / "sistemas-de-gobernanza").rglob("*") if q.is_file()}
+        despues = {q.relative_to(self.app).as_posix(): q.read_bytes() for q in (self.app / ".uxyngraphar" / "sistemas-de-gobernanza").rglob("*") if q.is_file()}
         self.assertEqual(antes, despues)
         transaccion.deshacer(self.app)   # deshace la actualización de pruebas-ultimo
         self.assertTrue(all(e["integro"] for e in repo.estado(self.app)))

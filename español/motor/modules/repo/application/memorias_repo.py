@@ -1,5 +1,5 @@
 """Memorias del proyecto vistas desde el motor (panel y CLI): por sistema instalado, las de
-`uxyngraphar/trabajo/<id>/memorias/`. Quien llama ya es una persona (el panel la acredita con su sesión), así que puede
+`.uxyngraphar/trabajo/<id>/memorias/`. Quien llama ya es una persona (el panel la acredita con su sesión), así que puede
 crear memorias vigentes, aprobar las propuestas del agente y archivarlas."""
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 # Agentes en el kit uxyngraphar
 
-Esta carpeta contiene el **motor** (`motor/`) y el **catálogo fuente** (`sistemas-de-gobernanza/`). En la raíz del repositorio también hay sistemas **instalados** en `uxyngraphar/` con `FLUJO.json` en modo secuencia: antes de cambiar el producto, sigue ese flujo (bloque en [`../AGENTS.md`](../AGENTS.md)).
+Esta carpeta contiene el **motor** (`motor/`) y el **catálogo fuente** (`sistemas-de-gobernanza/`). En la raíz del repositorio también hay sistemas **instalados** en `.uxyngraphar/` con `FLUJO.json` en modo secuencia: antes de cambiar el producto, sigue ese flujo (bloque en [`../AGENTS.md`](../AGENTS.md)).
 
 ## Catálogo y motor (fuente)
 
@@ -17,4 +17,4 @@ Esta carpeta contiene el **motor** (`motor/`) y el **catálogo fuente** (`sistem
 
 ## Gobernanza instalada en el repo
 
-El trabajo del agente sobre el kit (motor, panel, docs de contribución) lo rige `uxyngraphar/FLUJO.json`. No edites `uxyngraphar/sistemas-de-gobernanza/`, `FLUJO.json` ni `INDICE.md`. Los `ajustes.json` de `uxyngraphar/trabajo/` los confirma la persona.
+El trabajo del agente sobre el kit (motor, panel, docs de contribución) lo rige `.uxyngraphar/FLUJO.json`. No edites `.uxyngraphar/sistemas-de-gobernanza/`, `FLUJO.json` ni `INDICE.md`. Los `ajustes.json` de `.uxyngraphar/trabajo/` los confirma la persona.

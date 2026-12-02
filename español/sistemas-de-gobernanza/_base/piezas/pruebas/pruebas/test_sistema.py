@@ -35,7 +35,7 @@ class TestSistema(unittest.TestCase):
     def test_scripts_propios_compilan_y_responden(self):
         with tempfile.TemporaryDirectory() as t:
             app = Path(t).resolve()
-            instalado = app / "uxyngraphar" / "sistemas-de-gobernanza" / SISTEMA.name
+            instalado = app / ".uxyngraphar" / "sistemas-de-gobernanza" / SISTEMA.name
             shutil.copytree(SISTEMA, instalado, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "pruebas"))
             entorno = {**{k: v for k, v in os.environ.items() if not k.startswith("UXYNGRAPHAR_")}, "PYTHONDONTWRITEBYTECODE": "1"}
             for script in PROPIOS:

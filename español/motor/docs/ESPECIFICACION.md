@@ -26,7 +26,7 @@ Un sistema resuelve su trabajo como `<carpeta-del-sistema>/../../trabajo/<id>/`.
 
 ## 2. Sistema: el protocolo
 
-La base (`sistemas-de-gobernanza/_base/`) es un **protocolo con un listón de contenido**: fija cómo se organiza un sistema y, desde el motor 1.6.0, el mínimo de contenido para considerarlo *implementado* (§2.6); el tema y la forma concreta del contenido son del autor. Cada sistema es un monolito autosuficiente y especializado (un conjunto acotado de problemas o acciones): copiar su carpeta a otro `uxyngraphar/sistemas-de-gobernanza/` basta para usarlo, y cada pieza se agrega, mejora o quita sin tocar las demás. Tres niveles:
+La base (`sistemas-de-gobernanza/_base/`) es un **protocolo con un listón de contenido**: fija cómo se organiza un sistema y, desde el motor 1.6.0, el mínimo de contenido para considerarlo *implementado* (§2.6); el tema y la forma concreta del contenido son del autor. Cada sistema es un monolito autosuficiente y especializado (un conjunto acotado de problemas o acciones): copiar su carpeta a otro `.uxyngraphar/sistemas-de-gobernanza/` basta para usarlo, y cada pieza se agrega, mejora o quita sin tocar las demás. Tres niveles:
 
 **Nivel 1. Núcleo obligatorio** (lo único que da errores si falta):
 
@@ -90,13 +90,13 @@ Los sistemas publicados antes de la compuerta, o que no la pasan, llevan en el M
 
 ### 2.7 Propuestas de mejora
 
-El sistema instalado no se edita nunca. Si se queda corto o falla, el agente del proyecto escribe una propuesta con `python3 $P/scripts/comun/mejoras.py nueva --slug … --titulo … --que …` en `uxyngraphar/trabajo/<id>/propuestas-de-mejora/PMS-AAAAMMDD-<slug>.md` (carpeta y prefijo `PMS` reservados: ningún tipo de ficha puede usarlos). Puede llevar un diff **de archivos del propio sistema** (nunca código del proyecto; el script lo comprueba). La persona la envía con `uxyngraphar reportar <id> --mejora PMS-…` (vista previa obligatoria); llega a «Sugerencias» del autor, uxyn la convierte en una propuesta de cambios, el autor la acepta o rechaza y, si acepta, publica una versión nueva que los proyectos reciben con `uxyngraphar actualizar`.
+El sistema instalado no se edita nunca. Si se queda corto o falla, el agente del proyecto escribe una propuesta con `python3 $P/scripts/comun/mejoras.py nueva --slug … --titulo … --que …` en `.uxyngraphar/trabajo/<id>/propuestas-de-mejora/PMS-AAAAMMDD-<slug>.md` (carpeta y prefijo `PMS` reservados: ningún tipo de ficha puede usarlos). Puede llevar un diff **de archivos del propio sistema** (nunca código del proyecto; el script lo comprueba). La persona la envía con `uxyngraphar reportar <id> --mejora PMS-…` (vista previa obligatoria); llega a «Sugerencias» del autor, uxyn la convierte en una propuesta de cambios, el autor la acepta o rechaza y, si acepta, publica una versión nueva que los proyectos reciben con `uxyngraphar actualizar`.
 
 ### 2.3 Memorias
 
 Cada sistema lleva en su núcleo `MEMORIAS.md`: empieza por `# Memorias`, una o dos frases y las secciones obligatorias «Qué recordar» y «Qué no recordar», con la guía propia del tema (qué dato del proyecto necesita el sistema y se pierde entre conversaciones, y qué no vale la pena memorizar porque ya vive en fichas, código u otro sistema).
 
-Las memorias de cada proyecto viven en `uxyngraphar/trabajo/<id>/memorias/<MEM-AAAAMMDD-slug>.md` (fuera del sistema, que es inmutable) y se gestionan con `scripts/comun/memorias.py` (`listar [--vigentes|--status S] [--json]`, `ver`, `nueva`, `aprobar --humano`, `archivar --humano`). Frontmatter:
+Las memorias de cada proyecto viven en `.uxyngraphar/trabajo/<id>/memorias/<MEM-AAAAMMDD-slug>.md` (fuera del sistema, que es inmutable) y se gestionan con `scripts/comun/memorias.py` (`listar [--vigentes|--status S] [--json]`, `ver`, `nueva`, `aprobar --humano`, `archivar --humano`). Frontmatter:
 
 ```yaml
 id: MEM-20261111-orm-sin-migraciones
@@ -132,10 +132,10 @@ Reglas:
 ### 2.5 Portabilidad
 
 - Ningún script importa nada de fuera de la carpeta del sistema ni supone rutas fijas del repo.
-- Ningún script escribe fuera de `uxyngraphar/trabajo/<id>/`, salvo el andamiaje (en el destino declarado, sin sobrescribir) o una ruta explícita de la persona.
+- Ningún script escribe fuera de `.uxyngraphar/trabajo/<id>/`, salvo el andamiaje (en el destino declarado, sin sobrescribir) o una ruta explícita de la persona.
 - Sin integración continua: ni la instalación, ni la actualización, ni ningún sistema crean workflows ni archivos de CI (`.github/`, `.gitlab-ci.yml`, `.forgejo/`…) en el repo de destino. Todo se ejecuta en local y bajo pedido, así que instalar el kit en muchos repos no consume minutos de Actions.
 - Nombres de archivo ASCII y sin espacios; Python solo con librería estándar.
-- Copiar la carpeta a otro `uxyngraphar/sistemas-de-gobernanza/` produce el mismo comportamiento.
+- Copiar la carpeta a otro `.uxyngraphar/sistemas-de-gobernanza/` produce el mismo comportamiento.
 
 `sistemas-de-gobernanza/_base/` guarda el núcleo de partida y, en `piezas/<pieza>/`, la semilla de cada pieza estándar (sus archivos y, si la pieza añade campos al manifiesto, un `manifiesto.json` con ellos). No es un sistema: el catálogo lo ignora, no se construye ni se instala. `crear` copia el núcleo y las piezas pedidas; `pieza <id> agregar|quitar <pieza>` añade o retira una pieza después.
 
@@ -208,7 +208,7 @@ Un tipo plano usa `status_validos` en lugar de `estados`:
 ```
 
 - `carpeta`: `.` (raíz del trabajo del sistema; solo si hay un único tipo) o un nombre kebab-case.
-- Con `estados`: la ficha vive en `uxyngraphar/trabajo/<id>/<carpeta>/<carpeta-de-estado>/<ficha>.md`; las carpetas de estado son kebab-case sin números (`pendientes`, `en-progreso`, `completadas`, `archivadas`, `canceladas`, `para-eliminar`) y el `status` debe corresponder a la carpeta.
+- Con `estados`: la ficha vive en `.uxyngraphar/trabajo/<id>/<carpeta>/<carpeta-de-estado>/<ficha>.md`; las carpetas de estado son kebab-case sin números (`pendientes`, `en-progreso`, `completadas`, `archivadas`, `canceladas`, `para-eliminar`) y el `status` debe corresponder a la carpeta.
 - Con `status_validos` (plana): vive en cualquier subruta de `<carpeta>/`.
 - `solo_humano`: status que solo una persona puede poner (el agente nunca los asigna). Los scripts lo exigen: `--humano` y además una terminal interactiva o `UXYNGRAPHAR_HUMANO=1` (nunca con `CI`); el agente no tiene ninguna de las dos.
 - `espera_humano`: status en los que la ficha espera una decisión de una persona (los recoge `revision-humana`); por defecto, `inicial` si no está en `solo_humano`.
@@ -259,7 +259,7 @@ Un flujo guardado (`uxyngraphar flujos-guardados guardar`) se publica en el Merc
 
 El agente activa un sistema cuando el pedido contiene «usa el sistema de gobernanza <frase>», «usa el sistema <frase>» o «sigue el protocolo <frase>», con `<frase>` en `activacion`, o cuando `FLUJO.json` lo indica. El bloque de entrada del README, generado desde el manifiesto, fija el orden:
 
-1. `python3 uxyngraphar/sistemas-de-gobernanza/<id>/scripts/comun/verificar-integridad.py` → si falla, detenerse y avisar.
+1. `python3 .uxyngraphar/sistemas-de-gobernanza/<id>/scripts/comun/verificar-integridad.py` → si falla, detenerse y avisar.
 2. Leer `SISTEMA.md`: si el pedido cae en «Fuera de alcance», decirlo y proponer el sistema indicado.
 3. Memorias: leer `MEMORIAS.md` y `scripts/comun/memorias.py listar`; aplicar las vigentes; proponer lo que valga la pena recordar con `memorias.py nueva` (nunca aprobar ni archivar).
 4. Límites y permisos: leer `LIMITES.md` y `PERMISOS.md`; no ejecutar las acciones de «Solo una persona» ni tocar las rutas excluidas: detenerse y pedírselo a la persona.
@@ -267,14 +267,14 @@ El agente activa un sistema cuando el pedido contiene «usa el sistema de gobern
 6. Si hay `skills`: leer cada `SKILL.md` cuando una fase la cite o el pedido encaje con su descripción.
 7. Consultar `COMPONENTES.md`, `HERRAMIENTAS.md`, `referencia/` y `ejemplos/` cuando haga falta.
 8. Si hay `andamiaje`: `scripts/comun/andamiar.py <variante> --nombre <n>` simula; `--aplicar` crea sin sobrescribir (también `uxyngraphar andamiar <id> …` desde el motor).
-9. Escribir solo en `uxyngraphar/trabajo/<id>/` y, en el código, solo lo que el pedido pida.
+9. Escribir solo en `.uxyngraphar/trabajo/<id>/` y, en el código, solo lo que el pedido pida.
 10. Ejecutar las `verificaciones` del manifiesto antes de terminar.
 
 ### 6.1 Protecciones
 
 Cada instalación, actualización o desinstalación regenera, a partir de los sistemas instalados (`motor/protecciones.py`):
 
-- `.claude/settings.json` → `permissions.deny`: `Edit`/`Write` sobre `uxyngraphar/sistemas-de-gobernanza/**`, `FLUJO.json`, `INDICE.md`, `trabajo/*/ajustes.json` y las `permisos.rutas.protegidas` de cada sistema; y `Bash` con `UXYNGRAPHAR_HUMANO`. Las reglas del proyecto se conservan.
+- `.claude/settings.json` → `permissions.deny`: `Edit`/`Write` sobre `.uxyngraphar/sistemas-de-gobernanza/**`, `FLUJO.json`, `INDICE.md`, `trabajo/*/ajustes.json` y las `permisos.rutas.protegidas` de cada sistema; y `Bash` con `UXYNGRAPHAR_HUMANO`. Las reglas del proyecto se conservan.
 - `.cursorignore` (y `.geminiignore`, `.aiexclude` si existen) → bloque entre marcas con las `permisos.rutas.fuera_de_ia`; el archivo se borra si queda vacío.
 
 Sin sistemas instalados no queda ninguna regla propia.
@@ -287,7 +287,7 @@ Los nombres de los sistemas del kit (ids, títulos, familia, tipos, prefijos de 
 
 - Cada sistema tiene su semver: MAYOR si cambia la forma del trabajo (`fichas`, carpetas) o si quita una pieza o un problema del alcance; MENOR si añade una pieza, una fase, una skill, reglas o guías; PARCHE si corrige.
 - Cada cambio de versión se anota en `CHANGELOG.md` (pieza `cambios`).
-- Actualizar reemplaza `uxyngraphar/sistemas-de-gobernanza/<id>/` completo; nunca toca `uxyngraphar/trabajo/`.
+- Actualizar reemplaza `.uxyngraphar/sistemas-de-gobernanza/<id>/` completo; nunca toca `.uxyngraphar/trabajo/`.
 - Un cambio MAYOR que exija mover trabajo lo hace el motor con respaldo, nunca el sistema.
 
 ## 9. `verificar --formato json`

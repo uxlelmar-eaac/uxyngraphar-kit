@@ -37,7 +37,7 @@ Un problema concreto.
 ## Entradas y salidas
 
 - Entradas: nada.
-- Salidas: fichas en uxyngraphar/trabajo/<id>/.
+- Salidas: fichas en .uxyngraphar/trabajo/<id>/.
 """
 
 MEMORIAS = """# Memorias
@@ -58,7 +58,7 @@ LIMITES = """# Límites
 
 Se cumplen en todo el trabajo del sistema.
 
-1. Solo se escribe en uxyngraphar/trabajo/<id>/.
+1. Solo se escribe en .uxyngraphar/trabajo/<id>/.
 
 ## Cuándo detenerse y preguntar
 

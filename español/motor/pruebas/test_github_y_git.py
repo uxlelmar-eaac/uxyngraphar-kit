@@ -37,8 +37,8 @@ class PruebasGitIgnorar(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.p = Path(self.tmp.name)
-        (self.p / "uxyngraphar").mkdir()
-        (self.p / "uxyngraphar" / "INDICE.md").write_text("x", encoding="utf-8")
+        (self.p / ".uxyngraphar").mkdir()
+        (self.p / ".uxyngraphar" / "INDICE.md").write_text("x", encoding="utf-8")
 
     def gitignore(self) -> str:
         return (self.p / ".gitignore").read_bytes().decode()
@@ -47,7 +47,7 @@ class PruebasGitIgnorar(unittest.TestCase):
         (self.p / ".gitignore").write_bytes(b"node_modules/\n# mio\n.env")
         r = git_ignorar.cambiar(self.p, True)
         self.assertTrue(r["ignorado"] and r["cambiado"])
-        self.assertIn("/uxyngraphar/", self.gitignore())
+        self.assertIn("/.uxyngraphar/", self.gitignore())
         self.assertTrue(self.gitignore().startswith("node_modules/\n# mio\n.env\n# >>> uxyngraphar"))
         self.assertFalse(git_ignorar.cambiar(self.p, True)["cambiado"])      # idempotente
         self.assertEqual(self.gitignore().count(git_ignorar.INICIO), 1)
@@ -71,7 +71,7 @@ class PruebasGitIgnorar(unittest.TestCase):
         self.assertEqual(self.gitignore(), "dist\r\n")
 
     def test_bloque_incompleto_no_se_toca(self):
-        (self.p / ".gitignore").write_text(f"a\n{git_ignorar.INICIO}\n/uxyngraphar/\n", encoding="utf-8")
+        (self.p / ".gitignore").write_text(f"a\n{git_ignorar.INICIO}\n/.uxyngraphar/\n", encoding="utf-8")
         antes = self.gitignore()
         with self.assertRaises(ValueError):
             git_ignorar.cambiar(self.p, False)
@@ -87,7 +87,7 @@ class PruebasGitIgnorar(unittest.TestCase):
         self.assertEqual(r["seguidos"], 1)
         r = git_ignorar.cambiar(self.p, True, dejar_de_seguir=True)
         self.assertEqual((r["dejados_de_seguir"], r["seguidos"]), (1, 0))
-        self.assertTrue((self.p / "uxyngraphar" / "INDICE.md").is_file())
+        self.assertTrue((self.p / ".uxyngraphar" / "INDICE.md").is_file())
 
     def test_cli(self):
         salida = io.StringIO()
@@ -96,7 +96,7 @@ class PruebasGitIgnorar(unittest.TestCase):
             self.assertEqual(cli.main(["git", "--repo", str(self.p)]), 0)
             self.assertEqual(cli.main(["git", "subir", "--repo", str(self.p)]), 0)
         texto = salida.getvalue()
-        self.assertIn("git ignora uxyngraphar/", texto)
+        self.assertIn("git ignora .uxyngraphar/", texto)
         self.assertIn("se sube a git", texto)
 
 

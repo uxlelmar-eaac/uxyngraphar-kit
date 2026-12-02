@@ -152,7 +152,7 @@ class TestPapelera(Entorno):
         proyectos.agregar([str(r)])
         self.assertEqual(ms.avisos_eliminar("pruebas-demo")["proyectos"], ["app"])
         ms.eliminar(["pruebas-demo"])
-        self.assertTrue((r / "uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo").is_dir())
+        self.assertTrue((r / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo").is_dir())
 
     def test_desinstalar_cuenta_lo_que_hay_en_la_papelera(self):
         ms.eliminar(["pruebas-demo"])

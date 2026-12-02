@@ -15,7 +15,7 @@ TIPOS = ("workflow", "precommit")
 INSTALADOR = "https://github.com/uxlelmar-eaac/uxyngraphar-kit/releases/latest/download/instalar-uxyngraphar.py"
 
 TEXTO_WORKFLOW = f"""# {MARCA}: lo añadió uxyngraphar a petición de la persona; se quita desde el panel o con «uxyngraphar integracion quitar workflow».
-# Ejecuta las verificaciones de los sistemas de uxyngraphar/ en cada push y PR. Salida: 0 bien, 1 problemas, 2 error.
+# Ejecuta las verificaciones de los sistemas de .uxyngraphar/ en cada push y PR. Salida: 0 bien, 1 problemas, 2 error.
 name: uxyngraphar verificar
 
 on:
@@ -46,7 +46,7 @@ jobs:
 
 TEXTO_PRECOMMIT = f"""#!/bin/sh
 # {MARCA}: lo añadió uxyngraphar a petición de la persona; se quita desde el panel o con «uxyngraphar integracion quitar precommit».
-# Antes de cada commit, las verificaciones de los sistemas de uxyngraphar/ (si uxyngraphar no está instalado, no hace nada).
+# Antes de cada commit, las verificaciones de los sistemas de .uxyngraphar/ (si uxyngraphar no está instalado, no hace nada).
 command -v uxyngraphar >/dev/null 2>&1 || exit 0
 exec uxyngraphar verificar --repo "$(git rev-parse --show-toplevel)" --trabajos 4
 """

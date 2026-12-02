@@ -128,7 +128,7 @@ def analizador() -> argparse.ArgumentParser:
     rp.add_argument("--tipo", choices=("problema", "mejora", "duda"))
     rp.add_argument("--texto", help="qué pasó o qué falta («-» lo lee de la entrada estándar)")
     rp.add_argument("--mejora", metavar="PMS-…", help="envía una propuesta de mejora escrita por el agente en "
-                    "uxyngraphar/trabajo/<id>/propuestas-de-mejora/ (implica --tipo mejora)")
+                    ".uxyngraphar/trabajo/<id>/propuestas-de-mejora/ (implica --tipo mejora)")
     rp.add_argument("--repo", help="proyecto donde lo usas (para indicar la versión instalada)")
     rp.add_argument("--si", action="store_true", help="enviar sin preguntar (tras mostrar la vista previa)")
     rp.add_argument("--simular", action="store_true", help="solo la vista previa; no envía nada")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fichas del sistema (trabajo en uxyngraphar/trabajo/<id>/).
+"""Fichas del sistema (trabajo en .uxyngraphar/trabajo/<id>/).
 
   python3 scripts/comun/fichas.py tipos
   python3 scripts/comun/fichas.py nueva <tipo> --slug <slug> [--titulo "…"] [--variante <nombre>] [--en <subcarpeta>] [--humano]

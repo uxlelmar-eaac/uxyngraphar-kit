@@ -10,4 +10,4 @@
 
 ## Resultado
 
-{{qué quedó en el proyecto y en uxyngraphar/trabajo/<id>/}}
+{{qué quedó en el proyecto y en .uxyngraphar/trabajo/<id>/}}

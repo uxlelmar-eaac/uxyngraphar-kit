@@ -190,10 +190,10 @@ class TestProtecciones(unittest.TestCase):
         m = {"id": "demo", "permisos": {"rutas": {"protegidas": ["reglas/**"], "fuera_de_ia": ["archivo/"]},
                                        "acciones": {"agente": [], "solo_persona": []}}}
         reglas = protecciones.reglas_deny([m])
-        for regla in ("Edit(uxyngraphar/trabajo/demo/reglas/**)", "Write(uxyngraphar/trabajo/demo/reglas/**)",
-                      "Read(uxyngraphar/trabajo/demo/archivo/)"):
+        for regla in ("Edit(.uxyngraphar/trabajo/demo/reglas/**)", "Write(.uxyngraphar/trabajo/demo/reglas/**)",
+                      "Read(.uxyngraphar/trabajo/demo/archivo/)"):
             self.assertIn(regla, reglas)
-        self.assertEqual(protecciones.rutas_fuera_de_ia([m]), ["uxyngraphar/trabajo/demo/archivo/"])
+        self.assertEqual(protecciones.rutas_fuera_de_ia([m]), [".uxyngraphar/trabajo/demo/archivo/"])
 
 
 if __name__ == "__main__":

@@ -78,7 +78,7 @@ export function pestanaOpciones({ ruta, estado, ir, recargar }) {
   };
   const desinstalar = async () => {
     const r = await confirmar({ titulo: "Quitar uxyngraphar de este proyecto",
-      texto: "Se quitan todos los sistemas, el flujo del asistente y las instrucciones que uxyngraphar añadió a AGENTES.md. El trabajo guardado (carpeta uxyngraphar/trabajo) se conserva, salvo que marques la casilla.",
+      texto: "Se quitan todos los sistemas, el flujo del asistente y las instrucciones que uxyngraphar añadió a AGENTES.md. El trabajo guardado (carpeta .uxyngraphar/trabajo) se conserva, salvo que marques la casilla.",
       si: "Quitar uxyngraphar", peligro: true, casilla: "Borrar también todo el trabajo guardado" });
     if (!r) return;
     const hecho = await enviar("/api/repo/desinstalar", { repo: ruta, con_trabajo: r.casilla, confirmar: estado.nombre });
@@ -90,7 +90,7 @@ export function pestanaOpciones({ ruta, estado, ir, recargar }) {
     if (!lista.length) { avisar("No hay cambios que deshacer en este proyecto"); return; }
     const [ultimo] = lista;
     const r = await confirmar({ titulo: "Deshacer el último cambio",
-      texto: `El proyecto vuelve a como estaba antes de «${ultimo.motivo}» (${ultimo.fecha.replace("T", " ")}). Tu trabajo en uxyngraphar/trabajo no se toca. Si te arrepientes, vuelve a pulsar «Deshacer»: también se puede deshacer.`,
+      texto: `El proyecto vuelve a como estaba antes de «${ultimo.motivo}» (${ultimo.fecha.replace("T", " ")}). Tu trabajo en .uxyngraphar/trabajo no se toca. Si te arrepientes, vuelve a pulsar «Deshacer»: también se puede deshacer.`,
       si: "Deshacer" });
     if (!r) return;
     await enviar("/api/repo/deshacer", { repo: ruta, respaldo: ultimo.nombre, confirmar: estado.nombre });

@@ -1,6 +1,6 @@
 """Memorias del proyecto para un sistema: lo que el agente y la persona acuerdan recordar mientras trabajan con él.
 
-Parte del propio sistema (`scripts/comun/`). Viven en `uxyngraphar/trabajo/<id>/memorias/MEM-AAAAMMDD-slug.md`.
+Parte del propio sistema (`scripts/comun/`). Viven en `.uxyngraphar/trabajo/<id>/memorias/MEM-AAAAMMDD-slug.md`.
 El agente solo crea propuestas; «vigente» y «archivada» los pone una persona (`--humano`). `MEMORIAS.md` del sistema
 dice qué conviene recordar y qué no.
 """

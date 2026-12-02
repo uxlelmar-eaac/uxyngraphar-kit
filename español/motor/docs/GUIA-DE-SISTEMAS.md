@@ -24,7 +24,7 @@ Cuando un sistema no pasa la prueba, se divide. Los nuevos ids siguen `NOMENCLAT
 
 Solo el núcleo es obligatorio (`sistema.json`, `README.md`, `SISTEMA.md`, `MEMORIAS.md`, `LIMITES.md`, `PERMISOS.md`). `MEMORIAS.md` dice qué
 conviene que el agente y la persona recuerden del proyecto al trabajar con el sistema (y qué no): las memorias en sí viven
-en `uxyngraphar/trabajo/<id>/memorias/`, las propone el agente y las aprueba la persona (ESPECIFICACION §2.3). `LIMITES.md` y `PERMISOS.md` dicen qué no se
+en `.uxyngraphar/trabajo/<id>/memorias/`, las propone el agente y las aprueba la persona (ESPECIFICACION §2.3). `LIMITES.md` y `PERMISOS.md` dicen qué no se
 negocia y qué decide solo una persona (ESPECIFICACION §2.4). Las piezas se eligen por lo que el sistema necesita:
 
 | Si el sistema… | Usa |

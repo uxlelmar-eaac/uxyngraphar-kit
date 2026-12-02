@@ -15,7 +15,7 @@ motor/
   web/ · pruebas/ · skills/
 ```
 
-El código de negocio vive en `modules/<área>/{application,shared,integrations}/`. Las **fachadas** están en `fachadas/<área>/` (y `distribucion/`); `path_motor` las pone en `sys.path` para conservar `import <nombre>`. `web/` es la presentación del panel. Detalle: `uxyngraphar/trabajo/arquitectura-monolitica-por-capas/ARQUITECTURA.md`.
+El código de negocio vive en `modules/<área>/{application,shared,integrations}/`. Las **fachadas** están en `fachadas/<área>/` (y `distribucion/`); `path_motor` las pone en `sys.path` para conservar `import <nombre>`. `web/` es la presentación del panel. Detalle: `.uxyngraphar/trabajo/arquitectura-monolitica-por-capas/ARQUITECTURA.md`.
 
 ## Módulos (lógicos / fachadas)
 
@@ -39,7 +39,7 @@ El código de negocio vive en `modules/<área>/{application,shared,integrations}
 ```
 
 - **Entrada.** `uxyngraphar.py` atiende las órdenes de la herramienta (versión, actualizar, usar, reparar, desinstalar) y pasa el resto a `cli.py`. El panel (`panel.py`) sirve `web/` y la API de `rutas_panel.py`; las dos vías llaman a las mismas funciones.
-- **Proyecto.** `repo.py` es el único que cambia `uxyngraphar/sistemas-de-gobernanza/`; todo cambio pasa por `transaccion.transaccion()`. `generar.py` escribe lo generado (INDICE.md, bloque de agentes, FLUJO.json inicial) y `protecciones.py` las barreras pasivas.
+- **Proyecto.** `repo.py` es el único que cambia `.uxyngraphar/sistemas-de-gobernanza/`; todo cambio pasa por `transaccion.transaccion()`. `generar.py` escribe lo generado (INDICE.md, bloque de agentes, FLUJO.json inicial) y `protecciones.py` las barreras pasivas.
 - **Catálogo.** `catalogo.py` lista, crea, edita, versiona y construye sistemas (con `scripts/comun/` copiado de `_base`). La validación está en `especificacion.py` (estructura), `piezas.py` (una función por pieza) y `nomenclatura.py` (nombres y vocabulario).
 - **Equipo.** `casa.py` es la carpeta de datos (`~/.uxyngraphar` o `UXYNGRAPHAR_HOME`): proyectos, grupos, flujos guardados, respaldos, registros y huellas. Nada de esto vive en los repos.
 
@@ -52,7 +52,7 @@ El código de negocio vive en `modules/<área>/{application,shared,integrations}
 5. **Corte de luz.** Un respaldo que sigue `"en_curso"` sin nadie con el candado es una transacción interrumpida: `reparar` la restaura.
 6. **Deshacer.** `deshacer()` restaura un respaldo dentro de una transacción nueva, así que deshacer también se puede deshacer.
 
-El trabajo de `uxyngraphar/trabajo/` nunca entra en el respaldo: no se toca, salvo las carpetas vacías que creó una transacción fallida.
+El trabajo de `.uxyngraphar/trabajo/` nunca entra en el respaldo: no se toca, salvo las carpetas vacías que creó una transacción fallida.
 
 - **Memorias.** Las memorias del proyecto (`trabajo/<id>/memorias/`) las gestiona `scripts/comun/uxyn_memorias.py` en cada sistema; el panel las lee y decide con `memorias_repo.py` (rutas `/api/repo/memorias…`), actuando como persona.
 - **Límites y permisos.** `permisos` del manifiesto es la única fuente: `scripts/comun/uxyn_permisos.py` genera el bloque de `PERMISOS.md` y da `exigir` a los scripts propios; `protecciones.py` traduce `permisos.rutas` a reglas `deny` y exclusiones de IA; `piezas.limites_y_permisos` y `verificar.py` lo validan.

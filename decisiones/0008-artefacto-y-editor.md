@@ -23,7 +23,7 @@ autores no choquen con el mismo id.
 
 ## Consecuencias
 
-- En un proyecto los sistemas siguen instalados por id (`uxyngraphar/sistemas-de-gobernanza/<id>/`): si dos editores
+- En un proyecto los sistemas siguen instalados por id (`.uxyngraphar/sistemas-de-gobernanza/<id>/`): si dos editores
   publican el mismo id, el motor prefiere `uxyngraphar` y pide `editor/id` para el otro; no se pueden instalar los dos
   en el mismo proyecto.
 - La licencia y el editor preparan la venta y el reparto de sistemas de terceros, que llegarán con otro ADR.

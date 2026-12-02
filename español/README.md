@@ -28,4 +28,4 @@ español/
 - Arquitectura del código: [`motor/ARQUITECTURA.md`](motor/ARQUITECTURA.md)
 - Protocolo de sistemas: [`sistemas-de-gobernanza/_base/`](sistemas-de-gobernanza/_base/)
 
-La gobernanza **instalada** del kit vive en `uxyngraphar/` (raíz del repo), no aquí.
+La gobernanza **instalada** del kit vive en `.uxyngraphar/` (raíz del repo), no aquí.

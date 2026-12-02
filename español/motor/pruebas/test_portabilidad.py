@@ -1,8 +1,8 @@
 """Prueba obligatoria del catálogo: cada sistema fuente, copiado tal cual y SOLO a una app vacía, funciona igual.
 
-Por sistema: copiar sistemas-de-gobernanza/<id>/ a <app>/uxyngraphar/sistemas-de-gobernanza/<id>/ (sin motor, sin AGENTES, sin otros sistemas)
+Por sistema: copiar sistemas-de-gobernanza/<id>/ a <app>/.uxyngraphar/sistemas-de-gobernanza/<id>/ (sin motor, sin AGENTES, sin otros sistemas)
 + INTEGRIDAD.json → integridad,
-fichas de cada tipo y verificaciones → nada escrito fuera de <app>/uxyngraphar/trabajo/<id>/ → solo imports locales o stdlib.
+fichas de cada tipo y verificaciones → nada escrito fuera de <app>/.uxyngraphar/trabajo/<id>/ → solo imports locales o stdlib.
 """
 
 from __future__ import annotations
@@ -67,11 +67,11 @@ class TestPortabilidad(unittest.TestCase):
         (app / "src").mkdir(parents=True)
         (app / "src" / "index.ts").write_text("export const greeting = 'hello';\n", encoding="utf-8")
         # la construcción (con scripts/comun de _base e INTEGRIDAD.json), como se instala: la fuente no versiona comun (M-06)
-        sistema = catalogo.construir(pid, app / "uxyngraphar" / "sistemas-de-gobernanza", cat)
+        sistema = catalogo.construir(pid, app / ".uxyngraphar" / "sistemas-de-gobernanza", cat)
         repo.solo_lectura(sistema)
         ajeno = Path(self.tmp.name) / "otro-cwd"
         ajeno.mkdir(exist_ok=True)
-        trabajo = app / "uxyngraphar" / "trabajo" / pid
+        trabajo = app / ".uxyngraphar" / "trabajo" / pid
         antes = foto(app, trabajo)
 
         r = correr(sistema / "scripts" / "comun" / "verificar-integridad.py", cwd=ajeno)
@@ -87,7 +87,7 @@ class TestPortabilidad(unittest.TestCase):
         r = correr(sistema / "scripts" / "comun" / "verificar.py", cwd=ajeno)
         self.assertEqual(r.returncode, 0, f"fichas recién creadas: {r.stdout}\n{r.stderr}")
 
-        self.assertEqual(foto(app, trabajo), antes, "el sistema escribió fuera de uxyngraphar/trabajo/<id>/")
+        self.assertEqual(foto(app, trabajo), antes, "el sistema escribió fuera de .uxyngraphar/trabajo/<id>/")
         self.assertTrue(base.integro(base.comprobar_integridad(sistema)), "el sistema se modificó a sí mismo")
         self.assertEqual([p for p in sistema.rglob("__pycache__")], [], "el sistema dejó cachés dentro de sí")
         self._imports_locales(sistema)

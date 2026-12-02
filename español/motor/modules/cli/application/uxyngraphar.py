@@ -77,7 +77,7 @@ def analizador(cmd: str) -> argparse.ArgumentParser:
     elif cmd == "desinstalar":
         p.add_argument("--alcance", choices=ALCANCES, help="qué quitar (sin él, pregunta)")
         p.add_argument("--proyectos", default="", metavar="RUTA,RUTA", help="con --alcance proyectos: solo esos proyectos")
-        p.add_argument("--con-trabajo", action="store_true", help="borra también uxyngraphar/trabajo/ de cada proyecto")
+        p.add_argument("--con-trabajo", action="store_true", help="borra también .uxyngraphar/trabajo/ de cada proyecto")
         p.add_argument("--con-catalogo", action="store_true", help="confirma que se borren los sistemas que escribiste")
         p.add_argument("--simular", action="store_true", help="solo dice qué se quitaría")
         p.add_argument("--si", action="store_true", help="no preguntar (sin --alcance: solo la herramienta)")

@@ -26,7 +26,7 @@ from test_panel_api import ConServidor
 from test_proyectos import Entorno
 
 WEB = Path(__file__).resolve().parents[1] / "web"
-SISTEMAS = Path("uxyngraphar") / "sistemas-de-gobernanza"
+SISTEMAS = Path(".uxyngraphar") / "sistemas-de-gobernanza"
 
 
 class ConProyecto(Entorno):
@@ -118,7 +118,7 @@ class TestCliQuitar(ConProyecto):
         self.assertTrue((r / SISTEMAS / "pruebas-demo").is_dir(), "sin --si no se toca nada")
         codigo, texto = self.correr("proyectos", "quitar", str(r), "--todo", "--si")
         self.assertEqual(codigo, 0, texto)
-        self.assertIn("borrar  uxyngraphar/sistemas-de-gobernanza/pruebas-demo/", texto)
+        self.assertIn("borrar  .uxyngraphar/sistemas-de-gobernanza/pruebas-demo/", texto)
         self.assertFalse((r / SISTEMAS / "pruebas-demo").exists())
         self.assertFalse(proyectos.registrado(str(r)))
 

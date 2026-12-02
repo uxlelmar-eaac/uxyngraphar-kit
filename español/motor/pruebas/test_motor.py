@@ -96,12 +96,12 @@ class TestRepo(Base):
     def test_instalar_genera_indice_agentes_y_flujo(self):
         (self.repo / "AGENTES.md").write_text("# Mis reglas\n\nNo tocar.\n", encoding="utf-8")
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
-        sistema = self.repo / "uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo"
+        sistema = self.repo / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo"
         self.assertTrue((sistema / base.INTEGRIDAD).is_file())
         # bits de permiso y no os.access: como root os.access dice que todo se puede escribir (C-01)
         self.assertEqual(stat.S_IMODE((sistema / "README.md").stat().st_mode) & 0o222, 0)
-        self.assertTrue((self.repo / "uxyngraphar" / "trabajo" / "pruebas-demo").is_dir())
-        self.assertIn("`pruebas-demo`", (self.repo / "uxyngraphar" / "INDICE.md").read_text(encoding="utf-8"))
+        self.assertTrue((self.repo / ".uxyngraphar" / "trabajo" / "pruebas-demo").is_dir())
+        self.assertIn("`pruebas-demo`", (self.repo / ".uxyngraphar" / "INDICE.md").read_text(encoding="utf-8"))
         agentes = (self.repo / "AGENTES.md").read_text(encoding="utf-8")
         self.assertTrue(agentes.startswith("# Mis reglas\n\nNo tocar.\n"))
         self.assertEqual(agentes.count(generar.INICIO), 1)
@@ -112,22 +112,22 @@ class TestRepo(Base):
 
     def test_actualizar_no_toca_el_trabajo(self):
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
-        trabajo = self.repo / "uxyngraphar" / "trabajo" / "pruebas-demo"
+        trabajo = self.repo / ".uxyngraphar" / "trabajo" / "pruebas-demo"
         (trabajo / "fichas").mkdir()
         (trabajo / "fichas" / "mia.md").write_text("---\nid: x\nstatus: abierta\n---\n", encoding="utf-8")
         (trabajo / "ajustes.json").write_text('{"limite": 3}', encoding="utf-8")
-        antes = huella(self.repo / "uxyngraphar" / "trabajo")
+        antes = huella(self.repo / ".uxyngraphar" / "trabajo")
         self.assertEqual(repo.actualizar(self.repo, None, self.cat), [])
         catalogo.guardar_archivo("pruebas-demo", "README.md", con_titulo(self.cat / "pruebas-demo", "Demo v2"), self.cat)
         catalogo.versionar("pruebas-demo", "menor", self.cat)
         self.assertTrue(repo.estado(self.repo, self.cat)[0]["actualizable"])
         self.assertEqual(repo.actualizar(self.repo, None, self.cat), ["pruebas-demo"])
-        self.assertEqual(base.leer_manifiesto(self.repo / "uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo")["version"], "0.2.0")
-        self.assertEqual(huella(self.repo / "uxyngraphar" / "trabajo"), antes)
+        self.assertEqual(base.leer_manifiesto(self.repo / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo")["version"], "0.2.0")
+        self.assertEqual(huella(self.repo / ".uxyngraphar" / "trabajo"), antes)
 
     def test_alterado_se_detecta_y_se_repara(self):
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
-        reglas = self.repo / "uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo" / "README.md"
+        reglas = self.repo / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo" / "README.md"
         reglas.chmod(0o644)
         reglas.write_text("# hackeado\n", encoding="utf-8")
         self.assertFalse(repo.estado(self.repo, self.cat)[0]["integro"])
@@ -138,12 +138,12 @@ class TestRepo(Base):
         repo.instalar(self.repo, ["pruebas-demo", "pruebas-otras"], self.cat)
         self.assertEqual(generar.guardar_flujo(self.repo, {**generar.leer_flujo(self.repo), "modo": "trabajar_con", "trabajar_con": "pruebas-demo"}), [])
         repo.quitar(self.repo, "pruebas-demo")
-        self.assertFalse((self.repo / "uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo").exists())
-        self.assertTrue((self.repo / "uxyngraphar" / "trabajo" / "pruebas-demo").is_dir())
+        self.assertFalse((self.repo / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo").exists())
+        self.assertTrue((self.repo / ".uxyngraphar" / "trabajo" / "pruebas-demo").is_dir())
         flujo = generar.leer_flujo(self.repo)
         self.assertEqual((flujo["modo"], flujo["trabajar_con"]), ("manual", None))
         repo.quitar(self.repo, "pruebas-otras", con_trabajo=True)
-        self.assertFalse((self.repo / "uxyngraphar" / "trabajo" / "pruebas-otras").exists())
+        self.assertFalse((self.repo / ".uxyngraphar" / "trabajo" / "pruebas-otras").exists())
 
     def test_flujo_humano_no_se_sobrescribe(self):
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
@@ -169,10 +169,10 @@ class TestRepo(Base):
         self.assertEqual(catalogo.guardar_archivo("pruebas-demo", "sistema.json", json.dumps(m), self.cat), [])
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
         deny = json.loads(ajustes.read_text(encoding="utf-8"))["permissions"]["deny"]
-        for regla in ("Read(.env)", "Edit(uxyngraphar/sistemas-de-gobernanza/**)", "Write(uxyngraphar/FLUJO.json)",
-                      "Edit(uxyngraphar/trabajo/*/ajustes.json)", "Edit(uxyngraphar/trabajo/pruebas-demo/reglas/**)", "Bash(UXYNGRAPHAR_HUMANO=1:*)"):
+        for regla in ("Read(.env)", "Edit(.uxyngraphar/sistemas-de-gobernanza/**)", "Write(.uxyngraphar/FLUJO.json)",
+                      "Edit(.uxyngraphar/trabajo/*/ajustes.json)", "Edit(.uxyngraphar/trabajo/pruebas-demo/reglas/**)", "Bash(UXYNGRAPHAR_HUMANO=1:*)"):
             self.assertIn(regla, deny)
-        self.assertIn("uxyngraphar/trabajo/pruebas-demo/archivo/", (self.repo / ".cursorignore").read_text(encoding="utf-8"))
+        self.assertIn(".uxyngraphar/trabajo/pruebas-demo/archivo/", (self.repo / ".cursorignore").read_text(encoding="utf-8"))
         repo.instalar(self.repo, ["pruebas-otras"], self.cat)
         self.assertEqual(json.loads(ajustes.read_text(encoding="utf-8"))["permissions"]["deny"], deny)
         repo.quitar(self.repo, "pruebas-demo")
@@ -187,7 +187,7 @@ class TestRepo(Base):
         ci = (".github", ".gitlab-ci.yml", ".circleci", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".woodpecker",
               ".forgejo", ".gitea", "Jenkinsfile", ".travis.yml", ".buildkite")
         self.assertEqual([n for n in ci if (self.repo / n).exists()], [])
-        for sistema in (self.repo / "uxyngraphar" / "sistemas-de-gobernanza").iterdir():
+        for sistema in (self.repo / ".uxyngraphar" / "sistemas-de-gobernanza").iterdir():
             for p in sistema.rglob("*"):
                 self.assertNotIn("workflows", p.parts, p)
                 if p.suffix in (".yml", ".yaml"):

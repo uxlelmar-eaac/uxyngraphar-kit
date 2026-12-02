@@ -24,7 +24,7 @@ TEXTOS_OBLIGATORIOS = ("id", "titulo", "descripcion", "familia", "resumen", "que
 GENERADAS = ("proceso", "skills", "plantillas", "ejemplos", "cambios")
 NUCLEO = base.NUCLEO
 LIMITES_POR_DEFECTO = {
-    "reglas": ["Solo se escribe en `uxyngraphar/trabajo/<id>/` y en el código que el pedido pida."],
+    "reglas": [f"Solo se escribe en `{base.CARPETA_TRABAJO}/<id>/` y en el código que el pedido pida."],
     "detenerse": ["El pedido cae fuera del alcance del sistema o pide una acción de «Solo una persona» (PERMISOS.md)."],
 }
 PERMISOS_VACIOS = {"rutas": {"protegidas": [], "fuera_de_ia": []}, "acciones": {"agente": [], "solo_persona": []}}
@@ -78,7 +78,7 @@ def plantilla_spec(pid: str = "contratos-de-pago", familia: str = "proceso") -> 
         "cuando_usarlo": ["Situación concreta en la que se activa."],
         "cuando_no_usarlo": ["Situación en la que no aplica."],
         "entradas": "Qué necesita del proyecto o de la persona.",
-        "salidas": f"Qué deja (fichas en uxyngraphar/trabajo/{pid}/, código, informes).",
+        "salidas": f"Qué deja (fichas en {base.CARPETA_TRABAJO}/{pid}/, código, informes).",
         "complementarios": [],
         "decide_la_persona": ["Qué aprueba o rechaza solo una persona."],
         "limites": {"reglas": ["Regla dura y comprobable."], "detenerse": ["Cuándo el agente no sigue solo."]},

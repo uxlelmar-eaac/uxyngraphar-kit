@@ -1,7 +1,8 @@
 """Base de un sistema de gobernanza uxyngraphar (protocolo de sistemas v1): rutas, frontmatter, manifiesto e integridad.
 
 Parte del propio sistema (`scripts/comun/`); los sistemas nuevos lo reciben de `sistemas-de-gobernanza/_base/`. Solo librería estándar.
-El sistema vive en `<raiz-app>/uxyngraphar/sistemas-de-gobernanza/<id>/` y escribe su trabajo en `<raiz-app>/uxyngraphar/trabajo/<id>/`.
+El sistema vive en `<raiz-app>/.uxyngraphar/sistemas-de-gobernanza/<id>/` y escribe su trabajo en `<raiz-app>/.uxyngraphar/trabajo/<id>/`.
+La casa del kit en el equipo (`~/.uxyngraphar`) es otra ruta; aquí solo se habla de la carpeta del proyecto.
 """
 
 from __future__ import annotations
@@ -22,14 +23,15 @@ LIMITES = "LIMITES.md"
 PERMISOS = "PERMISOS.md"
 NUCLEO = (MANIFIESTO, ENTRADA, DESCRIPCION, MEMORIAS, LIMITES, PERMISOS)
 SCRIPTS = "scripts"
-CARPETA_RAIZ = "uxyngraphar"
-CARPETA_SISTEMAS_DE_GOBERNANZA = "uxyngraphar/sistemas-de-gobernanza"
-CARPETA_TRABAJO = "uxyngraphar/trabajo"
-# Memorias del proyecto: `uxyngraphar/trabajo/<id>/memorias/MEM-…md`; ninguna ficha usa esa carpeta ni ese prefijo.
+CARPETA_RAIZ = ".uxyngraphar"
+CARPETA_RAIZ_ANTERIOR = "uxyngraphar"  # nombre previo; se migra solo a CARPETA_RAIZ
+CARPETA_SISTEMAS_DE_GOBERNANZA = f"{CARPETA_RAIZ}/sistemas-de-gobernanza"
+CARPETA_TRABAJO = f"{CARPETA_RAIZ}/trabajo"
+# Memorias del proyecto: `.uxyngraphar/trabajo/<id>/memorias/MEM-…md`; ninguna ficha usa esa carpeta ni ese prefijo.
 CARPETA_MEMORIAS = "memorias"
 PREFIJO_MEMORIA = "MEM"
 # Propuestas de mejora del sistema (el sistema instalado no se edita: se propone al autor):
-# `uxyngraphar/trabajo/<id>/propuestas-de-mejora/PMS-…md`; ninguna ficha usa esa carpeta ni ese prefijo.
+# `.uxyngraphar/trabajo/<id>/propuestas-de-mejora/PMS-…md`; ninguna ficha usa esa carpeta ni ese prefijo.
 CARPETA_MEJORAS = "propuestas-de-mejora"
 PREFIJO_MEJORA = "PMS"
 FORMATO_MANIFIESTO = 1
@@ -107,6 +109,17 @@ def exigir_humano(accion: str) -> None:
 
 # ---------- rutas ----------
 
+def migrar_carpeta_raiz(raiz: str | Path) -> Path:
+    """Pasa `uxyngraphar/` (nombre anterior) a `.uxyngraphar/` si aún no existe la nueva.
+    No toca `~/.uxyngraphar` (casa del kit): solo la carpeta dentro del proyecto."""
+    raiz = Path(raiz)
+    nueva = raiz / CARPETA_RAIZ
+    anterior = raiz / CARPETA_RAIZ_ANTERIOR
+    if not nueva.exists() and anterior.is_dir():
+        anterior.rename(nueva)
+    return nueva
+
+
 def carpeta_sistema(desde: str | Path) -> Path:
     """Carpeta del sistema: la primera, subiendo desde `desde`, que contiene el manifiesto."""
     p = Path(desde).resolve()
@@ -117,13 +130,15 @@ def carpeta_sistema(desde: str | Path) -> Path:
 
 
 def raiz_app(sistema: Path) -> Path:
-    """Raíz de la app: `<raiz-app>/uxyngraphar/sistemas-de-gobernanza/<id>/` → `<raiz-app>`."""
+    """Raíz de la app: `<raiz-app>/.uxyngraphar/sistemas-de-gobernanza/<id>/` → `<raiz-app>`."""
     return sistema.resolve().parents[2]
 
 
 def carpeta_trabajo(sistema: Path, crear: bool = True) -> Path:
-    """`<raiz-app>/uxyngraphar/trabajo/<id>/` (se crea si falta)."""
-    destino = raiz_app(sistema) / CARPETA_TRABAJO / leer_manifiesto(sistema)["id"]
+    """`<raiz-app>/.uxyngraphar/trabajo/<id>/` (se crea si falta)."""
+    app = raiz_app(sistema)
+    migrar_carpeta_raiz(app)
+    destino = app / CARPETA_TRABAJO / leer_manifiesto(sistema)["id"]
     if crear:
         destino.mkdir(parents=True, exist_ok=True)
     return destino
@@ -134,7 +149,7 @@ def leer_manifiesto(sistema: Path) -> dict:
 
 
 def leer_ajustes(sistema: Path) -> dict:
-    """Ajustes efectivos: valores por defecto del manifiesto + `uxyngraphar/trabajo/<id>/ajustes.json` del proyecto."""
+    """Ajustes efectivos: valores por defecto del manifiesto + `.uxyngraphar/trabajo/<id>/ajustes.json` del proyecto."""
     efectivos = dict(leer_manifiesto(sistema).get("ajustes", {}))
     archivo = carpeta_trabajo(sistema, crear=False) / "ajustes.json"
     if archivo.is_file():
@@ -395,7 +410,7 @@ def validar_permisos(permisos) -> list[str]:
         for clave in CLAVES_RUTAS:
             valor = rutas.get(clave, [])
             if not isinstance(valor, list) or not all(_relativa(r) for r in valor):
-                errores.append(f"permisos.rutas.{clave}: lista de rutas (globs) relativas a uxyngraphar/trabajo/<id>/")
+                errores.append(f"permisos.rutas.{clave}: lista de rutas (globs) relativas a .uxyngraphar/trabajo/<id>/")
     if not isinstance(acciones, dict) or set(acciones) - set(CLAVES_ACCIONES):
         errores.append(f"permisos.acciones: objeto con {', '.join(CLAVES_ACCIONES)}")
         return errores

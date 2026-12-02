@@ -12,7 +12,7 @@ Hoy el kit solo existe en español y su estructura (`español/motor/`, `español
 1. **Un único motor compartido.** La lógica (instalar, actualizar, transacciones, panel) no depende del idioma. Sus mensajes pasan a catálogos de textos por idioma cuando haga falta el segundo idioma.
 2. **Un catálogo por carpeta de idioma.** Cada idioma tiene su carpeta en la raíz del repositorio (`español/sistemas-de-gobernanza/`, por ejemplo `english/governance-systems/`) con su `_base` y sus sistemas. Un sistema pertenece a un idioma y no se traduce en su sitio: su versión en otro idioma es otro sistema con su propio id.
 3. **Norma de nomenclatura por idioma.** Cada catálogo lleva su `NOMENCLATURA.md` y su `nomenclatura.json` (vocabulario de status, palabras de función, frases de activación). La regla «nombres ASCII, kebab-case» es común; el vocabulario no.
-4. **El idioma se elige al instalar.** El instalador pregunta el idioma (o lo toma de `--idioma`) y lo guarda en `casa.json`; el panel y la CLI usan ese catálogo. Un proyecto puede tener sistemas de un solo idioma a la vez, que es el de su `uxyngraphar/`.
+4. **El idioma se elige al instalar.** El instalador pregunta el idioma (o lo toma de `--idioma`) y lo guarda en `casa.json`; el panel y la CLI usan ese catálogo. Un proyecto puede tener sistemas de un solo idioma a la vez, que es el de su `.uxyngraphar/`.
 
 ## Consecuencias
 

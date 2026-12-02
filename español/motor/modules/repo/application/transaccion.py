@@ -100,7 +100,7 @@ def huella(raiz_app: Path, sistemas: list[str] | None = None) -> str:
                     h.update(hashlib.sha256(p.read_bytes()).digest())
     return h.hexdigest()
 def respaldar(raiz_app: Path, motivo: str, sistemas: list[str] | None = None) -> Path:
-    """Copia fuera del repo lo que el motor puede tocar. Con `sistemas`, de `uxyngraphar/sistemas-de-gobernanza/` solo esos (los que la
+    """Copia fuera del repo lo que el motor puede tocar. Con `sistemas`, de `.uxyngraphar/sistemas-de-gobernanza/` solo esos (los que la
     operación va a cambiar): el resto no se respalda ni se toca al restaurar (M-10)."""
     raiz_app = Path(raiz_app).resolve()
     carpeta = carpeta_respaldos(raiz_app) / time.strftime("%Y%m%d-%H%M%S")
@@ -131,7 +131,5 @@ def respaldar(raiz_app: Path, motivo: str, sistemas: list[str] | None = None) ->
              "fecha": time.strftime("%Y-%m-%dT%H:%M:%S")}
     (carpeta / MANIFIESTO).write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return carpeta
-_hilo = threading.local()   # por hilo: el panel atiende cada pedido en su propio hilo
-
-from .transaccion_restaurar import restaurar, _cerrar, _orden, respaldos, guardados, _podar, listar, deshacer, interrumpida, ultimo, _de_este_hilo, _abandonado, ocupado, candado, transaccion  # noqa: E402
+from .transaccion_restaurar import restaurar, _cerrar, _orden, respaldos, guardados, _podar, listar, deshacer, interrumpida, ultimo, _de_este_hilo, _abandonado, ocupado, candado, transaccion, _hilo  # noqa: E402
 

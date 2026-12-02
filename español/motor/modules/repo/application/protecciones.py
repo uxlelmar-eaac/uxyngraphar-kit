@@ -32,7 +32,7 @@ BASH_ESCRITURA = tuple(f"Bash({orden} {base.CARPETA_RAIZ}/{ruta}:*)"
 
 
 def _conocidas(manifiestos: list[dict]) -> set[str]:
-    """Toda regla que el motor puede haber escrito: las fijas y las de cualquier sistema del catálogo o instalado. Las demás son de la persona y no se tocan, aunque mencionen uxyngraphar/."""
+    """Toda regla que el motor puede haber escrito: las fijas y las de cualquier sistema del catálogo o instalado. Las demás son de la persona y no se tocan, aunque mencionen .uxyngraphar/."""
     try:
         import catalogo
         todos = [m for _, m in catalogo._sistemas(None).values()]

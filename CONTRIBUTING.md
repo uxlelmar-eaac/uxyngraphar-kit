@@ -39,7 +39,7 @@ Ejemplos: `feat(panel): add collapsible sidebar`, `fix(backup): handle private G
 Comprueba antes de crear el commit:
 
 ```bash
-python3 uxyngraphar/sistemas-de-gobernanza/mensajes-de-commit/scripts/commits.py --mensaje "feat(scope): your summary"
+python3 .uxyngraphar/sistemas-de-gobernanza/mensajes-de-commit/scripts/commits.py --mensaje "feat(scope): your summary"
 ```
 
 Ramas: `tipo/short-description` en inglés kebab-case. El historial antiguo en español no se reescribe.

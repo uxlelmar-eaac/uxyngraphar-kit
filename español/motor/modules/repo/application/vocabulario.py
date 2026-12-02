@@ -3,7 +3,7 @@ sinónimos) al de NOMENCLATURA.md, según `vocabulario.json`.
 
 Por defecto solo simula. Al aplicar: toma el candado del proyecto, respalda las carpetas de trabajo afectadas (fuera del
 repo, junto a los respaldos de sus transacciones), reescribe el `status:` del frontmatter, mueve cada ficha a la carpeta
-de su estado nuevo cuando su tipo tiene `estados` y, si algo falla, restaura el respaldo. Nunca toca `uxyngraphar/sistemas-de-gobernanza/`.
+de su estado nuevo cuando su tipo tiene `estados` y, si algo falla, restaura el respaldo. Nunca toca `.uxyngraphar/sistemas-de-gobernanza/`.
 """
 
 from __future__ import annotations

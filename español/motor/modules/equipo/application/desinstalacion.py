@@ -5,7 +5,7 @@
   proyectos    uxyngraphar de todos los proyectos registrados o de los elegidos; la herramienta se conserva
   accesos      solo los accesos directos del panel (menú, escritorio, barra)
 
-En cada proyecto se conserva `uxyngraphar/trabajo/` salvo
+En cada proyecto se conserva `.uxyngraphar/trabajo/` salvo
 `con_trabajo`. `simular` devuelve lo que se haría sin tocar nada. Los proyectos se procesan antes que la herramienta, el
 panel abierto se cierra y al final se comprueba que no queda nada; el informe se guarda fuera de la carpeta borrada.
 """
@@ -174,7 +174,7 @@ def _quitar_proyecto(fila: dict, con_trabajo: bool) -> dict:
 
 
 def restos_proyecto(raiz: Path, con_trabajo: bool = False) -> list[str]:
-    """Lo que queda de uxyngraphar en un proyecto ya desinstalado (fuera de `uxyngraphar/trabajo/` si se conserva):
+    """Lo que queda de uxyngraphar en un proyecto ya desinstalado (fuera de `.uxyngraphar/trabajo/` si se conserva):
     la comprobación final solo dice «no queda nada» si esta lista está vacía."""
     import conexiones
     raiz = Path(raiz)
@@ -344,6 +344,6 @@ def preguntar(entrada=input, salida=print) -> tuple[str, list[str], bool] | None
                 return None
     con_trabajo = False
     if alcance in ("todo", "proyectos"):
-        r = entrada("¿Borrar también el trabajo de cada proyecto (uxyngraphar/trabajo/)? [s/N] ")
+        r = entrada("¿Borrar también el trabajo de cada proyecto (.uxyngraphar/trabajo/)? [s/N] ")
         con_trabajo = r.strip().lower() in ("s", "si", "sí", "y", "yes")
     return alcance, rutas, con_trabajo

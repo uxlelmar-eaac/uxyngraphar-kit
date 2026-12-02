@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Propuestas de mejora de este sistema (en uxyngraphar/trabajo/<id>/propuestas-de-mejora/).
+"""Propuestas de mejora de este sistema (en .uxyngraphar/trabajo/<id>/propuestas-de-mejora/).
 
   python3 scripts/comun/mejoras.py listar [--json]
   python3 scripts/comun/mejoras.py ver <id>

@@ -21,7 +21,7 @@
 
 - **Interruptor «Subir uxyngraphar a git» en cada proyecto**: en la cabecera del proyecto (panel) o con
   `uxyngraphar git [ignorar|subir] [--repo RUTA]`. Apagado añade al `.gitignore` un bloque marcado
-  (`# >>> uxyngraphar … # <<< uxyngraphar`) que deja fuera `uxyngraphar/`; encendido lo quita. Solo se toca ese bloque
+  (`# >>> uxyngraphar … # <<< uxyngraphar`) que deja fuera `.uxyngraphar/`; encendido lo quita. Solo se toca ese bloque
   (se conservan tu contenido y tus saltos de línea) y repetirlo no cambia nada. Si git ya seguía esos archivos, el
   panel ofrece sacarlos del índice (`--dejar-de-seguir`; no se borra nada del disco).
 - **Respaldo en GitHub (Conexiones › GitHub)**: URL del repositorio, token y frecuencia (tras cada cambio, diaria,
@@ -126,7 +126,7 @@ llega entero y el sistema instalado mejora sin editarlo.
 - «Empezar con uxyn» con archivos, carpeta o zip: primero se importan sin pérdidas y uxyn trabaja sobre el sistema
   importado, en vez de reescribir el material desde el chat. Fuera la frase «archivos núcleo» del mensaje a uxyn.
 - Propuestas de mejora: `scripts/comun/mejoras.py` (nueva, listar, ver) escribe
-  `uxyngraphar/trabajo/<id>/propuestas-de-mejora/PMS-….md` (carpeta y prefijo reservados), con diff opcional solo de
+  `.uxyngraphar/trabajo/<id>/propuestas-de-mejora/PMS-….md` (carpeta y prefijo reservados), con diff opcional solo de
   archivos del sistema; `uxyngraphar reportar <id> --mejora PMS-…` la envía al autor con vista previa (hasta 12 000
   caracteres; servidor 1.1.0). AGENTES.md lo indica a los agentes.
 - La base trae «Rol del agente» en SISTEMA.md, la regla «No edites este sistema» y huecos para 5 límites, 3 casos de
@@ -258,8 +258,8 @@ Arreglos encontrados probando el kit con una cuenta real (borradores del Creador
 
 Arreglos encontrados al instalar el kit desde cero y probarlo como un usuario nuevo.
 
-- «Quitar todo» de un proyecto ya no deja carpetas vacías: borra `uxyngraphar/trabajo/<id>/` de los sistemas retirados
-  si no tiene nada, y `trabajo/`, `sistemas-de-gobernanza/` y `uxyngraphar/` si se quedan vacías. Solo carpetas
+- «Quitar todo» de un proyecto ya no deja carpetas vacías: borra `.uxyngraphar/trabajo/<id>/` de los sistemas retirados
+  si no tiene nada, y `trabajo/`, `sistemas-de-gobernanza/` y `.uxyngraphar/` si se quedan vacías. Solo carpetas
   vacías: tus fichas y cualquier archivo o carpeta ajena se quedan donde estaban. El plan lo dice antes («solo carpetas
   vacías») y avisa de que `.claude/settings.json` se borra si solo tenía las reglas de uxyngraphar.
 - El resumen ya no dice «quitado de la lista del panel» cuando el proyecto no estaba en la lista.
@@ -303,7 +303,7 @@ quitar un proyecto eligiendo entre desvincular o quitarlo todo.
   se borra) o «Quitar todo», que además retira sistemas, `INDICE.md`, `FLUJO.json`, el bloque de AGENTES.md/AGENTS.md/
   CLAUDE.md, las protecciones, la integración y las conexiones de los agentes. Antes se ve la lista exacta y hay una
   segunda confirmación. Los archivos de sistemas que modificaste se copian a `respaldos/quitados/`, lo que no creó
-  uxyngraphar (también dentro de la carpeta de sistemas) se queda donde estaba, `uxyngraphar/trabajo/` se conserva y
+  uxyngraphar (también dentro de la carpeta de sistemas) se queda donde estaba, `.uxyngraphar/trabajo/` se conserva y
   una carpeta que ya no existe solo se desvincula. Al terminar, un resumen. CLI:
   `uxyngraphar proyectos quitar RUTA [--todo] [--si]`.
 - API del panel: `GET /api/proyectos/plan-quitar`, `POST /api/proyectos/quitar` con `{todo, confirmar}`,
@@ -628,7 +628,7 @@ Primera versión pública de uxyngraphar: herramienta 1.0.0, protocolo de sistem
   `referencia`, `ejemplos`, `pruebas`, `CHANGELOG.md`…) y `scripts/comun/` de `_base`.
 - `permisos` `{rutas: {protegidas, fuera_de_ia}, acciones: {agente, solo_persona}}`: `PERMISOS.md` lleva un bloque
   generado y `scripts/comun/uxyn_permisos.py` ofrece `exigir(sistema, accion)` a los scripts propios.
-- Memorias del proyecto en `uxyngraphar/trabajo/<id>/memorias/MEM-AAAAMMDD-slug.md`: el agente solo las propone; la
+- Memorias del proyecto en `.uxyngraphar/trabajo/<id>/memorias/MEM-AAAAMMDD-slug.md`: el agente solo las propone; la
   persona las aprueba o archiva (`scripts/comun/memorias.py`).
 - `INTEGRIDAD.json` (sha256 de cada archivo) para detectar sistemas alterados; `FLUJO.json` decide qué sistemas se
   aplican (`manual`, `leer_por_defecto`, `trabajar_con`, `secuencia`).

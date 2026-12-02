@@ -168,8 +168,8 @@ def quitar(ruta: str, todo: bool = False) -> dict:
 
 
 def _podar_vacias(raiz: Path, ids: list[str]) -> None:
-    """Borra las carpetas vacías que creó uxyngraphar: `uxyngraphar/trabajo/<id>/` de los sistemas retirados (con sus
-    subcarpetas vacías), `trabajo/`, `sistemas-de-gobernanza/` y `uxyngraphar/` si se quedan vacías. Solo carpetas
+    """Borra las carpetas vacías que creó uxyngraphar: `.uxyngraphar/trabajo/<id>/` de los sistemas retirados (con sus
+    subcarpetas vacías), `trabajo/`, `sistemas-de-gobernanza/` y `.uxyngraphar/` si se quedan vacías. Solo carpetas
     vacías: un archivo nunca se toca, ni ninguna otra carpeta."""
     trabajo = raiz / base.CARPETA_TRABAJO
     candidatas: list[Path] = []

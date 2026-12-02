@@ -64,6 +64,7 @@ def _es_repo(carpeta: Path) -> bool:
 
 
 def _tiene_uxyngraphar(carpeta: Path) -> bool:
+    base.migrar_carpeta_raiz(carpeta)
     return (carpeta / base.CARPETA_RAIZ).is_dir()
 
 

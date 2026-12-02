@@ -1,4 +1,4 @@
-"""Sistemas en un repo: instalar, actualizar, quitar y verificar. Nunca toca el trabajo de `uxyngraphar/trabajo/<id>/`
+"""Sistemas en un repo: instalar, actualizar, quitar y verificar. Nunca toca el trabajo de `.uxyngraphar/trabajo/<id>/`
 salvo que se pida quitarlo explícitamente."""
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def carpeta_instalada(raiz_app: Path, pid: str) -> Path:
 
 
 def _colocar(raiz_app: Path, pid: str, cat: Path | None) -> Path:
-    """Construye desde el catálogo y reemplaza `uxyngraphar/sistemas-de-gobernanza/<id>/` de forma atómica (con vuelta atrás)."""
+    """Construye desde el catálogo y reemplaza `.uxyngraphar/sistemas-de-gobernanza/<id>/` de forma atómica (con vuelta atrás)."""
     sistemas = Path(raiz_app) / base.CARPETA_SISTEMAS_DE_GOBERNANZA
     sistemas.mkdir(parents=True, exist_ok=True)
     destino = sistemas / pid
@@ -150,7 +150,7 @@ def quitar(raiz_app: Path, pid: str, con_trabajo: bool = False) -> None:
 
 def desinstalar(raiz_app: Path, con_trabajo: bool = False) -> list[str]:
     """Quita uxyngraphar del proyecto: sistemas, INDICE.md, FLUJO.json, el bloque de AGENTES.md/AGENTS.md/CLAUDE.md y las
-    protecciones. `uxyngraphar/trabajo/` se conserva salvo `con_trabajo`. Devuelve los ids quitados."""
+    protecciones. `.uxyngraphar/trabajo/` se conserva salvo `con_trabajo`. Devuelve los ids quitados."""
     with transaccion.transaccion(raiz_app, "retirar"):
         raiz_app = Path(raiz_app).resolve()
         anteriores = generar.instalados(raiz_app)

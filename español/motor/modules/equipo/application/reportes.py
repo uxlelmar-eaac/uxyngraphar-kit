@@ -55,7 +55,7 @@ def armar(ref: str, tipo: str, texto: str, repo: Path | None = None) -> dict:
 
 
 def propuesta_instalada(ref: str, mid: str, repo: Path | None) -> tuple[Path, object]:
-    """(carpeta del sistema instalado, propuesta PMS-…) de `uxyngraphar/trabajo/<id>/propuestas-de-mejora/` del proyecto."""
+    """(carpeta del sistema instalado, propuesta PMS-…) de `.uxyngraphar/trabajo/<id>/propuestas-de-mejora/` del proyecto."""
     import importlib
     m = remoto.REFERENCIA.match((ref or "").strip())
     if not m:

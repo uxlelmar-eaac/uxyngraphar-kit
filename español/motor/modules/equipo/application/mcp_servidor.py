@@ -29,13 +29,13 @@ HERRAMIENTAS = [
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "leer_sistema", "description": "Lee un sistema instalado en el proyecto: README, alcance, límites, permisos y memorias.",
      "inputSchema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
-    {"name": "flujo", "description": "Cómo quiere trabajar la persona en este proyecto (uxyngraphar/FLUJO.json).",
+    {"name": "flujo", "description": "Cómo quiere trabajar la persona en este proyecto (.uxyngraphar/FLUJO.json).",
      "inputSchema": {"type": "object", "properties": {}}},
 ]
 
 
 def raiz_proyecto(desde: Path | None = None) -> Path | None:
-    """La carpeta más cercana (hacia arriba) que tiene `uxyngraphar/`."""
+    """La carpeta más cercana (hacia arriba) que tiene `.uxyngraphar/`."""
     actual = (desde or Path(os.environ.get("UXYNGRAPHAR_PROYECTO") or os.getcwd())).resolve()
     for carpeta in (actual, *actual.parents):
         if (carpeta / base.CARPETA_RAIZ).is_dir():

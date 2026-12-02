@@ -8,7 +8,7 @@ Desde `español/`, `U="python3 motor/uxyngraphar.py"` (instalado, basta `uxyngra
 ## Límites
 
 1. **Solo con el generador.** Nunca copies `_base` ni otro sistema a mano: `$U generar desde` o `$U crear`.
-2. **Solo en el catálogo.** Se crea y edita en `sistemas-de-gobernanza/<id>/` del kit; nunca en `uxyngraphar/sistemas-de-gobernanza/` de un proyecto.
+2. **Solo en el catálogo.** Se crea y edita en `sistemas-de-gobernanza/<id>/` del kit; nunca en `.uxyngraphar/sistemas-de-gobernanza/` de un proyecto.
 3. **Lee JSON, no texto.** Usa `--json` en `generar`, `validar` y `crear` y decide con sus campos (`errores`, `listo`, `siguiente`).
 4. **Sin marcadores al terminar.** Un sistema se entrega con `generar pendientes` en «listo».
 5. **Una persona decide el alcance.** Si dudas de qué cubre o qué deja fuera, pregunta antes de generar.

@@ -21,7 +21,7 @@ es poder descargar, subir, compartir y, más adelante, vender los **sistemas de 
 4. **Catálogo local opcional** para quien escribe sistemas (`UXYNGRAPHAR_CATALOGO`, `catalogo_local` en `casa.json`, o
    el `sistemas-de-gobernanza/` del repo del kit). `fuentes.py` une local y servidor: gana la versión más alta y, a
    igual versión, la local.
-5. **Instalar no cambia para el proyecto**: sigue copiando la construcción en `uxyngraphar/sistemas-de-gobernanza/<id>/`
+5. **Instalar no cambia para el proyecto**: sigue copiando la construcción en `.uxyngraphar/sistemas-de-gobernanza/<id>/`
    dentro de una transacción. Los proyectos no dependen de la red una vez instalados (ADR 0003).
 6. **Paso intermedio:** las fuentes de los sistemas propios siguen en este repo (`español/sistemas-de-gobernanza/`) y
    se publican con `uxyngraphar publicar` o `publicar.py --artefactos`. Moverlas a un repo propio queda para cuando

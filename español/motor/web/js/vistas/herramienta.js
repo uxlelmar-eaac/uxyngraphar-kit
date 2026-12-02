@@ -112,7 +112,7 @@ export async function vista() {
         h("span", {}, h("b", { texto: p.nombre }), h("div", { class: "tenue", texto: p.ruta }))))))
         : h("p", { class: "tenue", texto: "No tienes proyectos en tu lista." }));
     const trabajo = h("input", { type: "checkbox" });
-    const trabajoZona = h("label", { class: "casilla", hidden: true }, trabajo, h("span", { texto: "Borrar también el trabajo guardado de cada proyecto (uxyngraphar/trabajo)" }));
+    const trabajoZona = h("label", { class: "casilla", hidden: true }, trabajo, h("span", { texto: "Borrar también el trabajo guardado de cada proyecto (.uxyngraphar/trabajo)" }));
     const elegido = () => radios.find((r) => r.checked).value;
     const refrescar = () => {
       proyectosZona.hidden = elegido() !== "proyectos";

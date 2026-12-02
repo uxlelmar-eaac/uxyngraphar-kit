@@ -17,13 +17,13 @@ import mcp_servidor
 
 
 def proyecto(raiz: Path) -> Path:
-    sis = raiz / "uxyngraphar" / "sistemas-de-gobernanza" / "demo"
+    sis = raiz / ".uxyngraphar" / "sistemas-de-gobernanza" / "demo"
     sis.mkdir(parents=True)
     (sis / "sistema.json").write_text(json.dumps({"id": "demo", "version": "1.0.0", "titulo": "Demo", "descripcion": "d",
                                                   "activacion": ["demo"]}), encoding="utf-8")
     (sis / "README.md").write_text("# Demo\n", encoding="utf-8")
     (sis / "LIMITES.md").write_text("límites\n", encoding="utf-8")
-    (raiz / "uxyngraphar" / "FLUJO.json").write_text('{"modo": "manual"}', encoding="utf-8")
+    (raiz / ".uxyngraphar" / "FLUJO.json").write_text('{"modo": "manual"}', encoding="utf-8")
     return raiz
 
 

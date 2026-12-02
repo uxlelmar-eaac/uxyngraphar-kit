@@ -92,8 +92,8 @@ class TestServidor(ConServidor):
         self.assertEqual(self.error("/api/herramienta/anterior", {})[0], 400)
         plan = self.pedir("/api/herramienta/desinstalar", {"alcance": "proyectos", "rutas": [str(app)], "simular": True})
         self.assertTrue(plan["simulado"])
-        self.assertIn("uxyngraphar/sistemas-de-gobernanza/pruebas-demo/", plan["proyectos"][0]["quitar"])
-        self.assertTrue((app / "uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo").is_dir())
+        self.assertIn(".uxyngraphar/sistemas-de-gobernanza/pruebas-demo/", plan["proyectos"][0]["quitar"])
+        self.assertTrue((app / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo").is_dir())
         self.assertEqual(self.error("/api/herramienta/desinstalar", {"alcance": "nada", "simular": True})[0], 400)
         self.assertEqual(self.pedir("/api/sesion")["pid"], os.getpid(), "simular no cierra el panel")
 

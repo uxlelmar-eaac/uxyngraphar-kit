@@ -53,7 +53,7 @@ criterio de diseño en [`GUIA-DE-SISTEMAS.md`](docs/GUIA-DE-SISTEMAS.md)):
   (bloque de entrada generado + texto libre), `SISTEMA.md` (la descripción del sistema), `MEMORIAS.md` (qué conviene
   recordar del proyecto), `LIMITES.md` (reglas duras y cuándo detenerse) y `PERMISOS.md` (qué hace el agente solo y qué
   decide una persona, generado desde `permisos` del manifiesto) más `scripts/comun/` (con `memorias.py` y `uxyn_permisos.py`).
-- **Memorias del proyecto:** viven en `uxyngraphar/trabajo/<id>/memorias/`. El agente las lee siempre al activar el
+- **Memorias del proyecto:** viven en `.uxyngraphar/trabajo/<id>/memorias/`. El agente las lee siempre al activar el
   sistema y solo propone nuevas; la persona las aprueba o archiva (`memorias.py aprobar|archivar --humano` o la pestaña
   «Memorias» del panel). Contrato en [`ESPECIFICACION.md`](docs/ESPECIFICACION.md) §2.3.
 - **Límites y permisos:** el agente no ejecuta las acciones de «Solo una persona» ni toca las rutas protegidas o fuera de
@@ -67,7 +67,7 @@ Solo es error lo que rompe la estructura (núcleo, piezas declaradas frente a pr
 lo demás son avisos (más de 5 problemas, problemas sin cubrir, piezas recomendadas para la familia). Agregar, quitar o actualizar
 una pieza es un comando; quitar un sistema es borrar su carpeta.
 
-Cada sistema lleva todo lo que necesita para funcionar y verificarse: copiar su carpeta a otro `uxyngraphar/sistemas-de-gobernanza/` basta.
+Cada sistema lleva todo lo que necesita para funcionar y verificarse: copiar su carpeta a otro `.uxyngraphar/sistemas-de-gobernanza/` basta.
 Las skills viven solo dentro del sistema (el agente las lee desde ahí; nada se copia a `.cursor/` ni `.claude/`).
 Los nombres siguen [`NOMENCLATURA.md`](docs/NOMENCLATURA.md); `validar` y `crear` la comprueban.
 El sistema de referencia es `arquitectura-monolitica-por-capas` (en el servidor: `uxyngraphar info arquitectura-monolitica-por-capas`), que usa todas las piezas.
@@ -77,7 +77,7 @@ El sistema de referencia es `arquitectura-monolitica-por-capas` (en el servidor:
 ```
 mi-repo/
   AGENTES.md                       bloque generado: cuándo mirar los sistemas
-  uxyngraphar/
+  .uxyngraphar/
     INDICE.md                      sistemas instalados, frases de activación y problemas que cubren (generado)
     FLUJO.json                     cómo trabaja el agente (lo decide una persona)
     sistemas-de-gobernanza/                      sistemas instalados (inmutables)

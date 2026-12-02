@@ -28,6 +28,7 @@ base = esp.base
 GUARDADOS = 3
 MANIFIESTO = "transaccion.json"
 CANDADO = ".bloqueo"
+_hilo = threading.local()   # por hilo: el panel atiende cada pedido en su propio hilo
 
 def restaurar(raiz_app: Path, respaldo: Path) -> None:
     """Deja en el proyecto exactamente lo que había al respaldar (lo que no existía, se quita)."""
@@ -113,7 +114,7 @@ def listar(raiz_app: Path) -> list[dict]:
 
 def deshacer(raiz_app: Path, nombre: str | None = None) -> dict:
     """Devuelve el proyecto al estado de antes del cambio `nombre` (por defecto, el último) dentro de una transacción
-    nueva: deshacer también se puede deshacer. Nunca toca `uxyngraphar/trabajo/` (salvo carpetas vacías de un sistema)."""
+    nueva: deshacer también se puede deshacer. Nunca toca `.uxyngraphar/trabajo/` (salvo carpetas vacías de un sistema)."""
     raiz_app = Path(raiz_app).resolve()
     disponibles = {r["nombre"]: r for r in listar(raiz_app)}
     if not disponibles:
@@ -181,6 +182,7 @@ def ocupado(raiz_app: Path) -> dict | None:
         return {}
 
 
+@contextmanager
 def candado(raiz_app: Path, motivo: str = ""):
     """Exclusión entre procesos e hilos para cambiar un proyecto. Reentrante dentro del mismo hilo."""
     clave = str(Path(raiz_app).resolve())
@@ -219,6 +221,7 @@ def candado(raiz_app: Path, motivo: str = ""):
         ruta.unlink(missing_ok=True)
 
 
+@contextmanager
 def transaccion(raiz_app: Path, motivo: str, sistemas: list[str] | None = None):
     """Respalda, ejecuta el bloque y, si lanza cualquier excepción, restaura el proyecto antes de propagarla. Toma el
     candado del proyecto mientras dura. Solo se guarda el respaldo de un cambio que cambió algo: el de un cambio que

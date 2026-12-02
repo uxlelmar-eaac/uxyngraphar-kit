@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Memorias del proyecto para este sistema (en uxyngraphar/trabajo/<id>/memorias/).
+"""Memorias del proyecto para este sistema (en .uxyngraphar/trabajo/<id>/memorias/).
 
   python3 scripts/comun/memorias.py listar [--vigentes | --status <status>] [--json]
   python3 scripts/comun/memorias.py ver <id>

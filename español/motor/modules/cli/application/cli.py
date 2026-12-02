@@ -49,8 +49,8 @@ Servidor de sistemas de gobernanza (el instalador llega vacío: los sistemas se 
                                              cuenta al autor qué falla o falta (enseña antes lo que se envía)
 
 Repo (RUTA = raíz de la app; por defecto, el directorio actual):
-  instalar <id>… [--repo RUTA] [--base id]   instala en RUTA/uxyngraphar/sistemas-de-gobernanza/<id>/ (--base: se aplica en cada pedido)
-  actualizar [<id>…] [--repo RUTA] [--forzar] actualiza o repara; nunca toca uxyngraphar/trabajo/
+  instalar <id>… [--repo RUTA] [--base id]   instala en RUTA/.uxyngraphar/sistemas-de-gobernanza/<id>/ (--base: se aplica en cada pedido)
+  actualizar [<id>…] [--repo RUTA] [--forzar] actualiza o repara; nunca toca .uxyngraphar/trabajo/
   quitar <id> [--repo RUTA] [--con-trabajo]  quita el sistema (y su trabajo solo si se pide)
   estado [--repo RUTA]                       instalados, versiones, integridad, actualizaciones
   verificar [--repo RUTA] [--segundos N] [--formato texto|json] [--trabajos N]   verificaciones de cada sistema
@@ -65,7 +65,7 @@ Repo (RUTA = raíz de la app; por defecto, el directorio actual):
   integracion [agregar|quitar workflow|precommit] [--repo RUTA]   workflow de CI y gancho pre-commit de «verificar» (opcionales)
   deshacer [--repo RUTA] [--lista] [--respaldo NOMBRE]   devuelve el proyecto a antes del último cambio (o del elegido)
   retirar [--repo RUTA] [--con-trabajo]      quita uxyngraphar del proyecto (el trabajo propio se conserva)
-  git [ignorar|subir] [--repo RUTA] [--dejar-de-seguir]   subir o no la carpeta uxyngraphar/ a git (sin acción: cómo está)
+  git [ignorar|subir] [--repo RUTA] [--dejar-de-seguir]   subir o no la carpeta .uxyngraphar/ a git (sin acción: cómo está)
 
 Este equipo:
   proyectos [agregar RUTA…|quitar RUTA [--todo] [--si]|buscar RUTA]   proyectos que gestiona el panel
@@ -220,7 +220,7 @@ def _main(a) -> int:
                       f"  uxyngraphar nomenclatura migrar --repo {Path(a.repo).resolve()}   (simula; añade --aplicar)")
         elif a.cmd == "quitar":
             repo.quitar(Path(a.repo), a.id, a.con_trabajo)
-            print(f"quitado: {a.id}" + (" (con su trabajo)" if a.con_trabajo else " (su trabajo sigue en uxyngraphar/trabajo/)"))
+            print(f"quitado: {a.id}" + (" (con su trabajo)" if a.con_trabajo else " (su trabajo sigue en .uxyngraphar/trabajo/)"))
         elif a.cmd == "indice":
             generar.regenerar(Path(a.repo).resolve())
             print(generar.indice(Path(a.repo).resolve()))
@@ -264,7 +264,7 @@ def _main(a) -> int:
             for h in r["hechos"]:
                 print(f"  {h}")
             if not a.con_trabajo:
-                print("El trabajo propio se conserva (uxyngraphar/trabajo/).")
+                print("El trabajo propio se conserva (.uxyngraphar/trabajo/).")
         else:
             return {"generar": cmd_generar, "creador": cmd_creador, "reportar": cmd_reportar, "estado": cmd_estado, "verificar": cmd_verificar, "flujo": cmd_flujo, "andamiar": cmd_andamiar,
                     "panel": cmd_panel, "proyectos": cmd_proyectos, "mcp": cmd_mcp, "conexiones": cmd_conexiones,

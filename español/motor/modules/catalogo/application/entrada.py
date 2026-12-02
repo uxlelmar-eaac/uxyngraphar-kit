@@ -43,7 +43,7 @@ def bloque(m: dict) -> str:
         variantes = ", ".join(f"`{v}`" for v in m.get("andamiaje") or {})
         pasos.append("Andamiaje: `python3 $P/scripts/comun/andamiar.py <variante> --nombre <nombre>` muestra lo que crearía; "
                      f"con `--aplicar` lo crea sin sobrescribir. Variantes: {variantes}.")
-    trabajo = f"Trabajo: escribe solo en `uxyngraphar/trabajo/{pid}/`"
+    trabajo = f"Trabajo: escribe solo en `{base.CARPETA_TRABAJO}/{pid}/`"
     if m.get("fichas"):
         trabajo += " (fichas con `python3 $P/scripts/comun/fichas.py …`; memorias con `memorias.py`)"
     else:
@@ -52,7 +52,7 @@ def bloque(m: dict) -> str:
     verificaciones = ", ".join(f"`python3 $P/{v}`" for v in m.get("verificaciones") or [])
     pasos.append(f"Antes de terminar: {verificaciones or 'sin verificaciones propias'}.")
     lineas = [INICIO,
-              f"Activado con «usa el sistema {pid}» / «sigue el protocolo {protocolo}» o por `uxyngraphar/FLUJO.json`. "
+              f"Activado con «usa el sistema {pid}» / «sigue el protocolo {protocolo}» o por `{base.CARPETA_RAIZ}/FLUJO.json`. "
               f"Rutas relativas a la raíz de la app. `P={base.CARPETA_SISTEMAS_DE_GOBERNANZA}/{pid}`.",
               "",
               *(f"{i}. {p}" for i, p in enumerate(pasos, 1)),
