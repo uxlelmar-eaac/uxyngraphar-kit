@@ -159,3 +159,6 @@ def renombrar(pid: str, titulo: str, nuevo_id: str | None = None, raiz: Path | N
     mover([nuevo_id], carpeta, antes=siguiente, raiz=raiz)
     return {**r, "anterior": {"id": pid, "entrada": hecho["entrada"]}}
 
+from .mis_sistemas import _guardar, _ids, leer  # noqa: E402
+from .mis_sistemas_crear import carpeta_papelera, eliminar, mover, restaurar  # noqa: E402
+

@@ -1,4 +1,4 @@
 """Fachada: reexporta modules.equipo.application.respaldo_github (API estable)."""
-from modules.equipo.application.respaldo_github import *  # noqa: F403
+import path_motor
 from modules.equipo.application import respaldo_github as _mod
-globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
+path_motor.enlazar(__name__, _mod)

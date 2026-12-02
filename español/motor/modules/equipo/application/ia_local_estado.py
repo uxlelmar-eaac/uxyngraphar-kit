@@ -31,6 +31,19 @@ import webbrowser
 
 import remoto
 
+INSTRUCCIONES_MEJORAR = (
+    "Eres el asistente del Creador de uxyngraphar. Mejoras un archivo de un sistema de gobernanza (protocolo del kit). "
+    "Devuelve SOLO el contenido completo del archivo mejorado, sin explicaciones ni bloques ```. Conserva el formato "
+    "(Markdown o JSON válido), los identificadores, los marcadores de fichas y el frontmatter.")
+INSTRUCCIONES_REVISAR = (
+    "Eres revisor de sistemas de gobernanza de uxyngraphar. Lee los archivos y devuelve un informe breve en Markdown: "
+    "«Problemas» (lo que impide usarlo bien) y «Sugerencias» (mejoras), cada punto con el archivo afectado.")
+INSTRUCCIONES_FRAGMENTO = (
+    "Eres el asistente del Creador de uxyngraphar. Mejoras UN fragmento de un archivo de un sistema de gobernanza para "
+    "agentes de IA: más claro, concreto y comprobable. Devuelve SOLO el texto que sustituye al fragmento, sin "
+    "explicaciones, comillas ni bloques ```. Conserva el idioma, el formato Markdown o JSON del fragmento y su extensión "
+    "aproximada; no repitas el resto del archivo.")
+
 SEGUNDOS_SONDEO = 1.5
 SEGUNDOS_RESPUESTA = 180
 MAX_CARACTERES = 200_000
@@ -257,8 +270,33 @@ def _mensajes(sistema: str, mensajes: list[dict]) -> list[dict]:
     return ([{"role": "system", "content": sistema}] if sistema else []) + limpios
 
 
+def _url_local(proveedor: str) -> str:
+    url = LOCALES[proveedor].rstrip("/")
+    host = urllib.parse.urlparse(url).hostname
+    if urllib.parse.urlparse(url).scheme != "http" or host not in ("127.0.0.1", "localhost", "::1"):
+        raise ValueError(f"{proveedor}: solo se admiten direcciones locales (http://127.0.0.1:…)")
+    return url
+
+
+def _pedir(url: str, cuerpo: dict | None, segundos: float) -> dict:
+    datos = json.dumps(cuerpo).encode() if cuerpo is not None else None
+    pedido = urllib.request.Request(url, data=datos, method="POST" if datos else "GET",  # noqa: S310 - solo localhost
+                                    headers={"Content-Type": "application/json", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(pedido, timeout=segundos) as r:  # noqa: S310 - solo localhost
+            return json.loads(r.read().decode("utf-8") or "{}")
+    except urllib.error.HTTPError as e:
+        e.close()
+        raise IaNoDisponible(f"{url}: HTTP {e.code}") from None
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise IaNoDisponible(f"{url}: no responde ({getattr(e, 'reason', e)})") from None
+
+
 def completar(proveedor: str, mensajes: list[dict], sistema: str = "", modelo: str = "") -> dict:
     """Respuesta completa del modelo: {texto, modelo, proveedor}."""
+    from . import ia_local as publico
+    if publico.completar is not completar:
+        return publico.completar(proveedor, mensajes, sistema, modelo)
     if proveedor not in PROVEEDORES:
         raise ValueError(f"proveedor: uno de {', '.join(PROVEEDORES)}")
     if proveedor == "servidor":
@@ -323,4 +361,6 @@ def mejorar_fragmento(proveedor: str, modelo: str, ruta: str, contenido: str, fr
 def revisar(proveedor: str, modelo: str, archivos: dict[str, str]) -> dict:
     cuerpo = "\n\n".join(f"=== {rel} ===\n{t}" for rel, t in sorted(archivos.items()))[:MAX_CARACTERES - 4000]
     return completar(proveedor, [{"role": "user", "content": cuerpo}], INSTRUCCIONES_REVISAR, modelo)
+
+from .ia_local_base import IaNoDisponible, _BLOQUEO_LOGIN, _SESIONES_LOGIN, _snapshot_login, ejecutable  # noqa: E402
 

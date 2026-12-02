@@ -1,4 +1,4 @@
 """Fachada: reexporta modules.repo.application.integracion (API estable)."""
-from modules.repo.application.integracion import *  # noqa: F403
+import path_motor
 from modules.repo.application import integracion as _mod
-globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
+path_motor.enlazar(__name__, _mod)

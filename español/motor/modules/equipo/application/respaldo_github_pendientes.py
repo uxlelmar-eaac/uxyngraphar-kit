@@ -127,7 +127,7 @@ def lanzar_en_fondo() -> bool:
             return False
     except (OSError, ValueError):
         return False
-    orden = [sys.executable, str(Path(__file__).resolve().with_name("uxyngraphar.py")), "respaldo", "si-toca"]
+    orden = [sys.executable, str(Path(__file__).resolve().parents[3] / "uxyngraphar.py"), "respaldo", "si-toca"]
     opciones: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "close_fds": True}
     if os.name == "nt":
         opciones["creationflags"] = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -153,4 +153,16 @@ def vigilar(intervalo: int = 60) -> None:
                 pass
 
     threading.Thread(target=bucle, daemon=True, name="uxy-respaldo-github").start()
+
+from .respaldo_github import (  # noqa: E402
+    ErrorGitHub,
+    GENERAL,
+    ESPERA_CAMBIO,
+    ESPERA_TRAS_ERROR,
+    PERIODO,
+    _leer,
+    _estado,
+    _clave,
+)
+from .respaldo_github_sin import huella, respaldar, _segundos  # noqa: E402
 

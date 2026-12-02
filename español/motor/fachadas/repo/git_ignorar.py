@@ -1,4 +1,4 @@
 """Fachada: reexporta modules.repo.application.git_ignorar (API estable)."""
-from modules.repo.application.git_ignorar import *  # noqa: F403
+import path_motor
 from modules.repo.application import git_ignorar as _mod
-globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
+path_motor.enlazar(__name__, _mod)

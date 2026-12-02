@@ -39,7 +39,6 @@ VIGENCIA_INDICE = 600          # segundos antes de volver a preguntar por el ín
 SEGUNDOS_RED = 15
 SEGUNDOS_INDICE = 5            # el índice se consulta al listar proyectos: sin red no debe frenar
 PAUSA_TRAS_FALLO = 60          # tras un fallo de red no se vuelve a intentar en este proceso durante este tiempo
-_caido_hasta = 0.0
 MARCA_COMPLETO = ".completo"
 REFERENCIA = re.compile(r"^(?:(?P<editor>[a-z0-9]+(?:-[a-z0-9]+)*)/)?(?P<id>[a-z0-9]+(?:-[a-z0-9]+)*)(?:@(?P<version>\d+\.\d+\.\d+))?$")
 
@@ -115,4 +114,23 @@ def publicar(zip_: Path, token_: str | None = None) -> dict:
                 cabeceras={"Content-Type": "application/zip", "Authorization": f"Bearer {clave}",
                            "X-Uxyn-Sha256": artefacto.sha256_de(Path(zip_))}) as r:
         return json.loads(r.read().decode("utf-8"))
+
+from .remoto import (  # noqa: E402
+    ARCHIVO_SESION,
+    SEGUNDOS_POR_DEFECTO_CODIGO,
+    SesionRechazada,
+    SinServidor,
+    _vivo,
+)
+
+servidor = _vivo("servidor")
+borrar_token = _vivo("borrar_token")
+nombre_equipo = _vivo("nombre_equipo")
+olvidar_biblioteca = _vivo("olvidar_biblioteca")
+pedir_codigo = _vivo("pedir_codigo")
+sesion = _vivo("sesion")
+token = _vivo("token")
+_mensaje = _vivo("_mensaje")
+_pedir = _vivo("_pedir")
+_pedir_json = _vivo("_pedir_json")
 

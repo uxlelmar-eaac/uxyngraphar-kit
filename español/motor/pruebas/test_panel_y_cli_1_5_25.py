@@ -93,7 +93,7 @@ console.log(JSON.stringify([
         self.assertIn('"data-cargando": "1", texto: "Cargando sistemas…"', taller)
         self.assertIn("No se pudo cargar:", taller)
         self.assertIn("Reintentar", taller)
-        for nombre in ("creador.js", "creador-inicio.js"):
+        for nombre in ("creador.chat.js", "creador-inicio.js"):
             self.assertIn("ayudaSinIA(", (WEB / "js" / "vistas" / nombre).read_text(encoding="utf-8"))
 
 

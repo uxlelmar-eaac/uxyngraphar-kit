@@ -114,3 +114,5 @@ def _es_texto(datos: bytes) -> bool:
         return False
     return True
 
+from .importar_sha import _borrar  # noqa: E402
+

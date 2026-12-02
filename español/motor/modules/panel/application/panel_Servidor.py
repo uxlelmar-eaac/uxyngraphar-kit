@@ -280,3 +280,5 @@ def servir(puerto: int = 0, abrir: bool = True, bienvenida: bool = False, manten
         return _reiniciar(puerto_real, token, servidor.sesion_web)
     return 0
 
+from .panel import manejador, vivo  # noqa: E402
+

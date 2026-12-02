@@ -302,3 +302,17 @@ def _segundos(iso: str | None) -> float | None:
     except ValueError:
         return None
 
+from .respaldo_github import (  # noqa: E402
+    ErrorGitHub,
+    _Cliente,
+    _cfg,
+    _clave,
+    _estado,
+    _explicar,
+    _guardar_estado,
+    _leer,
+    _repo,
+    _sin_escritura,
+    repo_de_url,
+)
+

@@ -39,20 +39,6 @@ def suscripciones() -> dict:
         "no_permitidas": [{"id": k, "nombre": n, "motivo": m} for k, (n, m) in NO_PERMITIDAS.items()],
     }
 
-def _snapshot_login(sesion: dict) -> dict:
-    return {
-        "id": sesion["id"],
-        "proveedor": sesion["proveedor"],
-        "nombre": sesion["nombre"],
-        "estado": sesion["estado"],
-        "url": sesion["url"],
-        "codigo": sesion["codigo"],
-        "salida": list(sesion["salida"]),
-        "comando": sesion["comando"],
-        "url_claves": sesion["url_claves"],
-        "error": sesion["error"],
-    }
-
 def _terminar_proceso(proc: subprocess.Popen | None) -> None:
     if proc is None or proc.poll() is not None:
         return
@@ -166,3 +152,6 @@ def iniciar_sesion_cli(proveedor: str, abrir_navegador: bool = True) -> dict:
     evento.wait(timeout=0.5)
     with _BLOQUEO_LOGIN:
         return _snapshot_login(sesion)
+
+from .ia_local_base import _snapshot_login  # noqa: E402
+from .ia_local import NO_PERMITIDAS  # noqa: E402

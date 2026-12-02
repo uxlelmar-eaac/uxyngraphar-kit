@@ -14,17 +14,18 @@ from test_instalador import VERSION, WINDOWS, Entorno
 
 import arranque
 
-FORMATO_CASA = int(re.search(r"^FORMATO_CASA = (\d+)$", (Path(__file__).resolve().parents[1] / "casa.py").read_text(encoding="utf-8"), re.M).group(1))
+_CASA = Path(__file__).resolve().parents[1] / "modules" / "equipo" / "application" / "casa.py"
+FORMATO_CASA = int(re.search(r"^FORMATO_CASA = (\d+)$", _CASA.read_text(encoding="utf-8"), re.M).group(1))
 SIGUIENTE = ".".join(VERSION.split(".")[:2] + [str(int(VERSION.split(".")[2]) + 1)])
 
 
 def romper_arranque(motor: Path) -> None:
-    with open(motor / "reparacion.py", "a", encoding="utf-8") as f:
+    with open(motor / "modules" / "equipo" / "application" / "reparacion.py", "a", encoding="utf-8") as f:
         f.write("\nraise RuntimeError('release rota a propósito')\n")
 
 
 def formato_2(motor: Path) -> None:
-    casa = motor / "casa.py"
+    casa = motor / "modules" / "equipo" / "application" / "casa.py"
     texto = casa.read_text(encoding="utf-8")
     texto = texto.replace("FORMATO_CASA = 2\n", "FORMATO_CASA = 3\n").replace("MIGRACIONES = {1: _a_1, 2: _a_2}",
                                                                           "MIGRACIONES = {1: _a_1, 2: _a_2, 3: lambda: None}")

@@ -93,7 +93,6 @@ def modelos() -> list[dict]:
     salida += [{"proveedor": p, "modelo": "", "nombre": s["nombre"], "suscripcion": True, "riesgo": s["riesgo"]}
                for p, s in SUSCRIPCIONES.items() if ejecutable(s["cli"]) is not None]
     return salida
-_SESIONES_LOGIN: dict[str, dict] = {}
 INSTRUCCIONES_MEJORAR = (
     "Eres el asistente del Creador de uxyngraphar. Mejoras un archivo de un sistema de gobernanza (protocolo del kit). "
     "Devuelve SOLO el contenido completo del archivo mejorado, sin explicaciones ni bloques ```. Conserva el formato "

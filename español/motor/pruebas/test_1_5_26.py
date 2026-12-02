@@ -319,7 +319,7 @@ class TestMismosSistemasEnLosDosSitios(ConCatalogo):
         self.assertEqual({s["id"]: s["carpeta"] for s in v2["sistemas"]}["revision-de-codigo"], cid)
 
     def test_el_taller_lee_la_misma_fuente(self):
-        js = (WEB / "js" / "vistas" / "creador-sistemas.js").read_text(encoding="utf-8")
+        js = (WEB / "js" / "vistas" / "creador-sistemas.lista.js").read_text(encoding="utf-8")
         self.assertIn('obtener("/api/mis-sistemas")', js)
         self.assertIn("mios.sistemas", js)
 

@@ -1,4 +1,4 @@
 """Fachada: reexporta modules.cli.application.uxyngraphar (API estable)."""
-from modules.cli.application.uxyngraphar import *  # noqa: F403
+import path_motor
 from modules.cli.application import uxyngraphar as _mod
-globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
+path_motor.enlazar(__name__, _mod)

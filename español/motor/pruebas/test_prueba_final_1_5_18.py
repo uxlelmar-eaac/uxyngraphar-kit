@@ -27,7 +27,7 @@ class TestPlantillaDelNucleo(unittest.TestCase):
 
 
 def _funciones_del_formulario() -> str:
-    js = (VISTAS / "creador-editor.js").read_text(encoding="utf-8")
+    js = (VISTAS / "creador-editor.crear.js").read_text(encoding="utf-8")
     inicio = js.index("  const sinTildes = ")
     fin = js.index("  const separar = ", inicio)
     return js[inicio:fin]
@@ -56,16 +56,16 @@ class TestFormularioLoBasico(unittest.TestCase):
         self.assertTrue(all(frase.match(f) for f in datos["frases"]))
 
     def test_activacion_se_normaliza_al_guardar(self):
-        js = (VISTAS / "creador-editor.js").read_text(encoding="utf-8")
+        js = (VISTAS / "creador-editor.crear.js").read_text(encoding="utf-8")
         self.assertIn('activacion.value.split(",").map(frase)', js)
 
 
 class TestTallerTrasInstalar(unittest.TestCase):
     def test_instalar_en_proyecto_refresca_la_franja(self):
-        js = (VISTAS / "creador-sistemas.js").read_text(encoding="utf-8")
+        js = (VISTAS / "creador-sistemas.lista.js").read_text(encoding="utf-8")
         tramo = js[js.index("await instalarEnProyecto(id"):]
         tramo = tramo[:tramo.index("}, {")]
-        self.assertLess(tramo.index("cache.proyectos = null"), tramo.index("await pintarFranjas()"))
+        self.assertLess(tramo.index("cache.proyectos = null"), tramo.index("await s.pintarFranjas()"))
 
 
 if __name__ == "__main__":

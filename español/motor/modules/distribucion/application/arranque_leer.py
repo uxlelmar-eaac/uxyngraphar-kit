@@ -278,3 +278,6 @@ def main(argv=None):
         fallo("Cancelado. No quedó nada a medias: la versión anterior (si había) sigue activa.")
         return 130
 
+from .arranque_descarga import decir  # noqa: E402
+from .arranque_descarga_leer import escribir_atomico  # noqa: E402
+

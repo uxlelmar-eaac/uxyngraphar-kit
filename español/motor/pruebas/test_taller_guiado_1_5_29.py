@@ -74,7 +74,8 @@ class TestRutaGuiada(unittest.TestCase):
 
 class TestPantallaDelTaller(unittest.TestCase):
     def setUp(self):
-        self.js = (VISTAS / "creador-sistemas.js").read_text(encoding="utf-8")
+        self.js = "\n".join((VISTAS / n).read_text(encoding="utf-8") for n in (
+            "creador-sistemas.js", "creador-sistemas.lista.js", "creador-sistemas.agente.js", "creador-sistemas.ruta.js"))
 
     def test_sin_bandas_antiguas_y_una_sola_salida(self):
         for viejo in ("franjaOrigen", "carrilCiclo", "plantillaNuevo", "taller-salida-barra"):
@@ -88,7 +89,7 @@ class TestPantallaDelTaller(unittest.TestCase):
         self.assertIn("alPedirSeccion ? alPedirSeccion(s, rel) : elegirPestana(s)", editor)
 
     def test_el_simulador_se_abre_desde_probar(self):
-        chat = (VISTAS / "creador.js").read_text(encoding="utf-8")
+        chat = (VISTAS / "creador.chat.js").read_text(encoding="utf-8")
         self.assertIn("raiz.ponerModo", chat)
         self.assertIn('chatNodo?.ponerModo?.("simulador")', self.js)
 

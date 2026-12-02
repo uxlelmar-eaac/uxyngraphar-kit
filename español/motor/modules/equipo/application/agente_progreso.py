@@ -219,3 +219,18 @@ def decidir(borrador: str, propuesta: int, aceptar: list[str], rechazar: list[st
                 "mensaje": remoto._mensaje(r if isinstance(r, dict) else {}, "estos archivos cambiaron después de la propuesta")}
     return _respuesta(codigo, r, "propuesta")
 
+from .agente import (  # noqa: E402
+    SEGUNDOS_TURNO,
+    AgenteError,
+    AgenteNoDisponible,
+    _CANDADO,
+    _ESTADO,
+    _PROGRESO_LOCAL,
+    _SinStream,
+    _adjuntos,
+    _anotar_evento,
+    _progreso,
+    _respuesta,
+    _slug,
+)
+

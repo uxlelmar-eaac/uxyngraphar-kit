@@ -41,15 +41,15 @@ class TestEstructura(unittest.TestCase):
         self.assertEqual(r, [True, True, True, True])
 
     def test_mis_sistemas_ofrece_revisar_archivos_y_el_taller_abre_el_archivo(self):
-        mis = (VISTAS / "mis-sistemas.js").read_text(encoding="utf-8")
+        mis = (VISTAS / "mis-sistemas.tarjetas.js").read_text(encoding="utf-8")
         self.assertIn('"Revisar archivos"', mis)  # 1.6.3: lleva a la revisión a pantalla completa
-        taller = (VISTAS / "creador-sistemas.js").read_text(encoding="utf-8")
+        taller = (VISTAS / "creador-sistemas.agente.js").read_text(encoding="utf-8")
         self.assertIn("params.archivo", taller)
 
 
 class TestPanelUxyn(unittest.TestCase):
     def test_sin_textos_repetidos_ni_lista_vacia(self):
-        js = (VISTAS / "creador.js").read_text(encoding="utf-8")
+        js = (VISTAS / "creador.chat.js").read_text(encoding="utf-8")
         self.assertNotIn("pistaModo", js)
         self.assertNotIn('"Sin conversaciones"', js)
         self.assertIn("chat-sugerencias", js)

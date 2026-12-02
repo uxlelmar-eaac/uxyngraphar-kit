@@ -1,4 +1,4 @@
 """Fachada: reexporta modules.equipo.application.casa (API estable)."""
-from modules.equipo.application.casa import *  # noqa: F403
+import path_motor
 from modules.equipo.application import casa as _mod
-globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
+path_motor.enlazar(__name__, _mod)

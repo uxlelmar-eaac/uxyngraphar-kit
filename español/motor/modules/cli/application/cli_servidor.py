@@ -286,4 +286,6 @@ def cmd_mis_sistemas(a) -> int:
                       "un borrador web o lo publicado no se tocan)")
     return 0
 
+from .cli_equipo import _ids_o_todos  # noqa: E402
+
 

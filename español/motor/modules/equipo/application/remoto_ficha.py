@@ -39,14 +39,23 @@ VIGENCIA_INDICE = 600          # segundos antes de volver a preguntar por el ín
 SEGUNDOS_RED = 15
 SEGUNDOS_INDICE = 5            # el índice se consulta al listar proyectos: sin red no debe frenar
 PAUSA_TRAS_FALLO = 60          # tras un fallo de red no se vuelve a intentar en este proceso durante este tiempo
-_caido_hasta = 0.0
 MARCA_COMPLETO = ".completo"
 REFERENCIA = re.compile(r"^(?:(?P<editor>[a-z0-9]+(?:-[a-z0-9]+)*)/)?(?P<id>[a-z0-9]+(?:-[a-z0-9]+)*)(?:@(?P<version>\d+\.\d+\.\d+))?$")
 
 # Circular controlado: remoto.py importa este módulo al final, cuando ya definió estas piezas.
 from .remoto import (  # noqa: E402
-    SinServidor, NoEncontrado, cache, servidor, _pedir, _json, indice, resolver,
+    SinServidor,
+    NoEncontrado,
+    _vivo,
 )
+
+# Lectura en vivo: el parche sobre el módulo canónico (o la fachada que escribe en él) se ve aquí.
+servidor = _vivo("servidor")
+cache = _vivo("cache")
+_pedir = _vivo("_pedir")
+_json = _vivo("_json")
+indice = _vivo("indice")
+resolver = _vivo("resolver")
 
 
 def ficha(ref: str) -> dict:
@@ -301,4 +310,6 @@ def pedir_codigo(equipo: str | None = None) -> dict:
     if not cuerpo.get("codigo_dispositivo") or not cuerpo.get("codigo_usuario"):
         raise SinServidor("el servidor devolvió una respuesta inesperada")
     return cuerpo
+
+from .remoto import PREFIJO_SESION  # noqa: E402
 

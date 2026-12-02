@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import tempfile
 import time
 import urllib.error
@@ -35,6 +36,18 @@ SEGUNDOS_RED = 15
 SEGUNDOS_INDICE = 5            # el índice se consulta al listar proyectos: sin red no debe frenar
 PAUSA_TRAS_FALLO = 60          # tras un fallo de red no se vuelve a intentar en este proceso durante este tiempo
 _caido_hasta = 0.0
+
+
+def _vivo(nombre: str):
+    """Llama al símbolo del módulo canónico en cada uso, para que un parche o `_caido_hasta` se compartan."""
+    modulo = sys.modules[__name__]
+
+    def llamar(*args, **kwargs):
+        return getattr(modulo, nombre)(*args, **kwargs)
+
+    return llamar
+
+
 MARCA_COMPLETO = ".completo"
 REFERENCIA = re.compile(r"^(?:(?P<editor>[a-z0-9]+(?:-[a-z0-9]+)*)/)?(?P<id>[a-z0-9]+(?:-[a-z0-9]+)*)(?:@(?P<version>\d+\.\d+\.\d+))?$")
 class SinServidor(RuntimeError):

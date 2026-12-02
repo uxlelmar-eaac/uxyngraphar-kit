@@ -512,11 +512,17 @@ class PruebasProgramado(ConGitHubFalso):
         self.assertNotIn(TOKEN, errores.getvalue())
 
     def test_la_cli_lanza_el_respaldo_en_fondo_solo_si_toca(self):
-        with mock.patch.object(rg.subprocess, "Popen") as popen:
-            self.assertFalse(rg.lanzar_en_fondo())
-            rg.guardar("general", "https://github.com/yo/respaldo", TOKEN, "cambio")
-            self.assertTrue(rg.lanzar_en_fondo())
-            self.assertIn("si-toca", popen.call_args[0][0])
+        antes = os.environ.pop("UXYNGRAPHAR_SIN_RESPALDO_AUTO", None)
+        try:
+            with mock.patch.object(rg.subprocess, "Popen") as popen:
+                self.assertFalse(rg.lanzar_en_fondo())
+                rg.guardar("general", "https://github.com/yo/respaldo", TOKEN, "cambio")
+                self.assertTrue(rg.lanzar_en_fondo())
+                self.assertIn("si-toca", popen.call_args[0][0])
+                self.assertTrue(str(popen.call_args[0][0][1]).endswith("motor/uxyngraphar.py"))
+        finally:
+            if antes is not None:
+                os.environ["UXYNGRAPHAR_SIN_RESPALDO_AUTO"] = antes
 
 
 class PruebasPanelWeb(unittest.TestCase):
@@ -527,7 +533,7 @@ class PruebasPanelWeb(unittest.TestCase):
                       'contents: "write"', "target_name", "Only select repositories", "SOLO al repositorio", 'target: "_blank"'):
             self.assertIn(texto, github)
         self.assertIn("seccionGithub", (WEB / "js" / "vistas" / "conexiones.js").read_text(encoding="utf-8"))
-        self.assertIn("Respaldo en GitHub…", (WEB / "js" / "vistas" / "mis-sistemas.js").read_text(encoding="utf-8"))
+        self.assertIn("Respaldo en GitHub…", (WEB / "js" / "vistas" / "mis-sistemas.acciones.js").read_text(encoding="utf-8"))
         self.assertIn("interruptorGit", (WEB / "js" / "vistas" / "proyecto.js").read_text(encoding="utf-8"))
         self.assertIn("role=switch", (WEB / "estilos.css").read_text(encoding="utf-8"))
 

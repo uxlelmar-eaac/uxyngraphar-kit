@@ -248,4 +248,6 @@ if __name__ == "__main__":
     sys.exit(main())
 
 from .arranque_leer import leer_registro, Candado, puede_abrir_panel, guardar_bienvenida, abrir_panel, escribir_registro, _volver, _probar_lanzador, activar_version, instalar, main  # noqa: E402
+from .arranque_descarga import decir  # noqa: E402
+from .arranque_descarga_leer import escribir_atomico  # noqa: E402
 

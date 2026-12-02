@@ -1,4 +1,4 @@
 """Fachada: reexporta modules.equipo.application.remoto (API estable)."""
-from modules.equipo.application.remoto import *  # noqa: F403
+import path_motor
 from modules.equipo.application import remoto as _mod
-globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
+path_motor.enlazar(__name__, _mod)

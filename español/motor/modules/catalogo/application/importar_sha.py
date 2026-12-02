@@ -275,3 +275,19 @@ def _retirar_arranque(c: Path, escritos: dict[str, str], de_la_base: set[str]) -
     if cambia:
         catalogo._escribir_manifiesto(c, m)
 
+from .importar import (  # noqa: E402
+    ARRANQUE_REDUNDANTE,
+    ImportacionInvalida,
+    MODOS,
+    detectar_modo,
+    destino_de,
+    fusionar_manifiesto,
+    slug,
+    _ascii,
+    _fusionar,
+    _manifiesto_de,
+    _quitar_raiz_comun,
+    _titulo_de,
+)
+from .importar_solo import _declarar_extensiones, _es_texto, _libre, _solo_nucleo  # noqa: E402
+

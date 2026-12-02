@@ -1,4 +1,4 @@
 """Fachada: reexporta modules.panel.application.registros_panel (API estable)."""
-from modules.panel.application.registros_panel import *  # noqa: F403
+import path_motor
 from modules.panel.application import registros_panel as _mod
-globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
+path_motor.enlazar(__name__, _mod)

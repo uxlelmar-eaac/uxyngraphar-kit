@@ -301,11 +301,12 @@ console.log(JSON.stringify({
             self.assertNotIn("innerHTML", texto)
 
     def test_por_revisar_no_bloquea(self):
-        js = (WEB / "js" / "vistas" / "creador.js").read_text(encoding="utf-8")
+        js = (WEB / "js" / "vistas" / "creador.sugerencias.js").read_text(encoding="utf-8")
         self.assertNotIn("antes de seguir", js)
         for texto in ("Aceptar todo", "Descartar todo", "Aceptar igualmente (sobrescribe)", "Abrir en el editor", "forzar: true"):
             self.assertIn(texto, js)
-        taller = (WEB / "js" / "vistas" / "creador-sistemas.js").read_text(encoding="utf-8")
+        taller = "\n".join((WEB / "js" / "vistas" / n).read_text(encoding="utf-8")
+                           for n in ("creador-sistemas.lista.js", "creador-sistemas.agente.js"))
         self.assertIn("Traer de la web para editar", taller)
         self.assertIn("Mostrar archivados", taller)
 

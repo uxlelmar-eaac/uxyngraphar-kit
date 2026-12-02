@@ -189,7 +189,7 @@ console.log(JSON.stringify([m.resumenCambios(acciones), m.resumenCambios(doble).
 
     def test_chat_del_panel_pinta_cambios_capacidades_y_aviso_sin_ia(self):
         chat = (WEB / "js" / "vistas" / "agente-chat.js").read_text(encoding="utf-8")
-        creador = (WEB / "js" / "vistas" / "creador.js").read_text(encoding="utf-8")
+        creador = (WEB / "js" / "vistas" / "creador.chat.js").read_text(encoding="utf-8")
         inicio = (WEB / "js" / "vistas" / "creador-inicio.js").read_text(encoding="utf-8")
         self.assertIn('codigo !== "uxyn_sin_ia"', chat)
         self.assertIn("cambiosAgente(acciones, alRevisar)", chat)

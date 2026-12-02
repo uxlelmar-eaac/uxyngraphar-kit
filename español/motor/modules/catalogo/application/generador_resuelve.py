@@ -300,3 +300,5 @@ def pendientes(pid: str, raiz: Path | None = None) -> dict:
     return {"id": pid, "listo": not errores and not marcas, "errores": errores, "marcadores": marcas,
             "faltan_recomendadas": completitud["faltan_recomendadas"], "avisos": avisos, "siguiente": siguiente}
 
+from .generador import piezas_de, validar_spec, _texto, _textos  # noqa: E402
+

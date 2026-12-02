@@ -18,8 +18,6 @@ import urllib.request
 import uuid
 import webbrowser
 import remoto
-from . import ia_local_estado as _estado
-from . import ia_local_sesion as _sesion
 
 SUSCRIPCIONES = {
     "claude": {
@@ -143,10 +141,11 @@ def _version_ruta(ruta: str) -> tuple[int, ...]:
 
 def ejecutable(cli: str) -> str | None:
     """Ruta de la CLI: la del PATH o, si no está, la que trae dentro su app de escritorio (`INCLUIDAS`)."""
+    from . import ia_local as publico
     exe = shutil.which(cli)
     if exe is not None:
         return exe
-    for patron in INCLUIDAS.get(cli, ()):
+    for patron in publico.INCLUIDAS.get(cli, ()):
         candidatos = [r for r in glob.glob(os.path.expanduser(patron))
                       if os.path.isfile(r) and (os.name == "nt" or os.access(r, os.X_OK))]
         if candidatos:
@@ -160,6 +159,25 @@ _URL_RE = re.compile(r"https://[^\s\"'<>)\]]+")
 _CODIGO_RE = re.compile(r"\b[A-Z0-9]{4,5}-[A-Z0-9]{4,5}\b")
 
 _BLOQUEO_LOGIN = threading.Lock()
+_SESIONES_LOGIN: dict[str, dict] = {}
 
 SEGUNDOS_LOGIN = 300
+
+
+def _snapshot_login(sesion: dict) -> dict:
+    return {
+        "id": sesion["id"],
+        "proveedor": sesion["proveedor"],
+        "nombre": sesion["nombre"],
+        "estado": sesion["estado"],
+        "url": sesion["url"],
+        "codigo": sesion["codigo"],
+        "salida": list(sesion["salida"]),
+        "comando": sesion["comando"],
+        "url_claves": sesion["url_claves"],
+        "error": sesion["error"],
+    }
+
+
+from .ia_local_estado import AYUDA_SIN_IA, INCLUIDAS, _SIN_IA  # noqa: E402
 
