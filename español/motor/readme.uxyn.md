@@ -100,12 +100,13 @@ está fuera de alcance, deriva), las memorias (`memorias.uxyn.md` y las vigentes
 
 - **Inicio**: alertas del núcleo (integridad), sistemas en curso y atajos hacia Agentes.
 - **Agentes**: conectar Claude Code, Cursor, Codex… (instrucciones + MCP). uxyn (chat) está en la web.
+- **MCP**: servidor de solo lectura (`uxyngraphar mcp`): herramientas, JSON a mano y vínculos por agente.
 - **Sistemas**: catálogo local y borradores web; editor de archivos, validar, sync, instalar, publicar
   (sin chat embebido). Rutas `/api/mis-sistemas` como hasta ahora.
 - **Proyectos**: añade carpetas con el explorador. En cada proyecto: instalar, actualizar, reparar o
   quitar sistemas; memorias; flujo del asistente (activo + **presets** en `.uxyngraphar/flujos/`); revisión.
   Los **flujos guardados** de la casa (reutilizables entre proyectos) se abren desde aquí.
-- **Mercado**: busca sistemas publicados en el servidor, tráelos e instálalos.
+- **Flujos**: flujos guardados reutilizables entre proyectos.
 - **Cuenta**: herramienta y sesión, borradores web y logs. Los agentes IDE están en Agentes.
 - **Proyecto**: interruptor «Subir uxyngraphar a git» (bloque marcado en `.gitignore`; `uxyngraphar git`).
 

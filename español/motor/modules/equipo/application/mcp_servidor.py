@@ -176,6 +176,28 @@ def responder(mensaje: dict) -> dict | None:
     return {"jsonrpc": "2.0", "id": ident, "result": resultado}
 
 
+def resumen_panel(proyectos: list | None = None) -> dict:
+    """Datos para la sección MCP del panel: herramientas, comando manual y agentes con MCP."""
+    import conexiones
+    herramientas = []
+    for t in HERRAMIENTAS:
+        esquema = t.get("inputSchema") or {}
+        herramientas.append({
+            "nombre": t["name"],
+            "descripcion": t["description"],
+            "parametros": list((esquema.get("properties") or {}).keys()),
+            "requeridos": list(esquema.get("required") or []),
+        })
+    return {
+        "protocolo": PROTOCOLO,
+        "comando": "uxyngraphar mcp",
+        "solo_lectura": True,
+        "herramientas": herramientas,
+        "mcp_manual": conexiones.mcp_manual(),
+        "agentes": conexiones.resumen(list(proyectos or [])),
+    }
+
+
 def servir(entrada=None, salida=None) -> int:
     entrada = entrada or sys.stdin
     salida = salida or sys.stdout

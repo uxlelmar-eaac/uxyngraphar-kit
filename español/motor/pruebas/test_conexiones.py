@@ -149,6 +149,37 @@ class PruebasMcp(unittest.TestCase):
         mcp_servidor.servir(io.StringIO("{no json\n"), salida)
         self.assertEqual(json.loads(salida.getvalue())["error"]["code"], -32700)
 
+    def test_resumen_panel_expone_herramientas_y_comando(self):
+        datos = mcp_servidor.resumen_panel([])
+        self.assertEqual(datos["comando"], "uxyngraphar mcp")
+        self.assertTrue(datos["solo_lectura"])
+        self.assertEqual({h["nombre"] for h in datos["herramientas"]}, {
+            "buscar_sistemas", "sistemas_del_proyecto", "verificar_integridad", "leer_sistema", "flujo",
+            "permisos_del_sistema", "estado_proyecto", "alertas",
+        })
+        self.assertIn("command", datos["mcp_manual"])
+        self.assertIn("args", datos["mcp_manual"])
+        self.assertTrue(any(a["id"] == "cursor" and a["mcp"] for a in datos["agentes"]))
+        self.assertTrue(any(a["id"] == "grok" and not a["mcp"] for a in datos["agentes"]))
+
+
+class TestSeccionMcpDelPanel(unittest.TestCase):
+    """La sección MCP debe verse en el menú del panel, junto a Agentes."""
+
+    def test_mcp_esta_en_la_navegacion(self):
+        from pathlib import Path
+        web = Path(__file__).resolve().parents[1] / "web"
+        html = (web / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="#/mcp" data-seccion="mcp" data-icono="mcp"', html)
+        self.assertIn('class="nav-texto">MCP</span>', html)
+        self.assertLess(html.index('href="#/agentes"'), html.index('href="#/mcp"'))
+        self.assertLess(html.index('href="#/mcp"'), html.index('href="#/proyectos"'))
+        app = (web / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('import * as mcp from "./vistas/mcp.js"', app)
+        self.assertIn("mcp: \"mcp\"", app)
+        self.assertTrue((web / "js" / "vistas" / "mcp.js").is_file())
+        self.assertIn("mcp:", (web / "js" / "ui.js").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2127,3 +2127,52 @@ main:has(.agentes-workspace) {
   .agentes-principal { padding-right: 0; order: 1; }
   .agentes-contexto-lado { margin-left: 0; width: 100%; justify-content: space-between; }
 }
+
+/* Sección MCP del panel */
+.mcp-pagina { display: flex; flex-direction: column; gap: 16px; }
+.mcp-intro { margin: 0; max-width: 62ch; }
+.mcp-bloque { gap: 10px; }
+.mcp-bloque-cabeza {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.mcp-bloque-cabeza h2 { margin: 0; }
+.mcp-comando {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-sm);
+  background: color-mix(in srgb, var(--superficie-2) 70%, var(--fondo));
+}
+.mcp-comando code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mcp-herramientas li.mcp-herramienta {
+  flex-direction: column; align-items: stretch; gap: 4px;
+}
+.mcp-herramienta-cabeza {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.mcp-herramienta-nombre {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+.mcp-herramienta-desc { margin: 0; font-size: var(--font-size-sm); }
+.mcp-herramienta-params { margin: 0; }
+.mcp-manual {
+  max-height: 220px; overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-sm);
+  background: color-mix(in srgb, var(--superficie-2) 60%, var(--fondo));
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+.mcp-agente-fila {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;
+}
+.mcp-sin-auto { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.mcp-sin-auto h3 { margin: 0; font-size: var(--font-size-sm); }

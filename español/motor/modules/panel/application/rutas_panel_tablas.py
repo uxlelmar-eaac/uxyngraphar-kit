@@ -95,6 +95,7 @@ GET = {
     "/api/repo/git": lambda d: __import__("git_ignorar").estado(_raiz(d)),
     "/api/conexiones": lambda d: {"agentes": __import__("conexiones").resumen(proyectos.listar()),
                                   "mcp_manual": __import__("conexiones").mcp_manual()},
+    "/api/mcp": lambda d: __import__("mcp_servidor").resumen_panel(proyectos.listar()),
     "/api/agente/propuestas": _uxyn_retirado,
     "/api/agente/progreso": _uxyn_retirado,
     "/api/agente/conversaciones": _uxyn_retirado,

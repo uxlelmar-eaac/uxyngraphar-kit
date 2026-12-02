@@ -10,7 +10,7 @@ El kit duplicaba el chat de uxyn (cliente de `/me/agente`) y presentaba el panel
 ## Decisión
 
 1. **uxyn (chat) solo en la web.** El panel del kit no ofrece chat; `/api/agente/*` responde el error estable `uxyn_en_la_web`.
-2. **Panel:** Inicio · Agentes · Proyectos · Sistemas · Flujos · Mercado · Cuenta. Crear/editar sistemas sin chat; IA de cuenta solo en la web (sin proveedor `servidor` en `ia_local`).
+2. **Panel:** Inicio · Agentes · MCP · Proyectos · Sistemas · Flujos · Cuenta. Crear/editar sistemas sin chat; IA de cuenta solo en la web (sin proveedor `servidor` en `ia_local`).
 3. **Núcleo:** módulo `nucleo` con recibo externo en `~/.uxyngraphar/recibos/`, alertas locales, `diagnostico.avisos()` incluye sistemas alterados, MCP exige integridad antes de `leer_sistema`.
 4. **Integración CI/pre-commit** de `verificar` por defecto al registrar un proyecto git (opt-out: `UXYNGRAPHAR_SIN_INTEGRACION=1`).
 

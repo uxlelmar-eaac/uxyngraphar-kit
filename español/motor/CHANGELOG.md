@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.6
+
+- **Sección MCP en el panel**: entrada propia en el menú (tras Agentes) con el comando
+  `uxyngraphar mcp`, el catálogo de herramientas de solo lectura, la configuración JSON a
+  mano (p. ej. Grok) y el estado de vínculos por agente. API `/api/mcp`.
+
 ## 1.7.5
 
 - **Sello uxyn en todo el protocolo:** `scripts/comun/` pasa a `scripts/uxyn/`; gobernanza del
