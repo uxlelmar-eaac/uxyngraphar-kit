@@ -77,9 +77,10 @@ GET = {
     "/api/catalogo/reloj": lambda d: catalogo.reloj(_campo(d, "id")),
     "/api/anotaciones": lambda d: __import__("anotaciones").listar(_campo(d, "id", str)),
     "/api/catalogo/archivo": lambda d: catalogo.abrir_archivo(_campo(d, "id"), _campo(d, "rel")),
-    "/api/repo/sistema/archivos": _sistema_instalado_archivos,
-    "/api/repo/sistema/archivo": _sistema_instalado_abrir,
-    "/api/repo/sistema/reloj": _sistema_instalado_reloj,
+    # Lambdas: las funciones se definen más abajo; la referencia directa fallaría al importar.
+    "/api/repo/sistema/archivos": lambda d: _sistema_instalado_archivos(d),  # noqa: PLW0108
+    "/api/repo/sistema/archivo": lambda d: _sistema_instalado_abrir(d),  # noqa: PLW0108
+    "/api/repo/sistema/reloj": lambda d: _sistema_instalado_reloj(d),  # noqa: PLW0108
     "/api/creador/borrador": lambda d: _borrador_web(_campo(d, "slug", str)),
     "/api/catalogo/completitud": lambda d: catalogo.completitud(_campo(d, "id")),
     "/api/catalogo/pendientes": lambda d: generador.pendientes(_campo(d, "id")),
