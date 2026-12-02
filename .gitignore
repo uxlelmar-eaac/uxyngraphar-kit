@@ -18,3 +18,6 @@ dist/
 # construir o instalar (M-06). «uxyngraphar sincronizar-comun» las crea para ejecutar scripts y pruebas desde la fuente.
 español/sistemas-de-gobernanza/*/scripts/comun/
 !español/sistemas-de-gobernanza/_base/scripts/comun/
+# >>> uxyngraphar (no subir a git: lo gestiona «uxyngraphar git»)
+/uxyngraphar/
+# <<< uxyngraphar

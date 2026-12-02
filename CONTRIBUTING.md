@@ -10,7 +10,8 @@ No hay dependencias que instalar: el kit usa solo la biblioteca estándar de Pyt
 python3 motor/uxyngraphar.py sincronizar-comun
 python3 motor/uxyngraphar.py validar
 ./probar          # suite de pruebas (progreso por bloques; silencio salvo fallo)
-./panel           # GUI del kit desde este árbol (cierra: ./panel --cerrar)
+./panel           # GUI del kit desde este árbol
+./parar           # cierra el panel abierto (libera el puerto)
 ```
 
 `sincronizar-comun` crea en cada sistema la copia local de `scripts/comun/` (git no la versiona: la fuente única es `sistemas-de-gobernanza/_base/scripts/comun/`). Las pruebas usan una carpeta de uxyngraphar temporal: no tocan tu instalación. `./panel` sí usa `~/.uxyngraphar` (o `UXYNGRAPHAR_HOME` si la defines).
