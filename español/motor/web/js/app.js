@@ -1,5 +1,5 @@
 // Arranque del panel: navegación por #/sección, latido para que el servidor sepa que hay una pestaña abierta y cierre.
-// Áreas: Inicio · Agentes · Proyectos · Sistemas · Flujos · Mercado · Cuenta (1.7.0: kit orientado a agentes locales; uxyn en la web).
+// Áreas: Inicio · Agentes (editor) · Proyectos · Sistemas (catálogo) · Flujos · Mercado · Cuenta.
 
 import { canjearCodigo, VIENE_CON_CODIGO, BIENVENIDA_EN_URL, obtener, enviar, latir, cuandoSeDesconecte, cuandoPierdaSesion, esperarServidor } from "./api.js";
 import { h, vaciar, icono, cargando, avisar, confirmar } from "./ui.js";

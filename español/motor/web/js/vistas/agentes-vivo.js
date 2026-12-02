@@ -66,7 +66,7 @@ export async function montarWorkspace({ repo, sistemaId, modo, ir }) {
   if (!sistemaId) {
     vaciar(cuerpo,
       h("div", { class: "agentes-vacio" },
-        h("p", { class: "tenue", texto: "Elige un sistema arriba para verlo y editarlo aquí." }),
+        h("p", { class: "tenue", texto: "Elige un sistema arriba. Aquí verás sus archivos y los cambios del agente en vivo." }),
         boton("Ir a Sistemas", () => ir("mis-sistemas"), { clase: "pequeno" })));
     return { nodo: raiz, parar };
   }
@@ -111,8 +111,8 @@ export async function montarWorkspace({ repo, sistemaId, modo, ir }) {
     return { nodo: raiz, parar: pararTodo };
   }
 
-  // Local: IDE completo
-  ide = await explorador(sistemaId, {});
+  // Local: IDE completo (árbol de archivos a la derecha, junto a Agentes)
+  ide = await explorador(sistemaId, { arbolDerecha: true });
   vaciar(cuerpo, ide.nodo);
 
   const sondearLocal = async () => {
@@ -205,8 +205,9 @@ async function montarVisorSoloLectura({ listar, abrir, reloj }) {
   }
 
   vaciar(nodo,
-    h("aside", { class: "ide-arbol" }, h("div", { class: "ide-arbol-cabeza" }, h("b", { texto: "Archivos" })), arbol),
-    h("section", { class: "ide-principal" }, doc, editor.nodo));
+    h("section", { class: "ide-principal" }, doc, editor.nodo),
+    h("aside", { class: "ide-arbol" }, h("div", { class: "ide-arbol-cabeza" }, h("b", { texto: "Archivos" })), arbol));
+  nodo.classList.add("ide-arbol-derecha");
 
   await recargar();
 

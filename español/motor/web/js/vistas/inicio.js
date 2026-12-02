@@ -41,7 +41,7 @@ async function tarjetaSistemaEnCurso(m, ir, proyectos, publicado = false) {
       publicado ? insignia("mercado", "acento") : null,
       (m.errores || []).length ? insignia("le falta algo", "nota") : null),
     h("div", { class: "acciones" },
-      boton("Abrir sistema", () => ir("creador", { id: m.id }), { clase: "primario pequeno" })));
+      boton("Editar en Agentes", () => ir("conexiones", { sistema: m.id }), { clase: "primario pequeno", icono: "conexiones" })));
 }
 
 export async function vista(_params, { ir }) {
@@ -112,7 +112,7 @@ export async function vista(_params, { ir }) {
               m.publicado ? insignia("mercado", "acento") : null)),
           h("p", { class: "tenue", texto: "Borrador en la web. Tráelo al equipo desde Sistemas." }),
           h("div", { class: "acciones" },
-            boton("Abrir sistema", () => ir("creador", { id: m.id }), { clase: "primario pequeno" })));
+            boton("Editar en Agentes", () => ir("conexiones", { sistema: m.id }), { clase: "primario pequeno", icono: "conexiones" })));
       }
       return tarjetaSistemaEnCurso(m, ir, lista, publicadoDe(m.id));
     }));

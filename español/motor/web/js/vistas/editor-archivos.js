@@ -97,8 +97,15 @@ export async function explorador(...__args) {
         s.selPrevia,
         s.ampliar),
       s.trabajo, s.estado, s.problemas);
-  s.divArbol = divisor(s.ide, "--ancho-arbol", "uxyn-editor-ancho-arbol", { minimo: 150, maximo: 480, inicial: 190 });
-  s.ide.append(s.lateral, s.divArbol, s.principal);
+  s.divArbol = divisor(s.ide, "--ancho-arbol", "uxyn-editor-ancho-arbol", {
+    minimo: 150, maximo: 480, inicial: 190, invertir: Boolean(s.arbolDerecha),
+  });
+  if (s.arbolDerecha) {
+    s.ide.classList.add("ide-arbol-derecha");
+    s.ide.append(s.principal, s.divArbol, s.lateral);
+  } else {
+    s.ide.append(s.lateral, s.divArbol, s.principal);
+  }
   window.addEventListener("beforeunload", (e) => { if (s.ide.isConnected && s.haySinGuardar()) { e.preventDefault(); e.returnValue = ""; } });
   await s.cargarLista();
   s.inicial = PREFERIDOS.find((p) => s.rutas.includes(p)) || s.rutas[0];

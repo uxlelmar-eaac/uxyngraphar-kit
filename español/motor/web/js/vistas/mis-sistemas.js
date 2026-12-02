@@ -1,6 +1,5 @@
-// Sistemas: TODOS tus sistemas (tu catálogo local y borradores web: catálogo local, borradores web, papelera y
-// archivados, de GET /api/mis-sistemas), en carpetas que tú ordenas (arrastrando o con «Mover a…»), con sus
-// herramientas: abrir el sistema, instalar, descargar, duplicar, cambiar el nombre y eliminar (a la papelera).
+// Sistemas: catálogo (local, web, papelera, archivados). Organizar, instalar, publicar.
+// La edición de archivos vive en Agentes (`#/conexiones?sistema=…`), no aquí.
 //
 // Las carpetas solo ordenan esta vista (.organizacion.json en la carpeta del catálogo): no mueven nada en el disco, la
 // CLI sigue encontrando cada sistema y nada de esto toca el servidor (un borrador web o lo publicado siguen igual).
@@ -302,12 +301,14 @@ export async function vista(params, { ir }) {
     } else avisar("Título cambiado");
   }
 
-  // Traer a este equipo un borrador que solo está en la web (para editarlo) y restaurar uno de la papelera.
+  const editarEnAgentes = (id) => ir("conexiones", { sistema: id });
+
+  // Traer a este equipo un borrador que solo está en la web y restaurar uno de la papelera.
   async function traer(s) {
     const r = await enviar("/api/creador/bajar", { slug: s.id });
-    if (r?.conflicto) { ir("creador", { id: s.id }); return; }
+    if (r?.conflicto) { editarEnAgentes(s.id); return; }
     await recargar();
-    avisarConAccion(`«${s.titulo}» está ahora en este equipo`, "Abrir sistema", () => ir("creador", { id: s.id }));
+    avisarConAccion(`«${s.titulo}» está ahora en este equipo`, "Editar en Agentes", () => editarEnAgentes(s.id));
   }
   async function restaurar(s) {
     await enviar("/api/mis-sistemas/restaurar", { entrada: s.entrada });
@@ -315,24 +316,23 @@ export async function vista(params, { ir }) {
     avisar(`«${s.titulo}» restaurado de la papelera`);
   }
   const accionPrincipal = (s) => (s.estado === "web"
-    ? boton("Traer para editar", () => traer(s).catch((e) => avisar(e.message, "mal")), { clase: "primario pequeno", icono: "descargar" })
+    ? boton("Traer a este equipo", () => traer(s).catch((e) => avisar(e.message, "mal")), { clase: "primario pequeno", icono: "descargar" })
     : s.estado === "papelera"
       ? boton("Restaurar", () => restaurar(s).catch((e) => avisar(e.message, "mal")), { clase: "primario pequeno", icono: "deshacer" })
-      : boton("Abrir sistema", () => ir("creador", { id: s.id }), { clase: "primario pequeno" }));
+      : boton("Editar en Agentes", () => editarEnAgentes(s.id), { clase: "primario pequeno", icono: "conexiones" }));
 
   const opcionesSistema = (s) => s.estado !== "local" ? [
     s.estado === "web"
-      ? { texto: "Traer para editar", icono: "descargar", accion: () => traer(s).catch((e) => avisar(e.message, "mal")) }
+      ? { texto: "Traer a este equipo", icono: "descargar", accion: () => traer(s).catch((e) => avisar(e.message, "mal")) }
       : { texto: "Restaurar de la papelera", icono: "deshacer", accion: () => restaurar(s).catch((e) => avisar(e.message, "mal")) },
-    { texto: "Ver sistema", icono: "creador", accion: () => ir("creador", { id: s.id }) },
     "-",
     { texto: "Mover a…", icono: "carpeta", accion: () => moverDialogo([s.id]) },
     s.archivado
       ? { texto: "Volver a Sistemas", icono: "deshacer", accion: () => archivar([s.id], false).catch((e) => avisar(e.message, "mal")) }
       : { texto: "Archivar (ocultar de Sistemas)", icono: "lista", accion: () => archivar([s.id], true).catch((e) => avisar(e.message, "mal")) },
   ] : [
-    { texto: "Abrir sistema", icono: "creador", accion: () => ir("creador", { id: s.id }) },
-    { texto: "Revisar archivos", icono: "lista", accion: () => ir("revision", { id: s.id }) },
+    { texto: "Editar en Agentes", icono: "conexiones", accion: () => editarEnAgentes(s.id) },
+    { texto: "Revisar (notas)", icono: "lista", accion: () => ir("revision", { id: s.id }) },
     { texto: "Instalar en un proyecto…", icono: "proyectos", accion: async () => { await instalarEnProyecto(s.id, s.titulo); proyectos = await obtener("/api/proyectos").catch(() => proyectos); pintar(); } },
     { texto: "Descargar como zip", icono: "descargar", accion: () => descargarZipSistema(s.id).catch((e) => avisar(e.message, "mal")) },
     { texto: "Respaldo en GitHub…", icono: "subir", accion: () => dialogoGithubSistema(s.id, s.titulo).catch((e) => avisar(e.message, "mal")) },
@@ -429,10 +429,14 @@ export async function vista(params, { ir }) {
         donde.length ? h("span", { title: donde.join(", ") }, icono("proyectos"), `Instalado en ${donde.length} proyecto(s)`) : null),
       h("div", { class: "acciones" },
         accionPrincipal(s),
-        s.estado === "local" ? boton("Revisar archivos", () => ir("revision", { id: s.id }), { clase: "pequeno", icono: "lista", titulo: "A pantalla completa: lee sus archivos, mejora fragmentos con IA y deja notas y resaltados" }) : null,
+        s.estado === "local" ? boton("Revisar", () => ir("revision", { id: s.id }), { clase: "pequeno", icono: "lista", titulo: "Notas y resaltados a pantalla completa" }) : null,
         boton("Mover a…", () => moverDialogo([s.id]), { clase: "pequeno", icono: "carpeta" })));
     el.dataset.estado = s.estado || "local";
-    el.addEventListener("dblclick", (e) => { if (!e.target.closest("button, input, label")) ir("creador", { id: s.id }); });
+    el.addEventListener("dblclick", (e) => {
+      if (e.target.closest("button, input, label")) return;
+      if (s.estado === "local") editarEnAgentes(s.id);
+      else if (s.estado === "web") traer(s).catch((err) => avisar(err.message, "mal"));
+    });
     arrastrable(el, "sistema", s.id);
     if (enOrdenManual) {
       soltable(el, (a) => a.tipo === "sistema" && !idsDe(a).includes(s.id), (a) => mover(idsDe(a), s.carpeta || null, s.id));
@@ -549,7 +553,7 @@ export async function vista(params, { ir }) {
       }),
       lista.map((s) => tarjeta(s, manual)))
       : (datos.sistemas.length ? h("div", { class: "soltar-aqui", texto: filtrando ? "Ningún sistema coincide con la búsqueda." : "Carpeta vacía: arrastra sistemas aquí o usa «Mover a…»." })
-        : vacio("Aún no tienes sistemas", "Crea tu primer sistema y aparecerá aquí.", boton("Ir a Sistemas", () => ir("creador"), { clase: "primario" })));
+        : vacio("Aún no tienes sistemas", "Crea tu primer sistema y aparecerá aquí.", boton("Crear sistema", () => ir("creador"), { clase: "primario", icono: "mas" })));
     if (!lista.length && datos.sistemas.length && !filtrando && actual !== TODOS) soltable(cuerpo, aceptaEnCarpeta(enCarpeta), soltarEnCarpeta(enCarpeta));
     vaciar(contenido, migas, h("div", { class: "fila separada" }, h("h2", { texto: titulo }),
       h("span", { class: "tenue", texto: filtrando ? `${lista.length} de ${datos.sistemas.length}` : `${lista.length} sistema(s)` })),
@@ -559,6 +563,6 @@ export async function vista(params, { ir }) {
   }
 
   pintar();
-  return h("div", {}, cabecera("Sistemas", "Todo lo que desarrollas: en tu equipo, solo en la web, archivado o instalado. Es tu catálogo local y borradores web. Las carpetas solo ordenan esta vista: no mueven nada en el disco ni tocan el servidor.",
+  return h("div", {}, cabecera("Sistemas", "Tu catálogo: organizar, instalar y publicar. Para editar archivos, ábrelo en Agentes.",
     boton("Crear sistema", () => ir("creador"), { clase: "primario", icono: "mas" })), zona);
 }

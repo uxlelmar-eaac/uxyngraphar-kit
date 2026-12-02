@@ -282,7 +282,7 @@ export async function vista(params, { ir }) {
   // ── uxyn ───────────────────────────────────────────────────────────────────────────────────────────────────
   async function pedirAUxyn() {
     if (!pedidoParaUxyn(anotaciones)) { avisar("No tienes notas ni resaltados abiertos.", "mal"); return; }
-    ir("creador", { id, pedir: "notas" });
+    ir("conexiones", { sistema: id });
   }
 
   // ── Página ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -296,7 +296,7 @@ export async function vista(params, { ir }) {
       h("div", { class: "fila revision-acciones" },
         h("div", { class: "chat-pie" }, h("label", { class: "ia-selector" }, h("span", { texto: "IA" }), selIA)),
         botonUxyn,
-        boton("Abrir sistema", () => ir("creador", actual ? { id, archivo: actual } : { id }), { clase: "pequeno", icono: "editar" }))),
+        boton("Editar en Agentes", () => ir("conexiones", { sistema: id }), { clase: "pequeno", icono: "conexiones" }))),
     h("div", { class: "revision-cuerpo" },
       h("nav", { class: "revision-arbol", "aria-label": "Archivos" }, leyenda(), arbol),
       h("section", { class: "revision-centro", "aria-label": "Archivo" }, cabezaDoc, doc,

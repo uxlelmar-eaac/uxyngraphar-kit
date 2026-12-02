@@ -95,7 +95,7 @@ async function pintarTrabajo({ abrirPrimero = false } = {}) {
     if (s.pasoActual === "proposito") {
       bloques.push(s.tarjetaTrabajo("Lo básico", s.basico,
         s.editorVisibleEnProposito ? null : h("div", { class: "fila" },
-          boton("Editar los archivos a mano", () => { editorVisibleEnProposito = true; s.pintarTrabajo({ abrirPrimero: true }); }, { clase: "pequeno fantasma", icono: "editar" }))));
+          boton("Editar en Agentes", () => s.abrir(s.idAbierto), { clase: "pequeno fantasma", icono: "conexiones" }))));
     }
     if (s.pasoActual === "piezas") {
       bloques.push(h("details", { class: "tarjeta trabajo-bloque piezas-plegable" },
@@ -215,7 +215,7 @@ async function pintarLista() {
       await s.pintarLista();
     };
     const opciones = (m) => [
-      { texto: m.estado === "web" ? "Abrir (traer para editar)" : "Abrir", icono: "editar", accion: () => s.abrir(m.id) },
+      { texto: m.estado === "web" ? "Traer a este equipo" : "Editar en Agentes", icono: m.estado === "web" ? "descargar" : "conexiones", accion: () => s.abrir(m.id) },
       m.estado === "papelera" ? { texto: "Restaurar de la papelera", icono: "deshacer", accion: () => restaurarDePapelera(m).catch((e) => avisar(e.message, "mal")) } : null,
       m.archivado
         ? { texto: "Volver a Sistemas", icono: "deshacer", accion: () => archivar(m, false).catch((e) => avisar(e.message, "mal")) }

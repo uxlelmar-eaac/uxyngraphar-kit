@@ -3,7 +3,13 @@ import { h, icono } from "./ui.js";
 
 
 export function crearEditor({ alCambiar = () => {}, alGuardar = () => {}, alCursor = () => {}, etiqueta = "Contenido del archivo" } = {}) {
-  const area = h("textarea", { class: "ec-texto", spellcheck: "false", autocapitalize: "off", autocomplete: "off", "aria-label": etiqueta, wrap: "off" });
+  const area = h("textarea", {
+    class: "ec-texto", spellcheck: "false", autocapitalize: "off", autocomplete: "off",
+    "aria-label": etiqueta, wrap: "soft", rows: "1", cols: "1",
+  });
+  area.style.whiteSpace = "pre-wrap";
+  area.style.overflowWrap = "anywhere";
+  area.style.wordBreak = "break-word";
   const capa = h("pre", { class: "ec-capa", "aria-hidden": "true" });
   const numeros = h("div", { class: "ec-numeros", "aria-hidden": "true" });
   const zonaTexto = h("div", { class: "ec-zona" }, capa, area);
@@ -12,15 +18,45 @@ export function crearEditor({ alCambiar = () => {}, alGuardar = () => {}, alCurs
   let pendiente = 0;
   let lineasPintadas = -1;
   let escapado = false;
+  let medidor = null;
 
+  function anchoTexto() {
+    const cs = getComputedStyle(area);
+    return Math.max(40, area.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+  }
+  function asegurarMedidor() {
+    if (medidor?.isConnected) return medidor;
+    medidor = document.createElement("div");
+    medidor.className = "ec-medidor";
+    medidor.setAttribute("aria-hidden", "true");
+    document.body.append(medidor);
+    return medidor;
+  }
+  function altosDeLinea(lineas) {
+    const cs = getComputedStyle(area);
+    const m = asegurarMedidor();
+    m.style.font = cs.font;
+    m.style.lineHeight = cs.lineHeight;
+    m.style.letterSpacing = cs.letterSpacing;
+    m.style.tabSize = cs.tabSize;
+    m.style.width = `${anchoTexto()}px`;
+    const base = parseFloat(cs.lineHeight) || 20;
+    return lineas.map((l) => {
+      m.textContent = l.length ? l : " ";
+      return Math.max(base, m.offsetHeight || base);
+    });
+  }
   function pintarNumeros() {
-    const n = area.value.split("\n").length;
-    if (n === lineasPintadas && !marcas.size && !numeros.querySelector(".error")) return;
+    const lineas = area.value.split("\n");
+    const n = lineas.length;
+    const altos = altosDeLinea(lineas);
     lineasPintadas = n;
     const frag = document.createDocumentFragment();
     for (let i = 1; i <= n; i++) {
       const msg = marcas.get(i);
-      frag.append(h("div", msg ? { class: "error", title: msg } : {}, String(i)));
+      const nodo = h("div", msg ? { class: "error", title: msg } : {}, String(i));
+      nodo.style.height = `${altos[i - 1]}px`;
+      frag.append(nodo);
     }
     numeros.replaceChildren(frag);
   }
@@ -28,13 +64,20 @@ export function crearEditor({ alCambiar = () => {}, alGuardar = () => {}, alCurs
     pendiente = 0;
     capa.replaceChildren(resaltar(area.value, lenguaje));
     pintarNumeros();
+    // Dos frames: el scrollbar ya cambió el ancho útil y hay que realinear envolturas.
     sincronizar();
+    requestAnimationFrame(() => {
+      pintarNumeros();
+      sincronizar();
+    });
   }
   const programar = () => { if (!pendiente) pendiente = requestAnimationFrame(pintar); };
   function sincronizar() {
-    capa.scrollTop = area.scrollTop;
-    capa.scrollLeft = area.scrollLeft;
-    numeros.scrollTop = area.scrollTop;
+    const top = area.scrollTop;
+    capa.scrollTop = top;
+    numeros.scrollTop = top;
+    capa.scrollLeft = 0;
+    area.scrollLeft = 0;
   }
   function posicion() {
     const antes = area.value.slice(0, area.selectionStart);
@@ -117,8 +160,11 @@ export function crearEditor({ alCambiar = () => {}, alGuardar = () => {}, alCurs
     area.focus({ preventScroll: true });
     area.setSelectionRange(inicio, fin);
     const linea = area.value.slice(0, inicio).split("\n").length;
-    const alto = parseFloat(getComputedStyle(area).lineHeight) || 20;
-    area.scrollTop = Math.max(0, (linea - 1) * alto - area.clientHeight / 2);
+    const fila = numeros.children[linea - 1];
+    if (fila) {
+      const tope = fila.offsetTop;
+      area.scrollTop = Math.max(0, tope - area.clientHeight / 2);
+    }
     sincronizar();
   }
   function saltar(dir) {
@@ -171,6 +217,18 @@ export function crearEditor({ alCambiar = () => {}, alGuardar = () => {}, alCurs
   function cerrarBuscar() { barra.hidden = true; }
 
   const nodo = h("div", { class: "ec" }, barra, h("div", { class: "ec-cuerpo" }, numeros, zonaTexto));
+  let anchoVisto = 0;
+  const ro = typeof ResizeObserver === "function"
+    ? new ResizeObserver(() => {
+      const w = area.clientWidth;
+      if (Math.abs(w - anchoVisto) < 2) return;
+      anchoVisto = w;
+      lineasPintadas = -1;
+      programar();
+    })
+    : null;
+  ro?.observe(zonaTexto);
+
   return {
     nodo,
     area,

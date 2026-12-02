@@ -33,6 +33,14 @@ export async function vista(...__args) {
   const s = {};
   s.params = __args[0];
   Object.assign(s, __args[1] || {});
+  // Sistemas locales se editan en Agentes; el taller solo crea o mira borradores solo-web.
+  if (s.params.id) {
+    const locales = await catalogo(true).catch(() => []);
+    if (locales.some((m) => m.id === s.params.id)) {
+      s.ir("conexiones", { sistema: s.params.id });
+      return h("p", { class: "tenue", texto: "Abriendo el sistema en Agentes…" });
+    }
+  }
   s.idAbierto = s.params.id || "";
   s.zonas = leerZonas();
   s.zonas.agente = false; // 1.7.0: uxyn ya no vive en el kit
@@ -72,7 +80,7 @@ export async function vista(...__args) {
   instalar_ruta(s);
   instalar_lista(s);
   instalar_agente(s);
-  s.abrir = (id, conversacion) => s.ir("creador", id ? { id, ...(conversacion ? { conversacion } : {}) } : null);
+  s.abrir = (id) => (id ? s.ir("conexiones", { sistema: id }) : s.ir("creador"));
   s.abrirUxyn = () => s.interruptorAgente.click();
   s.notasPedidas = false;
   s.aplicar();
