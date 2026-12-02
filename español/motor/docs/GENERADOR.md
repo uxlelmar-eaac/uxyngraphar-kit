@@ -94,7 +94,7 @@ La secuencia de comandos, como skill para quien crea sistemas: [`skills/crear-si
 
 ## Creador
 
-El Creador web y el Creador local usan este mismo generador ([ADR 0013](../../../decisiones/0013-creador-local-e-ia.md)).
+El Creador web y el Creador local usan este mismo generador.
 
 - **Puente del servidor.** El backend escribe el borrador en una carpeta temporal y llama al kit:
   `creador validar --dir D --json` (errores, avisos, marcadores y «siguiente»), `creador nuevo --dir D --id … --titulo …`

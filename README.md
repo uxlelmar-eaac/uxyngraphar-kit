@@ -22,9 +22,9 @@ irm https://github.com/uxlelmar-eaac/uxyngraphar-kit/releases/latest/download/in
 
 En Windows se usa `py` (el lanzador de Python que instala python.org); si no lo tienes, cambia `py` por `python`. La línea no ejecuta ningún script de PowerShell (`irm` solo descarga el texto y se lo pasa a Python), así que no depende de la política de ejecución.
 
-El instalador llega **vacío**: los sistemas de gobernanza se guardan en el servidor de uxyngraphar y los traes cuando los necesitas, desde el panel (área **Mercado**) o con `uxyngraphar buscar <texto>` e `uxyngraphar instalar <id>`. Lo que traes queda guardado en tu equipo y sigue funcionando sin red. Quien escribe sistemas los publica con `uxyngraphar publicar <id>` (con la sesión de tu cuenta). Ver [ADR 0007](./decisiones/0007-sistemas-en-el-servidor.md).
+El instalador llega **vacío**: los sistemas de gobernanza se guardan en el servidor de uxyngraphar y los traes cuando los necesitas, desde el panel (área **Mercado**) o con `uxyngraphar buscar <texto>` e `uxyngraphar instalar <id>`. Lo que traes queda guardado en tu equipo y sigue funcionando sin red. Quien escribe sistemas los publica con `uxyngraphar publicar <id>` (con la sesión de tu cuenta).
 
-El instalador te pregunta si quieres un acceso directo en el menú de inicio, el escritorio o la barra de tareas. Después, el único comando que necesitas es **`uxyngraphar`** (o ese acceso directo): abre el panel en tu navegador. El panel se organiza en **Inicio**, **Taller**, **Mis sistemas**, **Proyectos**, **Mercado** y **Cuenta** ([ADR 0015](./decisiones/0015-taller-de-sistemas.md)): el objeto principal es el sistema de gobernanza (archivos, origen, ciclo y salida); uxyn propone cambios y tú decides.
+El instalador te pregunta si quieres un acceso directo en el menú de inicio, el escritorio o la barra de tareas. Después, el único comando que necesitas es **`uxyngraphar`** (o ese acceso directo): abre el panel en tu navegador. El panel se organiza en **Inicio**, **Taller**, **Mis sistemas**, **Proyectos**, **Mercado** y **Cuenta**: el objeto principal es el sistema de gobernanza (archivos, origen, ciclo y salida); uxyn propone cambios y tú decides.
 
 ## Tu cuenta: biblioteca, Taller y reportes
 
@@ -38,7 +38,7 @@ Con una cuenta en la web (Mercado, biblioteca, Taller/Creador y ventas), conecta
 | Contar al autor qué falla o falta | `uxyngraphar reportar <[editor/]id> --tipo problema\|mejora\|duda --texto "…"` (enseña antes lo que envía) |
 | Desconectar este equipo | `uxyngraphar cerrar-sesion` |
 
-Para publicar desde CI, usa una llave de automatización (se crea en la web) en la variable `UXYNGRAPHAR_TOKEN`. Las decisiones: [sesión por dispositivo](./decisiones/0011-sesion-por-dispositivo.md), [biblioteca sincronizada](./decisiones/0012-biblioteca-sincronizada.md), [Creador local e IA](./decisiones/0013-creador-local-e-ia.md) y [Taller de sistemas](./decisiones/0015-taller-de-sistemas.md).
+Para publicar desde CI, usa una llave de automatización (se crea en la web) en la variable `UXYNGRAPHAR_TOKEN`.
 
 ## Actualizar, reparar, volver atrás y desinstalar
 
@@ -68,7 +68,6 @@ Al desinstalar, el trabajo de cada proyecto (`.uxyngraphar/trabajo/`) se conserv
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): pruebas, estilo, versiones y cómo se publica.
 - [`español/motor/ARQUITECTURA.md`](./español/motor/ARQUITECTURA.md): módulos del motor y ciclo de vida de una transacción.
 - [`español/motor/docs/SOLUCION-DE-PROBLEMAS.md`](./español/motor/docs/SOLUCION-DE-PROBLEMAS.md): certificados, proxy, Windows, candados, `reparar`, `deshacer` y `diagnostico`.
-- [`decisiones/`](./decisiones/README.md): las decisiones de diseño del kit (ADR).
 
 ## Licencia
 

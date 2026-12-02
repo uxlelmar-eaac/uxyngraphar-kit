@@ -56,7 +56,3 @@ Ramas: `tipo/short-description` en inglés kebab-case. El historial antiguo en e
 2. Crea y sube la etiqueta `vX.Y.Z` (la misma que `VERSION`). El workflow `publicar.yml` ejecuta la matriz de pruebas, genera el zip reproducible, el instalador y `SHA256SUMS`, firma su procedencia (atestaciones de GitHub) y publica la release; después la instala desde la URL pública y, si no arranca, la devuelve a borrador.
 
 Publicar avisa a todas las instalaciones existentes: hazlo solo cuando quieras que se actualicen.
-
-## Decisiones
-
-Las decisiones de diseño del kit están en [`decisiones/`](decisiones/README.md). Si un cambio contradice una, propón antes un ADR nuevo que la reemplace.
