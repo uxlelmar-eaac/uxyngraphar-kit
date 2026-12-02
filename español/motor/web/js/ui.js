@@ -45,6 +45,7 @@ const TRAZOS = {
   chat: "M4 5h16v11H9l-5 4z",
   conexiones: "M9 7a3 3 0 1 0 0 .01M15 17a3 3 0 1 0 0 .01M10.5 9.5l3 5M7 12H4M20 12h-3",
   mcp: "M4 8h4v8H4zM16 8h4v8h-4zM8 11h8M8 13h8M10 4v4M14 4v4M10 16v4M14 16v4",
+  conectar: "M12 5v14M5 12h14M8 8l8 8M16 8l-8 8",
   puntos: "M5 12h.01M12 12h.01M19 12h.01",
   abajo: "M6 9l6 6 6-6",
   etiqueta: "M3 12V4h8l10 10-8 8zM7.5 7.5h.01",

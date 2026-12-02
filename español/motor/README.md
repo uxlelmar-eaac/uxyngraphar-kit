@@ -100,7 +100,8 @@ está fuera de alcance, deriva), las memorias (`memorias.uxyn.md` y las vigentes
 
 - **Inicio**: alertas del núcleo (integridad), sistemas en curso y atajos hacia Agentes.
 - **Agentes**: conectar Claude Code, Cursor, Codex… (instrucciones + MCP). uxyn (chat) está en la web.
-- **MCP**: servidor de solo lectura (`uxyngraphar mcp`): herramientas, JSON a mano y vínculos por agente.
+- **Conectar**: prompt humano copy-paste para que el agente cablee el proyecto (CLI + MCP).
+- **MCP**: servidor (`uxyngraphar mcp`) con lectura, núcleo y escritura confirmada; JSON a mano y capas.
 - **Sistemas**: catálogo local y borradores web; editor de archivos, validar, sync, instalar, publicar
   (sin chat embebido). Rutas `/api/mis-sistemas` como hasta ahora.
 - **Proyectos**: añade carpetas con el explorador. En cada proyecto: instalar, actualizar, reparar o

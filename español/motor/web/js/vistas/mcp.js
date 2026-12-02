@@ -1,7 +1,14 @@
-// MCP: servidor de solo lectura del kit para agentes locales (herramientas, comando y registro a mano).
+// MCP: servidor del kit (lectura, núcleo y escritura confirmada).
 
 import { obtener, nombreDe } from "../api.js";
 import { h, cabecera, boton, insignia, avisar } from "../ui.js";
+
+const CAPA_ORDEN = ["lectura", "consulta_nucleo", "escritura"];
+const CAPA_ETIQUETA = {
+  lectura: "Lectura",
+  consulta_nucleo: "Núcleo",
+  escritura: "Escritura",
+};
 
 export async function vista(_params, { ir }) {
   const datos = await obtener("/api/mcp");
@@ -9,6 +16,11 @@ export async function vista(_params, { ir }) {
   const conMcp = (datos.agentes || []).filter((a) => a.mcp);
   const sinMcp = (datos.agentes || []).filter((a) => !a.mcp);
   const vinculados = conMcp.filter((a) => (a.proyectos || []).length > 0);
+  const porCapa = {};
+  for (const t of datos.herramientas || []) {
+    const c = t.capa || "lectura";
+    (porCapa[c] || (porCapa[c] = [])).push(t);
+  }
 
   async function copiar(texto, aviso = "Copiado") {
     await navigator.clipboard.writeText(texto);
@@ -18,9 +30,8 @@ export async function vista(_params, { ir }) {
   const filaHerramienta = (t) => h("li", { class: "mcp-herramienta" },
     h("div", { class: "mcp-herramienta-cabeza" },
       h("code", { class: "mcp-herramienta-nombre", texto: t.nombre }),
-      t.requeridos?.length
-        ? insignia(t.requeridos.join(", "))
-        : insignia("sin args")),
+      insignia(CAPA_ETIQUETA[t.capa] || t.capa || "lectura", t.capa === "escritura" ? "aviso" : (t.capa === "consulta_nucleo" ? "acento" : "")),
+      t.requeridos?.length ? insignia(t.requeridos.join(", ")) : insignia("sin args")),
     h("p", { class: "mcp-herramienta-desc", texto: t.descripcion }),
     t.parametros?.length
       ? h("p", { class: "tenue mcp-herramienta-params", texto: `Parámetros: ${t.parametros.join(", ")}` })
@@ -40,46 +51,47 @@ export async function vista(_params, { ir }) {
   };
 
   return h("div", { class: "mcp-pagina" },
-    cabecera("MCP", "Servidor de solo lectura para tus agentes locales.",
-      boton("Ir a Agentes", () => ir("agentes"), { clase: "pequeno", icono: "conexiones" })),
+    cabecera("MCP", "Gobernanza para agentes locales.",
+      boton("Conectar", () => ir("conectar"), { clase: "pequeno", icono: "conectar" }),
+      boton("Agentes", () => ir("agentes"), { clase: "pequeno fantasma", icono: "conexiones" })),
     h("p", { class: "tenue mcp-intro",
-      texto: "uxyngraphar se registra como servidor MCP (stdio). Solo lectura y consulta de núcleo: no instala, no quita ni cambia el flujo." }),
+      texto: "Servidor stdio con lectura, consulta de núcleo y escritura solo tras confirmación humana (frase o UXYNGRAPHAR_HUMANO=1)." }),
     h("section", { class: "tarjeta pila mcp-bloque" },
       h("header", { class: "mcp-bloque-cabeza" },
         h("h2", { texto: "Arranque" }),
-        insignia(datos.solo_lectura ? "solo lectura" : "lectura/escritura", "bien")),
+        datos.escritura_confirmada ? insignia("escritura confirmada", "aviso") : insignia("solo lectura", "bien")),
       h("p", { class: "tenue",
-        texto: `Protocolo ${datos.protocolo}. Los agentes lo arrancan al conectar un proyecto; también puedes lanzarlo a mano desde la carpeta del proyecto.` }),
+        texto: `Protocolo ${datos.protocolo}. Capas: ${(datos.capas || []).join(", ") || "lectura"}.` }),
       h("div", { class: "mcp-comando" },
         h("code", { texto: datos.comando || "uxyngraphar mcp" }),
         boton("Copiar", () => copiar(datos.comando || "uxyngraphar mcp", "Comando copiado"), { clase: "pequeno fantasma", icono: "copiar" })),
       vinculados.length
         ? h("p", { class: "tenue",
           texto: `${vinculados.length} agente${vinculados.length === 1 ? "" : "s"} ya lo usan en algún proyecto.` })
-        : h("p", { class: "tenue", texto: "Ningún agente lo tiene vinculado aún. Conéctalo desde Agentes." })),
-    h("section", { class: "tarjeta pila mcp-bloque" },
-      h("header", { class: "mcp-bloque-cabeza" },
-        h("h2", { texto: "Herramientas" }),
-        h("span", { class: "agentes-grupo-cuenta", texto: String((datos.herramientas || []).length) })),
-      h("p", { class: "tenue",
-        texto: "Lo que el agente puede llamar. leer_sistema y permisos_del_sistema exigen integridad; si un sistema está alterado, el MCP responde con error." }),
-      h("ul", { class: "lista mcp-herramientas" }, ...(datos.herramientas || []).map(filaHerramienta))),
+        : h("p", { class: "tenue", texto: "Ningún agente vinculado. Usa Conectar o Agentes." })),
+    ...CAPA_ORDEN.filter((c) => porCapa[c]?.length).map((capa) =>
+      h("section", { class: "tarjeta pila mcp-bloque" },
+        h("header", { class: "mcp-bloque-cabeza" },
+          h("h2", { texto: CAPA_ETIQUETA[capa] || capa }),
+          h("span", { class: "agentes-grupo-cuenta", texto: String(porCapa[capa].length) })),
+        capa === "escritura"
+          ? h("p", { class: "tenue",
+            texto: "Primera llamada sin confirmación → JSON con requiere_confirmacion. La persona aprueba la frase; el agente rellama." })
+          : null,
+        h("ul", { class: "lista mcp-herramientas" }, ...porCapa[capa].map(filaHerramienta)))),
     h("section", { class: "tarjeta pila mcp-bloque" },
       h("h2", { texto: "Configurar a mano" }),
       h("p", { class: "tenue",
-        texto: "Para Grok u otro cliente sin conector automático: pega esta entrada en su configuración MCP." }),
+        texto: "Para Grok u otro cliente sin conector automático. Mejor: sección Conectar con prompt humano." }),
       h("pre", { class: "informe mcp-manual", texto: manual }),
       h("div", { class: "fila" },
-        boton("Copiar JSON", () => copiar(manual, "Configuración copiada"), { clase: "pequeno", icono: "copiar" }))),
+        boton("Copiar JSON", () => copiar(manual, "Configuración copiada"), { clase: "pequeno", icono: "copiar" }),
+        boton("Abrir Conectar", () => ir("conectar"), { clase: "pequeno fantasma", icono: "conectar" }))),
     h("section", { class: "tarjeta pila mcp-bloque" },
       h("header", { class: "mcp-bloque-cabeza" },
         h("h2", { texto: "Agentes" }),
         boton("Gestionar vínculos", () => ir("agentes"), { clase: "pequeno fantasma" })),
-      h("p", { class: "tenue",
-        texto: "Al conectar desde Agentes se escribe el bloque de instrucciones y, si el cliente lo admite, la entrada MCP." }),
-      conMcp.length
-        ? h("ul", { class: "lista" }, ...conMcp.map(filaAgente))
-        : null,
+      conMcp.length ? h("ul", { class: "lista" }, ...conMcp.map(filaAgente)) : null,
       sinMcp.length
         ? h("div", { class: "mcp-sin-auto" },
           h("h3", { texto: "Sin MCP automático" }),

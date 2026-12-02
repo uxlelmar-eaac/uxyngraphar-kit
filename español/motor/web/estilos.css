@@ -2176,3 +2176,15 @@ main:has(.agentes-workspace) {
 }
 .mcp-sin-auto { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
 .mcp-sin-auto h3 { margin: 0; font-size: var(--font-size-sm); }
+
+/* Sección Conectar */
+.conectar-pagina { display: flex; flex-direction: column; gap: 16px; }
+.conectar-contexto { margin-bottom: 4px; }
+.conectar-resultado { display: flex; flex-direction: column; gap: 14px; }
+.conectar-bloque { gap: 10px; }
+.conectar-pasos {
+  margin: 0; padding-left: 1.25rem;
+  display: flex; flex-direction: column; gap: 6px;
+  font-size: var(--font-size-sm);
+}
+.conectar-prompt { max-height: 360px; }

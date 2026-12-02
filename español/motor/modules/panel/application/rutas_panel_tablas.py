@@ -1,6 +1,8 @@
 """Tablas GET/POST del panel."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import catalogo
 import flujos_guardados as guardados
 import generador
@@ -10,6 +12,25 @@ import publicacion
 import remoto
 import repo
 import transaccion
+
+
+def _conectar(d: dict) -> dict:
+    """Sección Conectar: agentes, proyectos y prompt copy-paste."""
+    import conexiones
+    lista = proyectos.listar()
+    agente = str(d.get("agente") or "cursor")
+    proyecto = str(d.get("proyecto") or (lista[0] if lista else ""))
+    texto = None
+    if proyecto or agente:
+        try:
+            texto = conexiones.texto_conectar(agente, proyecto or "<ruta-del-proyecto>")
+        except ValueError as e:
+            texto = {"error": str(e), "prompt": "", "pasos": []}
+    return {
+        "agentes": conexiones.resumen(lista),
+        "proyectos": [{"ruta": p, "nombre": Path(p).name} for p in lista],
+        "texto": texto,
+    }
 
 from .rutas_panel_ayudas import (  # noqa: F401
     _bienvenida,
@@ -96,6 +117,7 @@ GET = {
     "/api/conexiones": lambda d: {"agentes": __import__("conexiones").resumen(proyectos.listar()),
                                   "mcp_manual": __import__("conexiones").mcp_manual()},
     "/api/mcp": lambda d: __import__("mcp_servidor").resumen_panel(proyectos.listar()),
+    "/api/conectar": _conectar,
     "/api/agente/propuestas": _uxyn_retirado,
     "/api/agente/progreso": _uxyn_retirado,
     "/api/agente/conversaciones": _uxyn_retirado,

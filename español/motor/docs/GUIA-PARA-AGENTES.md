@@ -5,7 +5,12 @@ están en [`GUIA-DE-SISTEMAS.md`](GUIA-DE-SISTEMAS.md) (diseño), [`NOMENCLATURA
 [`ESPECIFICACION.md`](ESPECIFICACION.md) (contrato) y [`GENERADOR.md`](GENERADOR.md) (especificación y comandos).
 Desde `español/`, `U="python3 motor/uxyngraphar.py"` (instalado, basta `uxyngraphar`).
 
-En un proyecto con uxyngraphar, usa el MCP (`uxyngraphar mcp`): `verificar_integridad` / `leer_sistema` (solo si está íntegro), `estado_proyecto`, `alertas`. Si un sistema está alterado, detente y avisa; no lo «arregles» tú.
+En un proyecto con uxyngraphar, usa el MCP (`uxyngraphar mcp`). Lectura/núcleo: `estado_proyecto`,
+`diagnostico`, `verificar_integridad`, `leer_sistema` / `leer_pieza` (solo si está íntegro), `flujo`,
+`alertas`, `guia_mcp`. Si un sistema está alterado, detente y avisa; no lo «arregles» a mano.
+Escritura (`instalar_sistema`, `reparar_proyecto`, `cambiar_flujo`…): solo tras que la persona apruebe
+la `frase_confirmacion` (o `UXYNGRAPHAR_HUMANO=1`). Para cablear un agente, usa el prompt de la
+sección **Conectar** del panel.
 
 ## Límites
 

@@ -133,10 +133,11 @@ class PruebasMcp(unittest.TestCase):
         )
         self.assertEqual([x["id"] for x in r], [1, 2, 3, 4, 5, 6])
         self.assertEqual(r[0]["result"]["protocolVersion"], "2025-03-26")
-        self.assertEqual({t["name"] for t in r[1]["result"]["tools"]}, {
-            "buscar_sistemas", "sistemas_del_proyecto", "verificar_integridad", "leer_sistema", "flujo",
-            "permisos_del_sistema", "estado_proyecto", "alertas",
-        })
+        nombres = {t["name"] for t in r[1]["result"]["tools"]}
+        for esperada in ("buscar_sistemas", "sistemas_del_proyecto", "verificar_integridad", "leer_sistema",
+                         "flujo", "permisos_del_sistema", "estado_proyecto", "alertas", "guia_mcp",
+                         "instalar_sistema", "reparar_proyecto"):
+            self.assertIn(esperada, nombres)
         self.assertIn('"demo"', r[2]["result"]["content"][0]["text"])
         # Fixture mínimo sin integridad.uxyn.json: leer_sistema debe fallar (núcleo 1.7.0).
         self.assertTrue(r[3]["result"]["isError"])
@@ -152,11 +153,12 @@ class PruebasMcp(unittest.TestCase):
     def test_resumen_panel_expone_herramientas_y_comando(self):
         datos = mcp_servidor.resumen_panel([])
         self.assertEqual(datos["comando"], "uxyngraphar mcp")
-        self.assertTrue(datos["solo_lectura"])
-        self.assertEqual({h["nombre"] for h in datos["herramientas"]}, {
-            "buscar_sistemas", "sistemas_del_proyecto", "verificar_integridad", "leer_sistema", "flujo",
-            "permisos_del_sistema", "estado_proyecto", "alertas",
-        })
+        self.assertFalse(datos["solo_lectura"])
+        self.assertTrue(datos["escritura_confirmada"])
+        nombres = {h["nombre"] for h in datos["herramientas"]}
+        self.assertIn("guia_mcp", nombres)
+        self.assertIn("reparar_proyecto", nombres)
+        self.assertTrue(any(h.get("capa") == "escritura" for h in datos["herramientas"]))
         self.assertIn("command", datos["mcp_manual"])
         self.assertIn("args", datos["mcp_manual"])
         self.assertTrue(any(a["id"] == "cursor" and a["mcp"] for a in datos["agentes"]))
@@ -164,7 +166,7 @@ class PruebasMcp(unittest.TestCase):
 
 
 class TestSeccionMcpDelPanel(unittest.TestCase):
-    """La sección MCP debe verse en el menú del panel, junto a Agentes."""
+    """La sección MCP y Conectar deben verse en el menú del panel."""
 
     def test_mcp_esta_en_la_navegacion(self):
         from pathlib import Path
@@ -172,13 +174,30 @@ class TestSeccionMcpDelPanel(unittest.TestCase):
         html = (web / "index.html").read_text(encoding="utf-8")
         self.assertIn('href="#/mcp" data-seccion="mcp" data-icono="mcp"', html)
         self.assertIn('class="nav-texto">MCP</span>', html)
-        self.assertLess(html.index('href="#/agentes"'), html.index('href="#/mcp"'))
+        self.assertIn('href="#/conectar" data-seccion="conectar" data-icono="conectar"', html)
+        self.assertLess(html.index('href="#/agentes"'), html.index('href="#/conectar"'))
+        self.assertLess(html.index('href="#/conectar"'), html.index('href="#/mcp"'))
         self.assertLess(html.index('href="#/mcp"'), html.index('href="#/proyectos"'))
         app = (web / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('import * as mcp from "./vistas/mcp.js"', app)
+        self.assertIn('import * as conectar from "./vistas/conectar.js"', app)
         self.assertIn("mcp: \"mcp\"", app)
+        self.assertIn("conectar: \"conectar\"", app)
         self.assertTrue((web / "js" / "vistas" / "mcp.js").is_file())
+        self.assertTrue((web / "js" / "vistas" / "conectar.js").is_file())
         self.assertIn("mcp:", (web / "js" / "ui.js").read_text(encoding="utf-8"))
+        self.assertIn("conectar:", (web / "js" / "ui.js").read_text(encoding="utf-8"))
+
+    def test_texto_conectar_incluye_cli_y_verificacion(self):
+        import conexiones
+        t = conexiones.texto_conectar("cursor", "/tmp/demo-proyecto")
+        self.assertIn("uxyngraphar conexiones conectar cursor", t["comando_cli"])
+        self.assertIn("estado_proyecto", t["prompt"])
+        self.assertIn("Cursor", t["nombre"])
+        self.assertTrue(t["mcp_automatico"])
+        grok = conexiones.texto_conectar("grok", "/tmp/demo-proyecto")
+        self.assertFalse(grok["mcp_automatico"])
+        self.assertIn("mcpServers", grok["prompt"])
 
 
 if __name__ == "__main__":

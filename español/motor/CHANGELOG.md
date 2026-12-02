@@ -1,5 +1,18 @@
 # Cambios
 
+## 1.8.0
+
+- **MCP potenciado**: catálogo en `herramientas_mcp` con capas `lectura`, `consulta_nucleo` y
+  `escritura`. Tools nuevas de lectura (`leer_indice`, `listar_piezas_sistema`, `leer_pieza`,
+  `memorias_vigentes`, `diagnostico`, `guia_mcp`) y de escritura confirmada (`instalar_sistema`,
+  `actualizar_sistema`, `quitar_sistema`, `reparar_proyecto`, `cambiar_flujo`, `regenerar_indice`,
+  `marcar_alertas_vistas`). Escritura solo con frase de confirmación o `UXYNGRAPHAR_HUMANO=1`.
+- **Prompts MCP**: `prompts/list` y `prompts/get` (`conectar_proyecto`, `revisar_integridad`).
+- **Sección Conectar** en el panel: prompt humano copy-paste por agente/proyecto + CLI + JSON.
+  API `/api/conectar`. Menú: Agentes · Conectar · MCP.
+- **Bloque AGENTS**: escritura de gobernanza vía MCP/CLI tras confirmación humana; sin editar
+  sistemas a mano.
+
 ## 1.7.6
 
 - **Sección MCP en el panel**: entrada propia en el menú (tras Agentes) con el comando

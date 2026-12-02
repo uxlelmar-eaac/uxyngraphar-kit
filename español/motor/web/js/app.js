@@ -1,5 +1,5 @@
 // Arranque del panel: navegación por #/sección, latido para que el servidor sepa que hay una pestaña abierta y cierre.
-// Áreas: Inicio · Editor · Agentes · MCP · Proyectos · Sistemas (catálogo) · Flujos · Cuenta.
+// Áreas: Inicio · Editor · Agentes · Conectar · MCP · Proyectos · Sistemas · Flujos · Cuenta.
 
 import { canjearCodigo, VIENE_CON_CODIGO, BIENVENIDA_EN_URL, obtener, enviar, latir, cuandoSeDesconecte, cuandoPierdaSesion, esperarServidor } from "./api.js";
 import { h, vaciar, icono, cargando, avisar, confirmar } from "./ui.js";
@@ -12,6 +12,7 @@ import * as herramienta from "./vistas/herramienta.js";
 import * as creador from "./vistas/creador-sistemas.js";
 import * as misSistemas from "./vistas/mis-sistemas.js";
 import * as conexiones from "./vistas/conexiones.js";
+import * as conectar from "./vistas/conectar.js";
 import * as mcp from "./vistas/mcp.js";
 import * as logs from "./vistas/logs.js";
 import * as cuenta from "./vistas/cuenta.js";
@@ -19,7 +20,7 @@ import * as bienvenida from "./vistas/bienvenida.js";
 import * as revision from "./vistas/revision.js";
 
 const VISTAS = {
-  inicio, editor, proyectos, proyecto, flujos, creador, conexiones, mcp, herramienta, logs, cuenta, bienvenida,
+  inicio, editor, proyectos, proyecto, flujos, creador, conexiones, conectar, mcp, herramienta, logs, cuenta, bienvenida,
   "mis-sistemas": misSistemas,
   revision,
   // Alias de producto
@@ -38,6 +39,7 @@ const SECCION_DE = {
   herramienta: "cuenta",
   conexiones: "agentes",
   agentes: "agentes",
+  conectar: "conectar",
   mcp: "mcp",
   logs: "cuenta",
   flujos: "flujos",
