@@ -4,6 +4,8 @@ tokens de fuente, con los mismos valores que `src/common/styles/globals.css` del
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -76,6 +78,17 @@ class EstilosDelPanel(unittest.TestCase):
         self.assertTrue(icono.is_file(), "falta web/icono.png")
         self.assertEqual(icono.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
         self.assertFalse((WEB / "icono.svg").exists(), "no debe quedar un icono.svg inventado")
+
+    def test_js_del_panel_pasa_node_check(self):
+        """Un SyntaxError en cualquier módulo deja el panel en blanco (menú sí, contenido no)."""
+        if not shutil.which("node"):
+            self.skipTest("sin node")
+        malos = []
+        for ruta in sorted((WEB / "js").rglob("*.js")):
+            r = subprocess.run(["node", "--check", str(ruta)], capture_output=True, text=True)
+            if r.returncode:
+                malos.append(f"{ruta.relative_to(WEB)}: {(r.stderr or r.stdout).strip().splitlines()[-1]}")
+        self.assertEqual(malos, [], "JS inválido:\n" + "\n".join(malos))
 
 
 if __name__ == "__main__":

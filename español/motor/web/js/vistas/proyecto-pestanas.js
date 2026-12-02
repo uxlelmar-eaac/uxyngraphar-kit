@@ -61,7 +61,7 @@ export function pestanaFlujo({ ruta, estado, ir, recargar }) {
           avisar("Preset borrado");
           await pintarPresets();
           if (p.activo) recargar();
-        }, { clase: "pequeno fantasma" })))));
+        }, { clase: "pequeno fantasma" }))))));
   }
   pintarPresets().catch(() => {});
 

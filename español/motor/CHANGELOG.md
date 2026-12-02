@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.6.11
+
+- **Panel en blanco tras 1.6.10**: un paréntesis de más en la UI de presets de flujo
+  (`proyecto-pestanas.js`) impedía cargar todo el JavaScript del panel. Corregido; CI comprueba
+  la sintaxis de todos los `.js` del panel con `node --check`.
+
 ## 1.6.10
 
 - **Gobernanza obligatoria del agente**: el bloque de `AGENTES.md` / `AGENTS.md` / `CLAUDE.md` exige leer
