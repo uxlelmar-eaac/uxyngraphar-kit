@@ -127,7 +127,7 @@ Reglas:
 - **El agente puede**, además de lo declarado en `permisos.acciones.agente`: `memorias.py listar|ver|nueva` y, si hay fichas, `fichas.py nueva|estado` salvo los status de la persona.
 - Una acción es `scripts/….py [subcomando]`; declarada sin subcomando cubre todo el script. No puede estar a la vez en `agente` y `solo_persona`.
 - Los scripts propios llaman a `uxyn_permisos.exigir(sistema, "scripts/x.py subcomando")` antes de una acción de la persona: si no la ejecuta una persona (terminal interactiva o `UXYNGRAPHAR_HUMANO=1`), falla con `PermissionError`. El validador avisa de un script con acciones `solo_persona` que nunca llama a `exigir`.
-- **Rutas** (relativas a `trabajo/<id>/`): `protegidas` → reglas `deny` de escritura; `fuera_de_ia` → exclusiones de IA (§6.1). `ajustes.uxyn.json` siempre está protegido.
+- **Rutas** (relativas a `trabajo/<id>/`): `protegidas` → reglas `deny` de escritura; `fuera_de_ia` → exclusiones de IA (§6.1). `ajustes.uxyn.json` puede crearlo o actualizarlo el agente tras proponer los valores y recibir confirmación explícita de la persona en el chat.
 - `verificar.py` comprueba que `limites.uxyn.md` y `permisos.uxyn.md` existen, que el bloque de permisos está al día y que los scripts citados existen.
 
 ### 2.5 Portabilidad
@@ -283,7 +283,7 @@ El agente activa un sistema cuando el pedido contiene «usa el sistema de gobern
 
 Cada instalación, actualización o desinstalación regenera, a partir de los sistemas instalados (`motor/protecciones.py`):
 
-- `.claude/settings.json` → `permissions.deny`: `Edit`/`Write` sobre `.uxyngraphar/sistemas-de-gobernanza/**`, `flujo.uxyn.json`, `indice.uxyn.md`, `trabajo/*/ajustes.uxyn.json` y las `permisos.rutas.protegidas` de cada sistema; y `Bash` con `UXYNGRAPHAR_HUMANO`. Las reglas del proyecto se conservan.
+- `.claude/settings.json` → `permissions.deny`: `Edit`/`Write` sobre el núcleo inmutable (`.uxyngraphar/sistemas-de-gobernanza/**`, `flujo.uxyn.json`, `flujos/**`, `indice.uxyn.md`) y las `permisos.rutas.protegidas` de cada sistema; y `Bash` con `UXYNGRAPHAR_HUMANO`. Las reglas del proyecto se conservan.
 - `.cursorignore` (y `.geminiignore`, `.aiexclude` si existen) → bloque entre marcas con las `permisos.rutas.fuera_de_ia`; el archivo se borra si queda vacío.
 
 Sin sistemas instalados no queda ninguna regla propia.

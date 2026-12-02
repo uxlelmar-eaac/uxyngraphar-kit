@@ -1,7 +1,8 @@
 """Barreras pasivas que el motor mantiene en un repo al instalar, actualizar o quitar sistemas.
 
-- Reglas `deny` para agentes en `.claude/settings.json`: los sistemas, flujo.uxyn.json, indice.uxyn.md, los `ajustes.uxyn.json` del
-  trabajo, lo que cada sistema declara en «permisos.rutas.protegidas» y la variable que acredita a una persona.
+- Reglas `deny` para agentes en `.claude/settings.json`: el núcleo inmutable (los sistemas, flujo.uxyn.json, flujos,
+  indice.uxyn.md), lo que cada sistema declara en «permisos.rutas.protegidas» y la variable que acredita a una persona.
+  Los `ajustes.uxyn.json` del trabajo los puede escribir el agente tras confirmación explícita de la persona en el chat.
 - Exclusiones de IA (`.cursorignore` y, si existen, `.geminiignore` y `.aiexclude`) para lo que cada sistema declara en
   «permisos.rutas.fuera_de_ia».
 
@@ -21,7 +22,8 @@ CLAUDE = ".claude/settings.json"
 EXC_INI, EXC_FIN = "# >>> uxyngraphar (sistemas): fuera del alcance de la IA", "# <<< uxyngraphar (sistemas)"
 EXCLUSIONES = (".cursorignore", ".geminiignore", ".aiexclude")
 SIEMPRE = (".cursorignore",)
-FIJAS = ("sistemas-de-gobernanza/**", "flujo.uxyn.json", "flujos/**", "indice.uxyn.md", "trabajo/*/ajustes.uxyn.json")
+FIJAS = ("sistemas-de-gobernanza/**", "flujo.uxyn.json", "flujos/**", "indice.uxyn.md")
+_LEGADO_FIJAS = ("trabajo/*/ajustes.uxyn.json",)
 BASH = (f"Bash({base.VARIABLE_HUMANO}=1:*)", f"Bash(export {base.VARIABLE_HUMANO}:*)")
 # Freno parcial a escrituras por la shell en lo que es de la persona: las reglas Bash de Claude Code comparan el prefijo
 # del comando, así que solo paran las formas más directas (no `cd uxyngraphar && rm -rf sistemas`).
@@ -38,7 +40,7 @@ def _conocidas(manifiestos: list[dict]) -> set[str]:
         todos = [m for _, m in catalogo._sistemas(None).values()]
     except (OSError, ValueError, ImportError):
         todos = []
-    rutas = [f"{base.CARPETA_RAIZ}/{r}" for r in FIJAS]
+    rutas = [f"{base.CARPETA_RAIZ}/{r}" for r in (*FIJAS, *_LEGADO_FIJAS)]
     for m in [*manifiestos, *todos]:
         propias = [*base.rutas_permiso(m, "protegidas"), *base.rutas_permiso(m, "fuera_de_ia")]
         rutas += [f"{base.CARPETA_TRABAJO}/{m['id']}/{r}" for r in propias]

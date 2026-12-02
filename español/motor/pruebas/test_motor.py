@@ -170,9 +170,11 @@ class TestRepo(Base):
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
         deny = json.loads(ajustes.read_text(encoding="utf-8"))["permissions"]["deny"]
         for regla in ("Read(.env)", "Edit(.uxyngraphar/sistemas-de-gobernanza/**)", "Write(.uxyngraphar/flujo.uxyn.json)",
-                      "Write(.uxyngraphar/flujos/**)", "Edit(.uxyngraphar/trabajo/*/ajustes.uxyn.json)",
+                      "Write(.uxyngraphar/flujos/**)",
                       "Edit(.uxyngraphar/trabajo/pruebas-demo/reglas/**)", "Bash(UXYNGRAPHAR_HUMANO=1:*)"):
             self.assertIn(regla, deny)
+        self.assertNotIn("Edit(.uxyngraphar/trabajo/*/ajustes.uxyn.json)", deny)
+        self.assertNotIn("Write(.uxyngraphar/trabajo/*/ajustes.uxyn.json)", deny)
         self.assertIn(".uxyngraphar/trabajo/pruebas-demo/archivo/", (self.repo / ".cursorignore").read_text(encoding="utf-8"))
         repo.instalar(self.repo, ["pruebas-otras"], self.cat)
         self.assertEqual(json.loads(ajustes.read_text(encoding="utf-8"))["permissions"]["deny"], deny)

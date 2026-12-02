@@ -16,7 +16,7 @@ INICIO = "<!-- uxyngraphar:permisos:inicio -->"
 FIN = "<!-- uxyngraphar:permisos:fin -->"
 MEMORIAS_AGENTE = ("scripts/uxyn/memorias.py listar", "scripts/uxyn/memorias.py ver", "scripts/uxyn/memorias.py nueva")
 MEMORIAS_PERSONA = ("scripts/uxyn/memorias.py aprobar", "scripts/uxyn/memorias.py archivar")
-SIEMPRE_PROTEGIDAS = ("ajustes.uxyn.json",)
+SIEMPRE_PROTEGIDAS: tuple[str, ...] = ()
 EXIGE = re.compile(r"\b(?:exigir|exigir_humano)\(")
 
 
@@ -58,7 +58,10 @@ def _codigo(lista) -> str:
 
 def bloque(m: dict) -> str:
     pid = m["id"]
-    agente = [f"Leer y escribir en `{base.CARPETA_TRABAJO}/{pid}/`, salvo las rutas de «Rutas»."]
+    agente = [
+        f"Leer y escribir en `{base.CARPETA_TRABAJO}/{pid}/`, salvo las rutas de «Rutas».",
+        f"Crear o actualizar `{base.CARPETA_TRABAJO}/{pid}/{base.AJUSTES}` solo tras proponer los valores y recibir confirmación explícita de la persona en el chat.",
+    ]
     agente += [f"`{a}`" + (" (las memorias nacen «propuesta»)" if a.endswith(" nueva") and "memorias.py" in a else "")
                for a in del_agente(m)]
     if m.get("fichas"):

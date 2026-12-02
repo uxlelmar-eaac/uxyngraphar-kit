@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.8.1
+
+- **Flujo natural con el agente (sin romper el núcleo inmutable):**
+  - `protecciones.py`: se retira `trabajo/*/ajustes.uxyn.json` de `FIJAS` (se limpia automáticamente de `.claude/settings.json` al sincronizar) manteniendo protegidos `.uxyngraphar/sistemas-de-gobernanza/**`, `flujo.uxyn.json`, `flujos/**`, `indice.uxyn.md`, las rutas `protegidas`/`fuera_de_ia` de cada sistema y `UXYNGRAPHAR_HUMANO`.
+  - `_base/scripts/uxyn/uxyn_permisos.py`: `ajustes.uxyn.json` deja de estar en `SIEMPRE_PROTEGIDAS`; el bloque de `permisos.uxyn.md` indica que el agente puede crear o actualizar `ajustes.uxyn.json` tras proponer los valores y recibir confirmación explícita de la persona en el chat.
+  - `generar.py` (`AGENTS.md` / `AGENTES.md` / `CLAUDE.md`): distingue el núcleo inmutable del trabajo con confirmación en lenguaje natural en el chat, evitando pedirle a la persona copiar comandos manuales cuando el sistema permite ejecutarlos tras su aprobación.
+
 ## 1.8.0
 
 - **MCP potenciado**: catálogo en `herramientas_mcp` con capas `lectura`, `consulta_nucleo` y

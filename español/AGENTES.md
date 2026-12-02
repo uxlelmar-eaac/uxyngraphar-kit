@@ -18,4 +18,4 @@ Esta carpeta contiene el **motor** (`motor/`) y el **catálogo fuente** (`sistem
 
 ## Gobernanza instalada en el repo
 
-El trabajo del agente sobre el kit (motor, panel, docs de contribución) lo rige `.uxyngraphar/flujo.uxyn.json`. No edites `.uxyngraphar/sistemas-de-gobernanza/`, `flujo.uxyn.json` ni `indice.uxyn.md`. Los `ajustes.uxyn.json` de `.uxyngraphar/trabajo/` los confirma la persona.
+El trabajo del agente sobre el kit (motor, panel, docs de contribución) lo rige `.uxyngraphar/flujo.uxyn.json`. No edites a mano el núcleo inmutable (`.uxyngraphar/sistemas-de-gobernanza/`, `flujo.uxyn.json`, `flujos/` ni `indice.uxyn.md`). Los `ajustes.uxyn.json` de `.uxyngraphar/trabajo/` puede escribirlos el agente tras proponer los valores y recibir confirmación explícita de la persona en el chat.
