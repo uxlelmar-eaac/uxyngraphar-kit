@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.7.1
+
+- **`uxyngraphar estado` sale con código 1** si algún sistema instalado está alterado (antes siempre 0).
+
 ## 1.7.0
 
 - **Núcleo inmutable con recibo externo**: al instalar/actualizar un sistema se guarda un recibo en

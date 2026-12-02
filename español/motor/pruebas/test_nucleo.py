@@ -83,6 +83,16 @@ class TestNucleo(unittest.TestCase):
         self.assertEqual(hechos, ["demo-nuc"])
         self.assertTrue(ruta.is_file())
 
+    def test_cmd_estado_sale_distinto_de_cero_si_alterado(self):
+        from types import SimpleNamespace
+        from modules.cli.application.cli_comandos import cmd_estado
+        repo.instalar(self.app, ["demo-nuc"], self.cat)
+        self.assertEqual(cmd_estado(SimpleNamespace(repo=str(self.app))), 0)
+        carpeta = repo.carpeta_instalada(self.app, "demo-nuc")
+        os.chmod(carpeta / "readme.uxyn.md", 0o644)
+        (carpeta / "readme.uxyn.md").write_text("# tocado\n", encoding="utf-8")
+        self.assertEqual(cmd_estado(SimpleNamespace(repo=str(self.app))), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

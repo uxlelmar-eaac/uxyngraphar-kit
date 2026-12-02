@@ -91,8 +91,11 @@ def cmd_estado(a) -> int:
     for e in filas:
         marca = "íntegro" if e["integro"] else "ALTERADO"
         extra = f" → {e['catalogo']} disponible" if e["actualizable"] else ""
+        if e.get("recibo_roto"):
+            extra += " (recibo)"
         print(f"{e['id']}\t{e['version']}\t{marca}{extra}")
-    return 0
+    # 1.7.1: salir ≠ 0 si hay sistemas alterados (criterio del núcleo inmutable).
+    return 1 if any(not e["integro"] for e in filas) else 0
 
 
 def cmd_verificar(a) -> int:
