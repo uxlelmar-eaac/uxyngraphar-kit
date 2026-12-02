@@ -2,7 +2,11 @@
 
 Cómo se organiza el código de `motor/` y qué pasa cuando se cambia un proyecto. Para el contrato de los sistemas, ver [`ESPECIFICACION.md`](ESPECIFICACION.md).
 
-## Módulos
+## Organización (FLUJO / capas)
+
+Desde 2026-12-02 el código de negocio vive en `modules/<área>/{application,shared,integrations}/` (`cli`, `panel`, `catalogo`, `repo`, `equipo`, `distribucion`). El común global está en `common/{config,infra,lib}/`. Los `.py` de la raíz de `motor/` (y `distribucion/*.py`) son **fachadas** que reexportan la API plana. `web/` es la presentación del panel. Detalle: `uxyngraphar/trabajo/arquitectura-monolitica-por-capas/ARQUITECTURA.md`.
+
+## Módulos (lógicos / fachadas)
 
 ```
             uxyngraphar.py (entrada: herramienta) ──► cli.py (comandos de sistemas y proyectos)

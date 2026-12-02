@@ -1,0 +1,1 @@
+"""Módulo distribucion (instalador / arranque)."""

@@ -1,6 +1,6 @@
 # Contribuir al kit uxyngraphar
 
-Gracias por querer mejorar el kit. Todo el código y la documentación están en español; los mensajes de commit también.
+Gracias por querer mejorar el kit. El código y la documentación del producto están en español. Los **mensajes de commit** van en **inglés ASCII** (Conventional Commits), según el sistema `mensajes-de-commit` del FLUJO.
 
 ## Preparar el entorno
 
@@ -25,6 +25,24 @@ Opcional, como en CI (`.github/workflows/pruebas.yml`): `ruff check español/mot
 - Cada corrección lleva una prueba que reproduce el fallo; cada función pública, un docstring que diga qué hace.
 - Las excepciones al linter van con `noqa` y un motivo.
 - Un sistema se crea con el generador (`crear` o `generar desde`), nunca copiando otro a mano. Ver [`GUIA-PARA-AGENTES.md`](español/motor/GUIA-PARA-AGENTES.md).
+
+## Commits
+
+Formato Conventional Commits en inglés, asunto ≤72 caracteres, imperativo:
+
+```text
+tipo(ámbito): short summary
+```
+
+Ejemplos: `feat(panel): add collapsible sidebar`, `fix(backup): handle private GitHub 404`.
+
+Comprueba antes de crear el commit:
+
+```bash
+python3 uxyngraphar/sistemas-de-gobernanza/mensajes-de-commit/scripts/commits.py --mensaje "feat(scope): your summary"
+```
+
+Ramas: `tipo/short-description` en inglés kebab-case. El historial antiguo en español no se reescribe.
 
 ## Versiones
 

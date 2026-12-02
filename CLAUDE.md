@@ -1,10 +1,11 @@
 # CLAUDE.md — repositorio del kit uxyngraphar
 
-Este repositorio es el **kit** (el motor y el catálogo de sistemas), no un proyecto con sistemas instalados. Antes de cambiar nada:
+Este repositorio es el **kit**: motor y catálogo fuente en `español/`, y además tiene sistemas de gobernanza **instalados** en `uxyngraphar/` (`FLUJO.json` en modo `secuencia`). Antes de cambiar el producto:
 
-1. Lee [`español/AGENTES.md`](español/AGENTES.md): qué se puede tocar y cómo cerrar un cambio.
-2. Para crear o cambiar un sistema, sigue [`español/motor/GUIA-PARA-AGENTES.md`](español/motor/GUIA-PARA-AGENTES.md): siempre con el generador, nunca copiando a mano.
-3. Para contribuir al motor, [`CONTRIBUTING.md`](CONTRIBUTING.md) y las decisiones de [`decisiones/`](decisiones/README.md).
+1. Lee `uxyngraphar/FLUJO.json` y recorre la secuencia (bloque de abajo).
+2. Lee [`español/AGENTES.md`](español/AGENTES.md): cómo tocar catálogo fuente y motor.
+3. Para crear o cambiar un sistema del catálogo, sigue [`español/motor/GUIA-PARA-AGENTES.md`](español/motor/GUIA-PARA-AGENTES.md): siempre con el generador, nunca copiando a mano.
+4. Para contribuir al motor, [`CONTRIBUTING.md`](CONTRIBUTING.md) y las decisiones de [`decisiones/`](decisiones/README.md).
 
 <!-- uxyngraphar:inicio -->
 ## uxyngraphar — sistemas de gobernanza
