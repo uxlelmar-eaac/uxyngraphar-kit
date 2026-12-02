@@ -31,7 +31,10 @@ def _recibo_ok(sistema: Path) -> tuple[bool, str]:
     pid = m.get("id") or sistema.name
     raiz = base.raiz_app(sistema)
     clave = __import__("hashlib").sha256(str(raiz.resolve()).encode("utf-8")).hexdigest()[:12]
-    seguro = lambda s: "".join(c if c.isalnum() or c in "-._" else "_" for c in str(s))
+
+    def seguro(s: str) -> str:
+        return "".join(c if c.isalnum() or c in "-._" else "_" for c in str(s))
+
     recibo = base.carpeta_casa() / "recibos" / f"{raiz.name}-{clave}" / f"{seguro(editor)}_{seguro(pid)}_{seguro(version)}.json"
     if not recibo.is_file():
         return True, ""  # sin recibo: no bloquea la activación (aviso solo vía motor/panel)

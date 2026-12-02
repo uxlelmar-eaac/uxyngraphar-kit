@@ -37,9 +37,12 @@ def carpeta_recibos(raiz: Path) -> Path:
     return casa.carpeta() / CARPETA_RECIBOS / f"{raiz.name}-{_huella_proyecto(raiz)}"
 
 
+def _seguro_nombre(s: str) -> str:
+    return "".join(c if c.isalnum() or c in "-._" else "_" for c in str(s))
+
+
 def ruta_recibo(raiz: Path, editor: str, pid: str, version: str) -> Path:
-    seguro = lambda s: "".join(c if c.isalnum() or c in "-._" else "_" for c in str(s))
-    return carpeta_recibos(raiz) / f"{seguro(editor)}_{seguro(pid)}_{seguro(version)}.json"
+    return carpeta_recibos(raiz) / f"{_seguro_nombre(editor)}_{_seguro_nombre(pid)}_{_seguro_nombre(version)}.json"
 
 
 def _editor_de(manifiesto: dict) -> str:

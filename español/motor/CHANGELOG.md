@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.7.2
+
+- **CI / publicar**: corrige lint (ruff E731/S110) que impedía publicar 1.7.0 y 1.7.1; sin cambio de comportamiento.
+
 ## 1.7.1
 
 - **`uxyngraphar estado` sale con código 1** si algún sistema instalado está alterado (antes siempre 0).

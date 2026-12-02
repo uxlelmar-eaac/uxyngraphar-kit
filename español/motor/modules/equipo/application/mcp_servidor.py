@@ -155,8 +155,8 @@ def responder(mensaje: dict) -> dict | None:
             if raiz:
                 nucleo.asegurar_recibos(raiz, origen="mcp-init")
                 nucleo.comprobar(raiz, alertar=True)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e:  # noqa: BLE001 — el MCP no debe tumbarse al arrancar
+            sys.stderr.write(f"uxyngraphar mcp: aviso al comprobar el núcleo: {e}\n")
         resultado = {"protocolVersion": (mensaje.get("params") or {}).get("protocolVersion") or PROTOCOLO,
                      "capabilities": {"tools": {}},
                      "serverInfo": {"name": "uxyngraphar", "version": esp.VERSION_MOTOR}}
