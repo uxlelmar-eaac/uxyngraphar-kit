@@ -11,7 +11,7 @@ export async function vista(params, { ir }) {
 
   return h("div", {},
     cabecera("Mercado", "Sistemas publicados que puedes traer e instalar. Para crear o editar, usa el Taller.",
-      boton("Ir al taller", () => ir("creador"), { icono: "creador" })),
+      boton("Ir a Sistemas", () => ir("creador"), { icono: "creador" })),
     servidor(ir),
     flujosDelMercado(),
     h("p", { class: "tenue", style: "margin-top:24px", texto: "Los sistemas ya en este equipo aparecen en el Taller, con insignias web / equipo / instalado." }));

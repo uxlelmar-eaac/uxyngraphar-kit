@@ -1,5 +1,23 @@
 # Cambios
 
+## 1.7.0
+
+- **Núcleo inmutable con recibo externo**: al instalar/actualizar un sistema se guarda un recibo en
+  `~/.uxyngraphar/recibos/…` (sha256 de `integridad.uxyn.json` + artefacto). Si alguien reescribe el
+  manifiesto de hashes a juego con archivos tocados, `nucleo.comprobar` falla. Backfill en `estado` /
+  `reparar`. Alertas en `~/.uxyngraphar/alertas/alertas.jsonl`.
+- **Portada y diagnóstico**: `avisos()` muestra sistemas alterados, FLUJO tocado fuera del motor y
+  protecciones desalineadas.
+- **MCP estricto**: herramientas `verificar_integridad`, `permisos_del_sistema`, `estado_proyecto`,
+  `alertas`; `leer_sistema` no devuelve contenido si el sistema está alterado; `sistemas_del_proyecto`
+  incluye `integro`.
+- **Integración por defecto**: al añadir un proyecto git se instalan workflow + pre-commit de
+  `verificar` (opt-out: `UXYNGRAPHAR_SIN_INTEGRACION=1`).
+- **Panel orientado a agentes** (ADR 0016): menú Inicio · Agentes · Proyectos · Sistemas · Flujos ·
+  Mercado · Cuenta. Se retira el Taller/chat de uxyn del kit; `/api/agente/*` responde
+  `uxyn_en_la_web`. Crear sistemas: agente local, web (uxyn) o esqueleto/importar/spec. Se retira el
+  proveedor `servidor` de `ia_local` (claves de cuenta solo en la web).
+
 ## 1.6.14
 
 - **Actualizar a 1.6.13 fallaba con «sin permiso»**: la migración del núcleo intentaba escribir

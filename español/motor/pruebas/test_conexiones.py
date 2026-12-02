@@ -133,9 +133,14 @@ class PruebasMcp(unittest.TestCase):
         )
         self.assertEqual([x["id"] for x in r], [1, 2, 3, 4, 5, 6])
         self.assertEqual(r[0]["result"]["protocolVersion"], "2025-03-26")
-        self.assertEqual({t["name"] for t in r[1]["result"]["tools"]}, {"buscar_sistemas", "sistemas_del_proyecto", "leer_sistema", "flujo"})
+        self.assertEqual({t["name"] for t in r[1]["result"]["tools"]}, {
+            "buscar_sistemas", "sistemas_del_proyecto", "verificar_integridad", "leer_sistema", "flujo",
+            "permisos_del_sistema", "estado_proyecto", "alertas",
+        })
         self.assertIn('"demo"', r[2]["result"]["content"][0]["text"])
-        self.assertIn("=== limites.uxyn.md ===", r[3]["result"]["content"][0]["text"])
+        # Fixture mínimo sin integridad.uxyn.json: leer_sistema debe fallar (núcleo 1.7.0).
+        self.assertTrue(r[3]["result"]["isError"])
+        self.assertIn("SISTEMA ALTERADO", r[3]["result"]["content"][0]["text"])
         self.assertTrue(r[4]["result"]["isError"])
         self.assertEqual(r[5]["error"]["code"], -32601)
 

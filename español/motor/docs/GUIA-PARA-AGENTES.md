@@ -5,6 +5,8 @@ están en [`GUIA-DE-SISTEMAS.md`](GUIA-DE-SISTEMAS.md) (diseño), [`NOMENCLATURA
 [`ESPECIFICACION.md`](ESPECIFICACION.md) (contrato) y [`GENERADOR.md`](GENERADOR.md) (especificación y comandos).
 Desde `español/`, `U="python3 motor/uxyngraphar.py"` (instalado, basta `uxyngraphar`).
 
+En un proyecto con uxyngraphar, usa el MCP (`uxyngraphar mcp`): `verificar_integridad` / `leer_sistema` (solo si está íntegro), `estado_proyecto`, `alertas`. Si un sistema está alterado, detente y avisa; no lo «arregles» tú.
+
 ## Límites
 
 1. **Solo con el generador.** Nunca copies `_base` ni otro sistema a mano: `$U generar desde` o `$U crear`.

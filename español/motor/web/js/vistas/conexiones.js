@@ -173,22 +173,20 @@ export async function vista(params, { recargar }) {
   const manual = JSON.stringify({ mcpServers: { uxyngraphar: datos.mcp_manual } }, null, 2);
 
   return h("div", {},
-    cabecera("Conexiones", "Conecta tus agentes de IA con tus proyectos para que sigan tus sistemas de gobernanza."),
-    h("div", { class: "tarjeta pila" },
-      h("div", { class: "fila separada" }, h("h2", { texto: "uxyn" }),
-        cuenta?.tipo === "sesion" ? insignia("conectado", "bien") : insignia("sin cuenta", "nota")),
-      h("p", { class: "tenue", texto: cuenta?.tipo === "sesion"
-        ? `Usa tu cuenta ${cuenta.usuario || ""}: tu clave de IA o la IA incluida. uxyn está en «Creador de sistemas».`
-        : "Inicia sesión en «Cuenta» para usar uxyn, el agente del Creador. Sin cuenta, el chat puede usar Ollama, LM Studio o tus suscripciones de este equipo." })),
-    github,
-    seccionSuscripciones,
+    cabecera("Agentes", "Conecta Claude Code, Cursor, Codex y otros con tus proyectos: instrucciones + MCP (integridad incluida). uxyn (chat) está en la web."),
+    h("div", { class: "banda acento" },
+      h("span", { texto: "Este kit es la herramienta de tus agentes locales. El chat uxyn vive en " }),
+      h("a", { href: "https://app.uxyngraphar.com", target: "_blank", rel: "noopener noreferrer", texto: "app.uxyngraphar.com" }),
+      h("span", { texto: cuenta?.tipo === "sesion" ? ` · sesión ${cuenta.usuario || "activa"}` : " · sin sesión de cuenta (opcional para Mercado/borradores)" })),
     h("h2", { texto: "Tus agentes" }),
     detectados.length ? h("div", { class: "rejilla" }, detectados.map(tarjetaAgente))
       : h("p", { class: "tenue", texto: "No encontré agentes instalados en este equipo. Puedes conectarlos igualmente:" }),
     otros.length ? h("details", { class: "tarjeta" }, h("summary", { texto: `Otros agentes (${otros.length})` }),
       h("div", { class: "rejilla", style: "margin-top:12px" }, otros.map(tarjetaAgente))) : null,
-    h("details", { class: "tarjeta" }, h("summary", { texto: "Configurar MCP a mano (cualquier agente)" }),
-      h("p", { class: "tenue", texto: "Si tu agente admite servidores MCP, añade esta entrada a su configuración. Es de solo lectura: buscar sistemas, ver los del proyecto y leerlos." }),
+    h("details", { class: "tarjeta", open: true }, h("summary", { texto: "Configurar MCP a mano (Grok y cualquier agente)" }),
+      h("p", { class: "tenue", texto: "Si tu agente admite servidores MCP (p. ej. Grok sin conector automático), añade esta entrada. Solo lectura + núcleo: buscar, listar, verificar integridad, leer sistemas íntegros, flujo, permisos, estado y alertas." }),
       h("pre", { class: "informe", texto: manual }),
-      boton("Copiar", async () => { await navigator.clipboard.writeText(manual); avisar("Copiado"); }, { clase: "pequeno" })));
+      boton("Copiar", async () => { await navigator.clipboard.writeText(manual); avisar("Copiado"); }, { clase: "pequeno" })),
+    github,
+    seccionSuscripciones);
 }

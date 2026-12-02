@@ -96,26 +96,17 @@ está fuera de alcance, deriva), las memorias (`memorias.uxyn.md` y las vigentes
 
 ## El panel
 
-`uxyngraphar` (o su acceso directo) abre el panel en el navegador. Áreas (ADR 0015):
+`uxyngraphar` (o su acceso directo) abre el panel en el navegador. Áreas (ADR 0016):
 
-- **Inicio**: sistemas en curso y el siguiente paso del ciclo; avisos de proyectos y atajos.
-- **Taller**: el objeto es el sistema de gobernanza. Lista unificada (borradores web + locales) con
-  insignias web / equipo / instalado. Al abrir uno: franja Origen, carril de ciclo
-  (Borrador → En equipo → En proyecto → Mercado), barra de salida (Descargar .zip, Traer/Guardar,
-  Instalar, Publicar), archivos/editor por defecto y uxyn en columna estrecha. «Por revisar» queda
-  fijo encima del editor. **Guardar en la web** no es lo mismo que **Publicar en el Mercado**.
-- **Mis sistemas**: los sistemas de tu catálogo local en carpetas (anidadas) que ordenas arrastrando
-  o con «Mover a…». Las carpetas solo ordenan la vista (`.organizacion.json` en la carpeta del
-  catálogo; no mueven nada en el disco). Por sistema: abrir en el Taller, instalar, descargar .zip,
-  duplicar, cambiar el nombre y eliminar a la **papelera** (con «Deshacer»; la vista Papelera
-  restaura o borra para siempre). Nada de esto toca el servidor. Rutas: `/api/mis-sistemas`
-  (GET: vista, `papelera`, `avisos`; POST: `carpeta`, `mover`, `eliminar`, `restaurar`, `vaciar`,
-  `duplicar`, `renombrar`).
+- **Inicio**: alertas del núcleo (integridad), sistemas en curso y atajos hacia Agentes.
+- **Agentes**: conectar Claude Code, Cursor, Codex… (instrucciones + MCP). uxyn (chat) está en la web.
+- **Sistemas**: catálogo local y borradores web; editor de archivos, validar, sync, instalar, publicar
+  (sin chat embebido). Rutas `/api/mis-sistemas` como hasta ahora.
 - **Proyectos**: añade carpetas con el explorador. En cada proyecto: instalar, actualizar, reparar o
   quitar sistemas; memorias; flujo del asistente (activo + **presets** en `.uxyngraphar/flujos/`); revisión.
   Los **flujos guardados** de la casa (reutilizables entre proyectos) se abren desde aquí.
 - **Mercado**: busca sistemas publicados en el servidor, tráelos e instálalos.
-- **Cuenta**: herramienta y sesión, conexiones (agentes IDE y respaldo en GitHub de tus sistemas y flujos), borradores web y logs del panel.
+- **Cuenta**: herramienta y sesión, borradores web y logs. Los agentes IDE están en Agentes.
 - **Proyecto**: interruptor «Subir uxyngraphar a git» (bloque marcado en `.gitignore`; `uxyngraphar git`).
 
 Solo escucha en `127.0.0.1`. La URL que se abre lleva un código de un solo uso (vale 60 s) que la pestaña canjea por una

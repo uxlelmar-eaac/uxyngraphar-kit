@@ -1,5 +1,5 @@
 // Arranque del panel: navegación por #/sección, latido para que el servidor sepa que hay una pestaña abierta y cierre.
-// Áreas: Inicio · Taller · Proyectos · Flujos · Mercado · Cuenta (ADR 0015; Flujos volvió al menú: los sistemas se encadenan solo a través de un flujo).
+// Áreas: Inicio · Agentes · Proyectos · Sistemas · Flujos · Mercado · Cuenta (1.7.0: kit orientado a agentes locales; uxyn en la web).
 
 import { canjearCodigo, VIENE_CON_CODIGO, BIENVENIDA_EN_URL, obtener, enviar, latir, cuandoSeDesconecte, cuandoPierdaSesion, esperarServidor } from "./api.js";
 import { h, vaciar, icono, cargando, avisar, confirmar } from "./ui.js";
@@ -23,18 +23,22 @@ const VISTAS = {
   revision,
   // Alias de producto
   taller: creador,
+  sistemas: misSistemas,
+  agentes: conexiones,
   mercado: catalogo,
 };
 const SECCION_DE = {
   proyecto: "proyectos",
-  creador: "creador",
-  taller: "creador",
+  creador: "mis-sistemas",
+  taller: "mis-sistemas",
   "mis-sistemas": "mis-sistemas",
+  sistemas: "mis-sistemas",
   revision: "mis-sistemas",
   catalogo: "catalogo",
   mercado: "catalogo",
   herramienta: "cuenta",
-  conexiones: "cuenta",
+  conexiones: "conexiones",
+  agentes: "conexiones",
   logs: "cuenta",
   flujos: "flujos",
   cuenta: "cuenta",

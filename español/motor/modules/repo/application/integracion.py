@@ -1,6 +1,8 @@
-"""Integración opcional de `uxyngraphar verificar` en un proyecto (M-16): un workflow de GitHub Actions y un gancho
-pre-commit. Nada se instala por defecto (nada se ejecuta sin que la persona lo pida): se añaden y se quitan desde el
-panel o con `uxyngraphar integracion`, y `retirar` los quita. Solo se tocan archivos con la marca de uxyngraphar."""
+"""Integración de `uxyngraphar verificar` en un proyecto: workflow de GitHub Actions y gancho pre-commit.
+
+Desde 1.7.0 se añaden por defecto al registrar un proyecto git (opt-out: `UXYNGRAPHAR_SIN_INTEGRACION=1` o
+`proyectos.agregar(..., integracion=False)`). Se quitan desde el panel, con `uxyngraphar integracion quitar` o al
+retirar uxyngraphar del repo. Solo se tocan archivos con la marca de uxyngraphar."""
 
 from __future__ import annotations
 

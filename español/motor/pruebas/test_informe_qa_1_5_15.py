@@ -315,9 +315,9 @@ class TestPanelErrores(ConServidor):
     def test_inicio_no_pide_rutas_de_sesion_sin_sesion(self):
         js = (WEB / "js" / "vistas" / "inicio.js").read_text(encoding="utf-8")
         self.assertIn('obtener("/api/cuenta")', js)
-        for ruta in ("/api/creador/borradores", "/api/agente/propuestas"):
-            antes = js[:js.index(ruta)]
-            self.assertIn("if (sesion)", antes[-200:], ruta)
+        self.assertNotIn("/api/agente/propuestas", js)  # 1.7.0: sin uxyn en el kit
+        antes = js[:js.index("/api/creador/borradores")]
+        self.assertIn("if (sesion)", antes[-200:])
 
     def test_movil_sin_desbordar(self):
         css = (WEB / "estilos.css").read_text(encoding="utf-8")

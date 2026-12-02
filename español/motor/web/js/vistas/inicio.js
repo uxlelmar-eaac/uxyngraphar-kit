@@ -1,33 +1,24 @@
-// Inicio: sistemas en curso + siguiente paso del ciclo (ADR 0015).
+// Inicio: alertas del núcleo, sistemas en curso y atajos hacia agentes locales (1.7.0).
 
 import { obtener, enviar, catalogo } from "../api.js";
 import { h, cabecera, boton, insignia, avisar } from "../ui.js";
 import { agregarProyectos } from "../explorador.js";
 import { tarjetaProyecto } from "./proyectos.js";
 import { resolverEstado, leerOrigen, desdePendientes } from "./creador-estado.js";
-import { filtrarPropuestasPendientes } from "./creador.js";
 
-// Con sesión de la cuenta (o token de automatización): sin ella, las rutas de la web (borradores, propuestas) no se piden.
 export const conSesion = (cuenta) => Boolean(cuenta && cuenta.tipo && cuenta.tipo !== "ninguna");
 
-async function tarjetaSistemaEnCurso(m, ir, proyectos, publicado = false, sesion = false) {
+async function tarjetaSistemaEnCurso(m, ir, proyectos, publicado = false) {
   const enProyecto = (proyectos || [])
     .filter((p) => p.existe && (p.sistemas || []).includes(m.id))
     .map((p) => p.nombre);
   let pendientes = desdePendientes(null);
-  let propuestas = 0;
   try {
     pendientes = desdePendientes(await obtener("/api/catalogo/pendientes", { id: m.id }));
   } catch { /* */ }
-  if (sesion) {
-    try {
-      const todas = await obtener("/api/agente/propuestas", { slug: m.id });
-      propuestas = filtrarPropuestasPendientes(todas).length;
-    } catch { /* */ }
-  }
   const estado = resolverEstado({
     tieneSistema: true,
-    propuestas,
+    propuestas: 0,
     errores: pendientes.errores,
     marcadores: pendientes.marcadores,
     siguiente: pendientes.siguiente,
@@ -50,7 +41,7 @@ async function tarjetaSistemaEnCurso(m, ir, proyectos, publicado = false, sesion
       publicado ? insignia("mercado", "acento") : null,
       (m.errores || []).length ? insignia("le falta algo", "nota") : null),
     h("div", { class: "acciones" },
-      boton("Abrir en el taller", () => ir("creador", { id: m.id }), { clase: "primario pequeno" })));
+      boton("Abrir sistema", () => ir("creador", { id: m.id }), { clase: "primario pequeno" })));
 }
 
 export async function vista(_params, { ir }) {
@@ -73,13 +64,23 @@ export async function vista(_params, { ir }) {
   const nueva = h("div", { class: "pila" });
   const BOTON = {
     actualizar: ["Ver cómo actualizar", () => ir("cuenta")],
-    reparar: ["Reparar", async (a) => { await enviar("/api/herramienta/reparar", { proyectos: true }); avisar("Reparación hecha"); ir("inicio"); }],
-    abrir: ["Abrir", (a) => ir("proyecto", { ruta: a.ruta })],
+    reparar: ["Reparar", async () => { await enviar("/api/herramienta/reparar", { proyectos: true }); avisar("Reparación hecha"); ir("inicio"); }],
+    abrir: [(a) => a?.ruta ? "Abrir proyecto" : "Abrir", (a) => (a?.ruta ? ir("proyecto", { ruta: a.ruta }) : ir("conexiones"))],
   };
   obtener("/api/avisos").then((avisos) => {
-    nueva.replaceChildren(...avisos.map((a) => h("div", { class: `banda ${a.tipo === "interrumpida" || a.tipo === "flujo" ? "mal" : "acento"}` },
-      h("b", { texto: a.mensaje }), h("span", { class: "espacio" }),
-      BOTON[a.accion] ? boton(BOTON[a.accion][0], () => BOTON[a.accion][1](a), { clase: "primario pequeno" }) : null)));
+    nueva.replaceChildren(...avisos.map((a) => {
+      const mal = a.tipo === "interrumpida" || a.tipo === "flujo" || a.tipo === "integridad" || a.tipo === "protecciones";
+      const accion = BOTON[a.accion];
+      let etiqueta = "Abrir";
+      let fn = () => ir("conexiones");
+      if (accion) {
+        etiqueta = typeof accion[0] === "function" ? accion[0](a) : accion[0];
+        fn = () => accion[1](a);
+      }
+      return h("div", { class: `banda ${mal ? "mal" : "acento"}` },
+        h("b", { texto: a.mensaje }), h("span", { class: "espacio" }),
+        boton(etiqueta, fn, { clase: "primario pequeno" }));
+    }));
   }).catch(() => {});
 
   const idsLocales = new Set(cat.map((m) => m.id));
@@ -109,34 +110,34 @@ export async function vista(_params, { ir }) {
             h("span", { class: "fila" },
               insignia("web", "acento"),
               m.publicado ? insignia("mercado", "acento") : null)),
-          h("p", { class: "tenue", texto: "Borrador en la web. Tráelo al equipo desde el taller." }),
+          h("p", { class: "tenue", texto: "Borrador en la web. Tráelo al equipo desde Sistemas." }),
           h("div", { class: "acciones" },
-            boton("Abrir en el taller", () => ir("creador", { id: m.id }), { clase: "primario pequeno" })));
+            boton("Abrir sistema", () => ir("creador", { id: m.id }), { clase: "primario pequeno" })));
       }
-      return tarjetaSistemaEnCurso(m, ir, lista, publicadoDe(m.id), sesion);
+      return tarjetaSistemaEnCurso(m, ir, lista, publicadoDe(m.id));
     }));
     rejillaSistemas.append(...tarjetas);
   }
 
   return h("div", {},
-    cabecera("Inicio", "Sistemas en curso y el siguiente paso del ciclo. El objeto es el sistema de gobernanza; uxyn ayuda."),
+    cabecera("Inicio", "Estado del núcleo, sistemas en curso y tus agentes locales. uxyn (chat con IA) está en la web."),
     nueva,
     h("div", { class: "seccion" },
       h("div", { class: "fila separada" },
         h("h2", { texto: "Sistemas en curso" }),
-        boton("Nuevo en el taller", () => ir("creador"), { clase: "pequeno", icono: "mas" })),
+        boton("Nuevo sistema", () => ir("creador"), { clase: "pequeno", icono: "mas" })),
       enCurso.length
         ? rejillaSistemas
         : h("div", { class: "tarjeta" },
           h("p", { texto: "Aún no hay sistemas en este equipo." }),
-          h("p", { class: "tenue", texto: "Empieza con una idea o un zip en el Taller: verás archivos, origen y salida desde el primer momento." }),
-          boton("Ir al taller", () => ir("creador"), { clase: "primario", icono: "creador" }))),
+          h("p", { class: "tenue", texto: "Crea el esqueleto aquí, impórtalo, o usa tu agente local / uxyn en la web." }),
+          boton("Crear sistema", () => ir("creador"), { clase: "primario", icono: "mas" }))),
     h("div", { class: "seccion" }, h("h2", { texto: "Atajos" }),
       h("div", { class: "rejilla" },
-        boton("Taller", () => ir("creador"), { clase: "grande", icono: "creador" }),
+        boton("Agentes", () => ir("conexiones"), { clase: "grande", icono: "conexiones" }),
+        boton("Sistemas", () => ir("mis-sistemas"), { clase: "grande", icono: "carpeta" }),
         boton("Añadir un proyecto", async () => { if ((await agregarProyectos()).length) ir("proyectos"); }, { clase: "grande", icono: "mas" }),
         boton("Mercado", () => ir("catalogo"), { clase: "grande", icono: "catalogo" }),
-        boton("Flujos guardados", () => ir("flujos"), { clase: "grande", icono: "flujos" }),
       )),
     atencion.length ? h("div", { class: "seccion" }, h("h2", { texto: "Proyectos que necesitan atención" }),
       h("div", { class: "rejilla" }, atencion.map((p) => tarjetaProyecto(p, ir)))) : null,

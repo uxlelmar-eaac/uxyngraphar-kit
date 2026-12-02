@@ -160,7 +160,8 @@ SUSCRIPCIONES_WEB = (
 )
 # Lo que no se ofrece y por qué (se muestra en el panel para que nadie lo busque).
 NO_PERMITIDAS: dict[str, tuple[str, str]] = {}
-PROVEEDORES = ("servidor", *LOCALES, *SUSCRIPCIONES)
+# 1.7.0: sin «servidor» (/me/ia/completar); las claves de cuenta solo se usan en la web.
+PROVEEDORES = (*LOCALES, *SUSCRIPCIONES)
 # CLI que una app de escritorio trae dentro sin ponerla en el PATH. Claude Desktop instala Claude Code en su propia
 # carpeta (`claude-code/<versión>/<id>/claude`); si solo tienes la app, `shutil.which("claude")` no la encuentra.
 # Por orden de preferencia; dentro de cada patrón gana la versión más alta.
@@ -297,18 +298,13 @@ def completar(proveedor: str, mensajes: list[dict], sistema: str = "", modelo: s
     from . import ia_local as publico
     if publico.completar is not completar:
         return publico.completar(proveedor, mensajes, sistema, modelo)
+    if proveedor == "servidor":
+        raise IaNoDisponible(
+            "La vía «servidor» (claves de la cuenta) ya no está en el kit (1.7.0). "
+            "Usa Ollama, LM Studio o una CLI oficial, o completa con IA en la web."
+        )
     if proveedor not in PROVEEDORES:
         raise ValueError(f"proveedor: uno de {', '.join(PROVEEDORES)}")
-    if proveedor == "servidor":
-        cuerpo = {"mensajes": [{"rol": m["role"], "contenido": m["content"]} for m in _mensajes("", mensajes)],
-                  **({"sistema": sistema} if sistema else {}), **({"modelo": modelo} if modelo else {}),
-                  "proposito": "creador-local"}
-        codigo, r = remoto._pedir_json("/me/ia/completar", cuerpo, con_sesion=True, segundos=SEGUNDOS_RESPUESTA)
-        if codigo == 401:
-            raise PermissionError(remoto._mensaje(r, "sin sesión: uxyngraphar iniciar-sesion"))
-        if codigo >= 400:
-            raise IaNoDisponible(remoto._mensaje(r, f"el servidor respondió HTTP {codigo}"))
-        return {"texto": str(r.get("texto", "")), "modelo": str(r.get("modelo", "")), "proveedor": "servidor"}
     todos = _mensajes(sistema, mensajes)
     if proveedor in SUSCRIPCIONES:
         return {"texto": _cli(proveedor, _plano(todos)), "modelo": SUSCRIPCIONES[proveedor]["nombre"],

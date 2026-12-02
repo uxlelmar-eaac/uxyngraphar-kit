@@ -138,6 +138,7 @@ def texto(datos: dict) -> str:
 
 def avisos(red: bool = True) -> list[dict]:
     """Lo que pide atención, para la portada del panel: {tipo, mensaje, accion, ruta}."""
+    import nucleo
     datos = informe(red)
     salida = []
     ultima = datos["uxyngraphar"].get("ultima") or {}
@@ -149,6 +150,23 @@ def avisos(red: bool = True) -> list[dict]:
             continue
         if p["interrumpida"]:
             salida.append({"tipo": "interrumpida", "mensaje": f"{p['nombre']}: un cambio quedó a medias.", "accion": "reparar", "ruta": p["ruta"]})
+        if p.get("alterados"):
+            ids = ", ".join(p["alterados"][:5])
+            mas = f" (+{len(p['alterados']) - 5})" if len(p["alterados"]) > 5 else ""
+            salida.append({"tipo": "integridad", "mensaje": f"{p['nombre']}: sistema(s) alterado(s): {ids}{mas}. Reinstala o repara.",
+                           "accion": "reparar", "ruta": p["ruta"]})
+        # Flujo tocado fuera del motor (huella) o JSON inválido
+        try:
+            if base.flujo_cambiado_fuera(Path(p["ruta"])):
+                salida.append({"tipo": "flujo", "mensaje": f"{p['nombre']}: FLUJO.json cambió fuera del panel/CLI.",
+                               "accion": "abrir", "ruta": p["ruta"]})
+        except OSError:
+            pass
+        prot = p.get("protecciones") or ""
+        if isinstance(prot, str) and prot not in ("al día", "") and not prot.startswith("válido"):
+            if "faltan" in prot or "Error" in prot or "error" in prot.lower():
+                salida.append({"tipo": "protecciones", "mensaje": f"{p['nombre']}: protecciones {prot}",
+                               "accion": "reparar", "ruta": p["ruta"]})
         if p["actualizables"]:
             salida.append({"tipo": "actualizable", "mensaje": f"{p['nombre']}: {len(p['actualizables'])} sistema(s) con versión nueva.",
                            "accion": "abrir", "ruta": p["ruta"]})
@@ -160,4 +178,13 @@ def avisos(red: bool = True) -> list[dict]:
         if p.get("memorias_propuestas"):
             salida.append({"tipo": "memorias", "mensaje": f"{p['nombre']}: {p['memorias_propuestas']} memoria(s) propuesta(s) por el agente esperan tu decisión.",
                            "accion": "abrir", "ruta": p["ruta"]})
+        # Recibos ausentes (aviso suave)
+        try:
+            nucleo.asegurar_recibos(Path(p["ruta"]), origen="avisos")
+        except OSError:
+            pass
+    # Cola local de alertas no vistas
+    for a in nucleo.alertas(limite=10, solo_no_vistas=True):
+        salida.append({"tipo": a.get("tipo") or "alerta", "mensaje": a.get("mensaje") or "",
+                       "accion": "abrir", "ruta": a.get("proyecto") or ""})
     return salida

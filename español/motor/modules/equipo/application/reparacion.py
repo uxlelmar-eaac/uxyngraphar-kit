@@ -113,6 +113,7 @@ def reparar_casa(descargar: bool = True) -> dict:
 
 
 def reparar_proyectos() -> list[dict]:
+    import nucleo
     salida = []
     for ruta in proyectos.listar():
         fila = {"ruta": ruta, "nombre": Path(ruta).name, "hechos": [], "error": ""}
@@ -120,6 +121,9 @@ def reparar_proyectos() -> list[dict]:
             if not Path(ruta).is_dir():
                 raise FileNotFoundError("la carpeta ya no existe")
             fila["hechos"] = repo.reparar(Path(ruta))
+            recibos = nucleo.asegurar_recibos(Path(ruta), origen="reparar")
+            if recibos:
+                fila["hechos"].append(f"recibos: {', '.join(recibos)}")
         except (ValueError, OSError, repo.transaccion.ProyectoOcupado) as e:
             fila["error"] = str(e)
         salida.append(fila)

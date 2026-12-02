@@ -300,9 +300,9 @@ class TestIaLocal(ConServidor):
         r = ia_local.completar("lmstudio", [{"role": "user", "content": "hola"}], "", "qwen2.5-7b")
         self.assertEqual(r["texto"], "hola desde qwen2.5-7b")
 
-    def test_clave_de_la_cuenta_via_servidor(self):
-        r = ia_local.completar("servidor", [{"role": "user", "content": "hola"}], "eres útil")
-        self.assertEqual((r["texto"], r["modelo"]), ("1 mensajes · creador-local", "gpt-4.1-mini"))
+    def test_clave_de_la_cuenta_via_servidor_retirada(self):
+        with self.assertRaisesRegex(ia_local.IaNoDisponible, "servidor"):
+            ia_local.completar("servidor", [{"role": "user", "content": "hola"}], "eres útil")
 
     def test_solo_direcciones_locales(self):
         ia_local.LOCALES["ollama"] = "https://ejemplo.com"

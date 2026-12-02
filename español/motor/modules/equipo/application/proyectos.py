@@ -36,9 +36,24 @@ def _normalizar(ruta: str) -> str:
     return str(destino.resolve())
 
 
-def agregar(rutas: list[str]) -> list[str]:
+def agregar(rutas: list[str], *, integracion: bool | None = None) -> list[str]:
+    """Registra proyectos. Por defecto añade workflow + pre-commit de integridad si el repo es git
+    (opt-out: `integracion=False` o env `UXYNGRAPHAR_SIN_INTEGRACION=1`)."""
     nuevas = [_normalizar(r) for r in rutas]
     _guardar(listar() + nuevas)
+    if integracion is None:
+        integracion = os.environ.get("UXYNGRAPHAR_SIN_INTEGRACION", "").strip() not in ("1", "true", "si", "sí")
+    if integracion:
+        import integracion as integ
+        for ruta in nuevas:
+            raiz = Path(ruta)
+            if not _es_repo(raiz):
+                continue
+            for tipo in integ.TIPOS:
+                try:
+                    integ.agregar(raiz, tipo)
+                except (ValueError, FileExistsError, OSError):
+                    pass
     return nuevas
 
 

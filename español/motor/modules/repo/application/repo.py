@@ -79,6 +79,9 @@ def instalar(raiz_app: Path, ids: list[str], cat: Path | None = None, sistema_ba
             _colocar(raiz_app, pid, cat)
             base.carpeta_trabajo(carpeta_instalada(raiz_app, pid))
             hechos.append(pid)
+        import nucleo
+        for pid in hechos:
+            nucleo.escribir_recibo(raiz_app, carpeta_instalada(raiz_app, pid), origen="instalar")
         generar.regenerar(raiz_app)
         if sistema_base:
             errores = generar.guardar_flujo(raiz_app, {**generar.leer_flujo(raiz_app), "modo": "trabajar_con", "trabajar_con": sistema_base})
@@ -88,16 +91,24 @@ def instalar(raiz_app: Path, ids: list[str], cat: Path | None = None, sistema_ba
 
 
 def estado(raiz_app: Path, cat: Path | None = None, versiones: dict[str, str] | None = None) -> list[dict]:
-    """Por sistema instalado: versión, versión del catálogo, integridad y si hay actualización."""
+    """Por sistema instalado: versión, versión del catálogo, integridad (con recibo) y si hay actualización."""
+    import nucleo
     disponibles = versiones if versiones is not None else fuentes.versiones(cat)
+    raiz_app = Path(raiz_app)
+    nucleo.asegurar_recibos(raiz_app, origen="estado")
+    informe_n = nucleo.comprobar(raiz_app, alertar=False)
+    por_id = {s["id"]: s for s in informe_n["sistemas"]}
     salida = []
     for m in generar.instalados(raiz_app):
-        informe = base.comprobar_integridad(carpeta_instalada(raiz_app, m["id"]))
+        n = por_id.get(m["id"]) or {}
+        informe = n.get("integridad") or base.comprobar_integridad(carpeta_instalada(raiz_app, m["id"]))
         en_catalogo = disponibles.get(m["id"])
         actualizable = bool(en_catalogo) and m.get("version") != "?" and esp.version_tupla(str(en_catalogo)) > esp.version_tupla(m["version"])
         salida.append({"id": m["id"], "titulo": m.get("titulo", ""), "descripcion": m.get("descripcion", ""),
                        "version": m.get("version"), "catalogo": en_catalogo,
-                       "integro": base.integro(informe), "informe": informe, "actualizable": actualizable})
+                       "integro": bool(n.get("integro", base.integro(informe))), "informe": informe,
+                       "sin_recibo": bool(n.get("sin_recibo")), "recibo_roto": bool(n.get("recibo_roto")),
+                       "actualizable": actualizable})
     return salida
 
 
@@ -121,6 +132,9 @@ def actualizar(raiz_app: Path, ids: list[str] | None = None, cat: Path | None = 
         for pid in ids or []:
             if not carpeta_instalada(raiz_app, pid).exists():
                 raise FileNotFoundError(f"«{pid}» no está instalado")
+        import nucleo
+        for pid in hechos:
+            nucleo.escribir_recibo(raiz_app, carpeta_instalada(raiz_app, pid), origen="actualizar")
         generar.regenerar(raiz_app, anteriores)
         return hechos
 
@@ -215,6 +229,8 @@ def _reparar(raiz_app: Path, cat: Path | None) -> list[str]:
                 continue
             if e["catalogo"] == e["version"]:
                 _colocar(raiz_app, e["id"], cat)
+                import nucleo as _nucleo
+                _nucleo.escribir_recibo(raiz_app, carpeta_instalada(raiz_app, e["id"]), origen="reparar")
                 hechos.append(f"{e['id']}: reconstruido (estaba alterado)")
             else:
                 hechos.append(f"{e['id']}: alterado; el catálogo trae la {e['catalogo'] or '—'} y no la {e['version']}: "
@@ -246,6 +262,9 @@ def _reparar(raiz_app: Path, cat: Path | None) -> list[str]:
                 ruta.unlink()
                 hechos.append("FLUJO.json: inválido; vuelve a modo manual")
         generar.regenerar(raiz_app)
+    import nucleo
+    for pid in nucleo.asegurar_recibos(raiz_app, origen="reparar"):
+        hechos.append(f"{pid}: recibo externo asegurado")
     return hechos
 
 

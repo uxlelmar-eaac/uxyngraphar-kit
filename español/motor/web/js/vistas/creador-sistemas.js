@@ -35,7 +35,7 @@ export async function vista(...__args) {
   Object.assign(s, __args[1] || {});
   s.idAbierto = s.params.id || "";
   s.zonas = leerZonas();
-  if (s.params.pedir === "notas") s.zonas.agente = true;
+  s.zonas.agente = false; // 1.7.0: uxyn ya no vive en el kit
   s.abierto = null;
   s.propuestasPendientes = 0;
   s.proponiendo = false;
@@ -57,39 +57,36 @@ export async function vista(...__args) {
   s.zonaGuia = h("div", { class: "taller-guia-hueco" });
   s.zonaTrabajo = h("div", { class: "taller-trabajo" });
   s.zonaSistema = h("section", { class: "zona-sistema", "aria-label": "Sistema" });
-  s.zonaAgente = h("aside", { class: "zona zona-agente", "aria-label": "uxyn", id: "zona-agente" });
+  s.zonaAgente = h("aside", { class: "zona zona-agente", "aria-label": "Agente", id: "zona-agente", hidden: true });
   s.huecoSugerencias = h("div", { class: "taller-por-revisar" });
   s.cuerpo = h("div", { class: "taller", "data-modo": s.idAbierto ? "editar" : "crear" });
   s.vivo = () => Boolean(s.pagina && s.pagina.isConnected);
   s.interruptorAgente = h("button", {
-      type: "button", class: "boton pequeno conmutador",
-      "aria-pressed": String(s.zonas.agente), "aria-controls": "zona-agente",
-      title: "Mostrar u ocultar uxyn",
-    }, icono("chat"), "uxyn");
-  s.interruptorAgente.addEventListener("click", async () => {
-      s.zonas.agente = !s.zonas.agente;
-      guardarZonas(s.zonas);
-      s.aplicar();
-      if (s.zonas.agente && !s.chatMontado) await s.montarChat();
+      type: "button", class: "boton pequeno",
+      title: "uxyn está en la web",
+    }, icono("chat"), "uxyn en la web");
+  s.interruptorAgente.addEventListener("click", () => {
+      try { window.open("https://app.uxyngraphar.com", "_blank", "noopener,noreferrer"); } catch { /* */ }
+      avisar("uxyn está en la web (app.uxyngraphar.com). Aquí conecta tu agente local en Agentes.");
     });
   instalar_ruta(s);
   instalar_lista(s);
   instalar_agente(s);
   s.abrir = (id, conversacion) => s.ir("creador", id ? { id, ...(conversacion ? { conversacion } : {}) } : null);
+  s.abrirUxyn = () => s.interruptorAgente.click();
   s.notasPedidas = false;
   s.aplicar();
-  s.cuerpo.append(s.zonaSistema, s.zonaAgente);
+  s.cuerpo.append(s.zonaSistema);
   s.sigueCargando = (zona) => zona.childElementCount === 1 && zona.firstElementChild?.dataset.cargando === "1";
   vaciar(s.zonaLista, h("p", { class: "tenue", "data-cargando": "1", texto: "Cargando sistemas…" }));
   vaciar(s.zonaSistema, h("p", { class: "tenue", "data-cargando": "1", texto: s.idAbierto ? "Cargando sistema…" : "Preparando…" }));
-  vaciar(s.zonaAgente, h("p", { class: "tenue", texto: "uxyn" }));
   s.pagina = h("div", { class: "taller-pagina" },
       s.idAbierto ? h("div", { class: "taller-arriba" }, s.zonaCabecera, s.zonaRuta) : null,
       s.cuerpo);
   anotar({
       nivel: "info", origen: "creador",
-      titulo: s.idAbierto ? `Taller abierto: ${s.idAbierto}` : "Taller abierto (nuevo sistema)",
-      datos: { id: s.idAbierto || null, conversacion: s.params.conversacion || null },
+      titulo: s.idAbierto ? `Sistema abierto: ${s.idAbierto}` : "Crear sistema",
+      datos: { id: s.idAbierto || null },
     });
   void (async () => {
       await new Promise((r) => queueMicrotask(r));
@@ -98,7 +95,8 @@ export async function vista(...__args) {
         if (!s.idAbierto) s.pintarInicio();
         await Promise.all([s.pintarLista(), s.idAbierto ? s.pintarSistema() : null]);
         if (!s.vivo()) return;
-        await s.pintarAgente();
+        // Sin chat de uxyn en el kit: solo sugerencias locales si aplica.
+        if (s.idAbierto && s.montarSugerencias) await s.montarSugerencias();
       } catch (e) {
         if (!s.vivo()) return;
         const mensaje = e.message || String(e);

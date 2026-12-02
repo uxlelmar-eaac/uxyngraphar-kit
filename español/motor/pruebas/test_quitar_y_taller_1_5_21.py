@@ -214,24 +214,15 @@ class TestPropuestasSinAtascos(unittest.TestCase):
             r = agente.propuestas("x", con_situacion=True)
         self.assertNotIn("situacion", r[0]["archivos"][0])
 
-    def test_el_panel_no_baja_el_borrador_si_la_propuesta_quedo_desfasada(self):
-        import creador
+    def test_el_panel_agente_esta_retirado(self):
         import rutas_panel
-        with mock.patch.object(agente, "decidir", return_value={"desfasada": True, "rutas": ["sistema.uxyn.md"]}) as decidir, \
-                mock.patch.object(creador, "bajar") as bajar:
-            r = rutas_panel._agente_decidir({"slug": "gobernanza", "propuesta": 9, "aceptar": ["sistema.uxyn.md"], "forzar": True})
-        self.assertTrue(r["desfasada"])
-        bajar.assert_not_called()
-        self.assertTrue(decidir.call_args.kwargs["forzar"])
+        with self.assertRaisesRegex(ValueError, "uxyn_en_la_web"):
+            rutas_panel._agente_decidir({"slug": "gobernanza", "propuesta": 9, "aceptar": ["sistema.uxyn.md"], "forzar": True})
 
-    def test_uxyn_mejora_un_borrador_que_solo_esta_en_la_web(self):
-        import creador
+    def test_uxyn_mejora_retirada_del_kit(self):
         import rutas_panel
-        with mock.patch.object(agente, "turno", return_value={"conversacion": 1, "respuesta": "ok"}) as turno, \
-                mock.patch.object(creador, "subir") as subir:
+        with self.assertRaisesRegex(ValueError, "uxyn_en_la_web"):
             rutas_panel._agente_turno({"mensaje": "mejora", "id": "solo-en-la-web-xyz"})
-        subir.assert_not_called()
-        turno.assert_called_once()
 
 
 class TestApi(ConServidor):

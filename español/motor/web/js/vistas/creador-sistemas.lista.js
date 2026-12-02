@@ -155,7 +155,7 @@ function pintarCabecera(donde) {
     });
     vaciar(s.zonaCabecera,
       h("div", { class: "cabecera-sistema-titulo" },
-        h("a", { class: "volver-taller tenue", href: "#/creador", texto: "← Taller" }),
+        h("a", { class: "volver-taller tenue", href: "#/creador", texto: "← Sistemas" }),
         h("h1", { texto: meta.titulo || s.idAbierto }),
         h("div", { class: "fila cabecera-sistema-meta" },
           h("code", { class: "tenue", texto: s.idAbierto }),
@@ -182,7 +182,7 @@ async function verOrigen() {
   s.verOrigen = verOrigen;
 
 async function pintarLista() {
-    // La MISMA lista que «Mis sistemas» (GET /api/mis-sistemas): catálogo local, borradores web, papelera y archivados.
+    // La MISMA lista que «Sistemas» (GET /api/mis-sistemas): catálogo local, borradores web, papelera y archivados.
     await s.catLocal(true);
     const mios = await obtener("/api/mis-sistemas");
     s.cache.mios = mios;
@@ -206,7 +206,7 @@ async function pintarLista() {
       await enviar("/api/mis-sistemas/archivar", { ids: [m.id], archivar: si });
       await s.pintarLista();
       const deshacer = async () => { await enviar("/api/mis-sistemas/archivar", { ids: [m.id], archivar: !si }); await s.pintarLista(); };
-      avisarConAccion(si ? `«${m.titulo}» archivado: ya no sale en el Taller (no se borró nada)` : `«${m.titulo}» de vuelta en el Taller`, "Deshacer", deshacer);
+      avisarConAccion(si ? `«${m.titulo}» archivado: ya no sale en Sistemas (no se borró nada)` : `«${m.titulo}» de vuelta en Sistemas`, "Deshacer", deshacer);
     };
     const restaurarDePapelera = async (m) => {
       await enviar("/api/mis-sistemas/restaurar", { entrada: m.entrada });
@@ -218,8 +218,8 @@ async function pintarLista() {
       { texto: m.estado === "web" ? "Abrir (traer para editar)" : "Abrir", icono: "editar", accion: () => s.abrir(m.id) },
       m.estado === "papelera" ? { texto: "Restaurar de la papelera", icono: "deshacer", accion: () => restaurarDePapelera(m).catch((e) => avisar(e.message, "mal")) } : null,
       m.archivado
-        ? { texto: "Volver al Taller", icono: "deshacer", accion: () => archivar(m, false).catch((e) => avisar(e.message, "mal")) }
-        : { texto: m.local ? "Archivar (ocultar del Taller)" : "Olvidar en el Taller (solo aquí)", icono: "lista",
+        ? { texto: "Volver a Sistemas", icono: "deshacer", accion: () => archivar(m, false).catch((e) => avisar(e.message, "mal")) }
+        : { texto: m.local ? "Archivar (ocultar de Sistemas)" : "Olvidar de Sistemas (solo aquí)", icono: "lista",
           accion: () => archivar(m, true).catch((e) => avisar(e.message, "mal")) },
       m.local ? "-" : null,
       m.local ? { texto: "Eliminar…", icono: "basura", peligro: true, accion: async () => {
@@ -269,7 +269,7 @@ async function pintarLista() {
       lista,
       h("div", { class: "fila separada" },
         cuantosArchivados ? h("label", { class: "fila tenue mostrar-archivados" }, conArchivados, ` Mostrar archivados y papelera (${cuantosArchivados})`) : h("span", {}),
-        h("a", { class: "tenue enlace-mis-sistemas", href: "#/mis-sistemas", texto: "Organizar en Mis sistemas →" })));
+        h("a", { class: "tenue enlace-mis-sistemas", href: "#/mis-sistemas", texto: "Organizar en Sistemas →" })));
   }
   s.pintarLista = pintarLista;
 

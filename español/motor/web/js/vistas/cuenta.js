@@ -1,4 +1,4 @@
-// Cuenta: hub de sesión, conexiones, herramienta y logs (ADR 0015).
+// Cuenta: hub de sesión, herramienta y logs (1.7.0: Agentes es sección propia del menú).
 
 import { h, cabecera, boton, icono } from "../ui.js";
 import { panelLogs } from "./logs-ui.js";
@@ -17,7 +17,7 @@ export async function vista(params, { ir }) {
   if (pestana === "logs") {
     const logs = panelLogs({ colapsable: false, titulo: "Logs del panel" });
     return h("div", {},
-      cabecera("Logs", "Registro del panel (API, uxyn, sync). No compite con el taller.",
+      cabecera("Logs", "Registro del panel (API, sync). Los agentes locales usan MCP, no el chat del kit.",
         boton("Volver a Cuenta", () => ir("cuenta"), { clase: "pequeno fantasma" })),
       logs.nodo);
   }
@@ -30,10 +30,10 @@ export async function vista(params, { ir }) {
   }
 
   return h("div", {},
-    cabecera("Cuenta", "Sesión, conexiones, sincronización y registro. Los logs viven aquí, no en el taller."),
+    cabecera("Cuenta", "Sesión, herramienta, borradores web y registro. Los agentes locales están en Agentes."),
     h("div", { class: "rejilla" },
       tarjetaCuenta("Herramienta y sesión", "herramienta", "Versión, actualizar, reparar y cerrar sesión.", () => ir("herramienta")),
-      tarjetaCuenta("Conexiones", "conexiones", "Cuenta web, IA local y suscripciones.", () => ir("conexiones")),
-      tarjetaCuenta("Borradores web", "subir", "Traer o subir borradores. También desde la barra de salida del Taller.", () => ir("cuenta", { pestana: "borradores" })),
-      tarjetaCuenta("Logs", "lista", "Eventos del panel, turnos de uxyn y errores.", () => ir("cuenta", { pestana: "logs" }))));
+      tarjetaCuenta("Agentes", "conexiones", "Conectar Claude, Cursor, Codex… y MCP.", () => ir("conexiones")),
+      tarjetaCuenta("Borradores web", "subir", "Traer o subir borradores sincronizados con la cuenta.", () => ir("cuenta", { pestana: "borradores" })),
+      tarjetaCuenta("Logs", "lista", "Eventos del panel y errores.", () => ir("cuenta", { pestana: "logs" }))));
 }

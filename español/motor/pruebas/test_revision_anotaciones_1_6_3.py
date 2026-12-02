@@ -90,7 +90,9 @@ class TestPantalla(unittest.TestCase):
         for texto in ('"Mejorar"', '"Añadir nota"', '"Resaltar"', "/api/creador/mejorar-fragmento", '"Pedir a uxyn que use mis notas"'):
             self.assertIn(texto, js)
         taller = (WEB / "js" / "vistas" / "creador-sistemas.js").read_text(encoding="utf-8")
-        self.assertIn('params.pedir === "notas"', taller)
+        # 1.7.0: el chat de uxyn ya no monta «pedir notas» en el kit; el enlace abre la web.
+        self.assertIn("uxyn está en la web", taller)
+        self.assertIn("app.uxyngraphar.com", taller)
 
 
 if __name__ == "__main__":

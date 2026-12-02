@@ -76,14 +76,13 @@ class PruebasAgente(unittest.TestCase):
         self.assertNotIn("progreso", llamadas[1][1])
         self.assertEqual(llamadas[1][1]["mensaje"], "crea uno")
 
-    def test_panel_pasa_el_progreso_al_turno(self):
-        import creador
+    def test_panel_agente_responde_uxyn_en_la_web(self):
         import rutas_panel
-        with mock.patch.object(agente, "turno", return_value={"respuesta": "ok"}) as turno, \
-                mock.patch.object(creador, "subir"):
+        with self.assertRaisesRegex(ValueError, "uxyn_en_la_web"):
             rutas_panel._agente_turno({"mensaje": "hola", "progreso": "turno-123456"})
-        self.assertEqual(turno.call_args.args[5], "turno-123456")
         self.assertIn("/api/agente/progreso", rutas_panel.GET)
+        with self.assertRaisesRegex(ValueError, "uxyn_en_la_web"):
+            rutas_panel.GET["/api/agente/info"]({})
 
     def test_turno_valida_entrada(self):
         with self.assertRaises(ValueError):
@@ -113,27 +112,12 @@ class PruebasAgente(unittest.TestCase):
 
 
 class PruebasPanelAgente(unittest.TestCase):
-    def test_un_sistema_nuevo_del_agente_se_trae_a_este_equipo(self):
-        import creador
+    def test_api_agente_del_panel_retirada(self):
         import rutas_panel
-        respuesta = {"conversacion": 4, "respuesta": "Creado", "borrador": "pagos", "propuestas": [1]}
-        with mock.patch.object(agente, "turno", return_value=dict(respuesta)) as turno, \
-                mock.patch.object(creador, "bajar", return_value={"accion": "nuevo"}) as bajar, \
-                mock.patch.object(creador, "subir") as subir:
-            r = rutas_panel._agente_turno({"mensaje": "crea", "adjuntos": [{"nombre": "a.md", "contenido": "x"}]})
-        subir.assert_not_called()
-        bajar.assert_called_once_with("pagos")
-        self.assertEqual(r["traido"], "pagos")
-        self.assertEqual(turno.call_args.args[4], [{"nombre": "a.md", "contenido": "x"}])
-
-    def test_con_sistema_abierto_no_se_vuelve_a_traer(self):
-        import creador
-        import rutas_panel
-        with mock.patch.object(agente, "turno", return_value={"borrador": "pagos"}), \
-                mock.patch.object(creador, "bajar") as bajar, mock.patch.object(creador, "subir"):
-            r = rutas_panel._agente_turno({"mensaje": "mejora", "id": "pagos"})
-        bajar.assert_not_called()
-        self.assertNotIn("traido", r)
+        with self.assertRaisesRegex(ValueError, "uxyn_en_la_web"):
+            rutas_panel._agente_turno({"mensaje": "crea", "adjuntos": [{"nombre": "a.md", "contenido": "x"}]})
+        with self.assertRaisesRegex(ValueError, "uxyn_en_la_web"):
+            rutas_panel._agente_decidir({"slug": "pagos", "propuesta": 1, "aceptar": []})
 
 
 if __name__ == "__main__":

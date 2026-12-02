@@ -20,37 +20,28 @@ export function instalar_agente(s) {
   const { } = s;
 
 function pintarInicio() {
-    const inicio = inicioConAgente({
-      cabecera: false,
-      alAntesDeCrear: async ({ idea, adjuntos }) => {
-        guardarOrigen("_nuevo", { idea, adjuntos });
-        proponiendo = true;
-      },
-      alDespuesDeCrear: async () => { proponiendo = false; },
-      alCrear: async (id, r) => {
-        moverOrigen("_nuevo", id);
-        s.cache.cat = null;
-        await s.catLocal(true);
-        s.abrir(id, r.conversacion);
-      },
-    });
     const alternativa = (ic, titulo, texto, accion) => h("button", { type: "button", class: "empezar-alternativa", onclick: accion },
       h("span", { class: "empezar-icono", "aria-hidden": "true" }, icono(ic)),
       h("span", { class: "empezar-alternativa-texto" }, h("b", { texto: titulo }), h("span", { class: "tenue", texto })));
+    const abrirWeb = () => {
+      const base = (typeof location !== "undefined" && location.origin) || "https://app.uxyngraphar.com";
+      try { window.open("https://app.uxyngraphar.com", "_blank", "noopener,noreferrer"); } catch { /* */ }
+      avisar("uxyn está en la web: abre app.uxyngraphar.com para crear con chat.");
+    };
     vaciar(s.zonaSistema,
       h("section", { class: "taller-empezar", "aria-label": "Nuevo sistema" },
-        h("div", { class: "tarjeta empezar-uxyn" },
+        h("div", { class: "tarjeta" },
           h("div", { class: "empezar-cabecera" },
             h("span", { class: "empezar-icono", "aria-hidden": "true" }, icono("creador")),
             h("div", {},
-              h("h2", { texto: "Cuéntale a uxyn qué deben seguir tus agentes" }),
-              h("p", { class: "tenue", texto: "Describe la idea o adjunta tu material. uxyn arma el sistema completo y te deja cada cambio para que lo aceptes." }))),
-          inicio.nodo),
-        h("div", { class: "empezar-otras" },
-          h("span", { class: "empezar-o tenue", texto: "o empieza tú" }),
-          alternativa("subirArchivo", "Subir tu material", "Un .zip, archivos o una carpeta con tus reglas actuales. No se pierde nada.", () => s.nuevoConAsistente("importar")),
-          alternativa("mas", "Empezar desde cero", "Pones nombre y tipo; sale el esqueleto completo para rellenar paso a paso.", () => s.nuevoConAsistente("esqueleto")),
-          h("button", { type: "button", class: "enlace tenue empezar-spec", texto: "¿Ya tienes la especificación JSON del generador?", onclick: () => s.nuevoConAsistente("spec") }))),
+              h("h2", { texto: "Crear un sistema de gobernanza" }),
+              h("p", { class: "tenue", texto: "Este kit está pensado para tus agentes locales (MCP). uxyn (chat) vive en la web." }))),
+          h("div", { class: "empezar-otras", style: "margin-top:12px" },
+            alternativa("conexiones", "Conectar un agente local", "Claude Code, Cursor, Codex… usan MCP e instrucciones en el repo.", () => s.ir("conexiones")),
+            alternativa("chat", "Crear con uxyn en la web", "El chat con IA está en app.uxyngraphar.com; luego traes el borrador aquí.", abrirWeb),
+            alternativa("subirArchivo", "Subir tu material", "Un .zip, archivos o una carpeta con tus reglas actuales.", () => s.nuevoConAsistente("importar")),
+            alternativa("mas", "Empezar desde cero", "Nombre y tipo; esqueleto completo para rellenar paso a paso.", () => s.nuevoConAsistente("esqueleto")),
+            h("button", { type: "button", class: "enlace tenue empezar-spec", texto: "¿Ya tienes la especificación JSON del generador?", onclick: () => s.nuevoConAsistente("spec") })))),
       h("section", { class: "taller-ruta-resumen", "aria-label": "Cómo se construye un sistema" },
         h("h2", { texto: "Así se construye un sistema" }),
         h("ol", { class: "ruta-resumen" }, PASOS.map((p, i) => h("li", {},
@@ -89,7 +80,7 @@ async function pintarSistema() {
       };
       vaciar(s.zonaCabecera,
         h("div", { class: "cabecera-sistema-titulo" },
-          h("a", { class: "volver-taller tenue", href: "#/creador", texto: "← Taller" }),
+          h("a", { class: "volver-taller tenue", href: "#/creador", texto: "← Sistemas" }),
           h("h1", { texto: s.idAbierto })),
         h("div", { class: "fila cabecera-sistema-acciones" }, s.interruptorAgente));
       vaciar(s.zonaSistema,
@@ -134,7 +125,7 @@ async function pintarSistema() {
     if (s.pagina && !s.pagina.isConnected) return;
     s.zonaRuta.hidden = false;
     vaciar(s.zonaSistema, s.zonaAhora, s.huecoSugerencias, s.zonaGuia, s.zonaTrabajo);
-    // «Abrir en el Taller» desde la estructura de Mis sistemas: entra en el paso de ese archivo y lo abre.
+    // «Abrir sistema» desde la estructura de Sistemas: entra en el paso de ese archivo y lo abre.
     const pedido = typeof s.params.archivo === "string" && s.params.archivo ? s.params.archivo : null;
     if (pedido) {
       pasoActual = pasoDeArchivo(pedido);
@@ -172,52 +163,15 @@ async function montarSugerencias() {
   s.montarSugerencias = montarSugerencias;
 
 async function montarChat() {
-    if (s.chatMontado || !s.vivo() || !s.idAbierto) return;
-    chatMontado = true;
-    if (!s.sugerenciasApi) await s.montarSugerencias();
-    chatNodo = await chatAgente(
-      () => (s.abierto ? { id: s.idAbierto, rutaActual: s.abierto.rutaActual, textarea: s.abierto.textarea, recargar: s.abierto.recargar } : null),
-      {
-        conversacionInicial: Number(s.params.conversacion) || null,
-        slugInicial: s.idAbierto || null,
-        sugerencias: s.sugerenciasApi,
-        alProponer: async () => {
-          proponiendo = false;
-          await s.pintarFranjas();
-        },
-        alEmpezarTurno: async () => {
-          proponiendo = true;
-          s.pintarAhora();
-        },
-        alTerminarTurno: async () => {
-          proponiendo = false;
-          if (s.abierto?.recargar) await s.abierto.recargar({ notificar: false });
-          await s.pintarFranjas();
-        },
-      });
-    chatApi = { pedir: s.pedirAUxyn };
-    const plegar = boton("", () => s.interruptorAgente.click(), { clase: "pequeno fantasma solo-icono", icono: "cerrar", titulo: "Ocultar uxyn" });
-    plegar.setAttribute("aria-label", "Ocultar uxyn");
-    vaciar(s.zonaAgente,
-      h("div", { class: "fila separada zona-agente-cabecera" }, h("h2", {}, icono("chat"), " uxyn"), plegar),
-      s.chatNodo);
-    // Desde «Revisar archivos»: «Pedir a uxyn que use mis notas» llega aquí y se lo pide una sola vez.
-    if (s.params.pedir === "notas" && !s.notasPedidas) {
-      notasPedidas = true;
-      try { history.replaceState(null, "", `#/creador?${new URLSearchParams({ id: s.idAbierto })}`); } catch { /* */ }
-      void s.chatNodo.usarNotas?.();
-    }
+    // 1.7.0: sin chat de uxyn en el kit.
+    s.chatMontado = false;
+    s.chatApi = null;
   }
   s.montarChat = montarChat;
 
 async function pintarAgente() {
     if (!s.idAbierto) return;
     await s.montarSugerencias();
-    if (s.zonas.agente) await s.montarChat();
-    else {
-      chatMontado = false;
-      chatApi = { pedir: s.pedirAUxyn };
-    }
   }
   s.pintarAgente = pintarAgente;
 }

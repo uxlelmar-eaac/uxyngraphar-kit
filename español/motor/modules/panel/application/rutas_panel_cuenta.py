@@ -191,47 +191,23 @@ def _conflicto(e) -> dict:
     return {"conflicto": True, "slug": e.slug, "revision_web": e.revision_web, "diferencias": e.diferencias}
 
 
+UXYN_EN_LA_WEB = (
+    "uxyn_en_la_web: el chat de uxyn ya no corre en el panel del kit (desde 1.7.0). "
+    "Ábrelo en https://app.uxyngraphar.com ; aquí conecta tu agente local en Agentes (MCP)."
+)
+
+
+def _uxyn_retirado(_d: dict | None = None) -> dict:
+    """Respuesta estable para clientes viejos que aún llaman /api/agente/*."""
+    raise ValueError(UXYN_EN_LA_WEB)
+
+
 def _agente_turno(d: dict) -> dict:
-    import agente
-    import creador
-    pid = d.get("id") or None
-    if pid and catalogo.base.tiene_manifiesto(catalogo.catalogo() / str(pid)):
-        # Solo si está en este equipo: un borrador que solo vive en la web se mejora allí directamente.
-        try:
-            creador.subir(str(pid))
-        except creador.Conflicto as e:
-            return _conflicto(e)
-    conversacion = d.get("conversacion")
-    r = agente.turno(_campo(d, "mensaje", str), _entero(d, "conversacion") if conversacion else None, pid,
-                     str(d.get("modelo") or ""), d.get("adjuntos") or None, d.get("progreso") or None)
-    nuevo = r.get("borrador") if isinstance(r, dict) else None
-    if nuevo and nuevo != pid:
-        # El agente creó un sistema nuevo: se trae a este equipo para que aparezca en «Mis sistemas».
-        try:
-            creador.bajar(str(nuevo))
-            r["traido"] = str(nuevo)
-        except creador.Conflicto as e:
-            r["conflicto_al_traer"] = _conflicto(e)
-        except Exception as e:  # noqa: BLE001 — el turno ya se hizo; se avisa sin perderlo
-            r["error_al_traer"] = str(e)
-    return r
+    return _uxyn_retirado(d)
 
 
 def _agente_decidir(d: dict) -> dict:
-    import agente
-    import creador
-    slug = _campo(d, "slug", str)
-    aceptar = [str(x) for x in d.get("aceptar") or []]
-    r = agente.decidir(slug, _entero(d, "propuesta"), aceptar, [str(x) for x in d.get("rechazar") or []],
-                       forzar=d.get("forzar") is True)
-    if r.get("desfasada"):
-        return r
-    if aceptar:
-        try:
-            creador.bajar(slug)
-        except creador.Conflicto as e:
-            return {**_conflicto(e), "propuesta": r}
-    return {"propuesta": r, "traido": bool(aceptar)}
+    return _uxyn_retirado(d)
 
 
 def _borrador_web(slug: str) -> dict:
