@@ -5,20 +5,18 @@ Cada sistema es un **entorno de trabajo completo** para un conjunto acotado de p
 su proceso por fases, sus skills, sus herramientas, su andamiaje y sus ejemplos, todo dentro de su carpeta.
 
 ```
-español/
-  motor/                  todo lo que instala, actualiza, configura y desinstala uxyngraphar
-    uxyngraphar.py        el único comando: panel, catálogo, instalar/actualizar/quitar, flujo, andamiar…
-    VERSION               versión de la herramienta
-    README.md  ESPECIFICACION.md  NOMENCLATURA.md  GUIA-DE-SISTEMAS.md  GENERADOR.md  GUIA-PARA-AGENTES.md  CHANGELOG.md
-    cli.py catalogo.py generador.py especificacion.py piezas.py entrada.py andamiaje.py nomenclatura.py repo.py generar.py …
-    panel.py rutas_panel.py proyectos.py flujos_guardados.py herramienta.py casa.py   servidor y API del panel
-    remoto.py fuentes.py artefacto.py   servidor de sistemas: buscar, traer (con caché), publicar; zip de cada sistema
-    web/                  la interfaz del panel (HTML, CSS y JS sin compilación)
-    distribucion/         instalador de una línea, accesos directos y publicación de releases
-    pruebas/              pruebas de todo lo anterior
-  sistemas-de-gobernanza/  el catálogo fuente: un sistema por carpeta (en el instalador solo va _base; los sistemas
-                           se publican en el servidor y se traen de ahí)
-    _base/                el protocolo: núcleo (sistema.json, README.md, SISTEMA.md), scripts/comun/ y piezas/<pieza>/ (semillas; no es un sistema)
+español/                  (mapa completo: ../README.md)
+  motor/                  herramienta: instala, actualiza, panel, catálogo…
+    uxyngraphar.py        comando único (panel, instalar, flujo, andamiar…)
+    VERSION · CHANGELOG.md · README.md · ARQUITECTURA.md
+    docs/                 ESPECIFICACION · NOMENCLATURA · guías · GENERADOR
+    fachadas/<área>/       fachadas públicas (import cli, catalogo, panel, …)
+    modules/              código por área (application / shared / integrations)
+    common/config/        nomenclatura.json · vocabulario.json
+    web/                  interfaz del panel (HTML, CSS, JS)
+    distribucion/         fachadas del instalador de una línea
+    pruebas/ · skills/
+  sistemas-de-gobernanza/ catálogo fuente (_base = protocolo; el resto se publica al servidor)
 ```
 
 ## De dónde salen los sistemas
@@ -48,8 +46,8 @@ web; `uxyngraphar sesion` dice con qué cuenta y `cerrar-sesion` lo desconecta) 
 
 ## El protocolo de sistemas
 
-`sistemas-de-gobernanza/_base/` rige **la estructura**, no el contenido (contrato completo en [`ESPECIFICACION.md`](ESPECIFICACION.md) §2;
-criterio de diseño en [`GUIA-DE-SISTEMAS.md`](GUIA-DE-SISTEMAS.md)):
+`sistemas-de-gobernanza/_base/` rige **la estructura**, no el contenido (contrato completo en [`ESPECIFICACION.md`](docs/ESPECIFICACION.md) §2;
+criterio de diseño en [`GUIA-DE-SISTEMAS.md`](docs/GUIA-DE-SISTEMAS.md)):
 
 - **Núcleo obligatorio:** `sistema.json` (con `alcance`: problemas que cubre y lo que deriva a otros sistemas), `README.md`
   (bloque de entrada generado + texto libre), `SISTEMA.md` (la descripción del sistema), `MEMORIAS.md` (qué conviene
@@ -57,9 +55,9 @@ criterio de diseño en [`GUIA-DE-SISTEMAS.md`](GUIA-DE-SISTEMAS.md)):
   decide una persona, generado desde `permisos` del manifiesto) más `scripts/comun/` (con `memorias.py` y `uxyn_permisos.py`).
 - **Memorias del proyecto:** viven en `uxyngraphar/trabajo/<id>/memorias/`. El agente las lee siempre al activar el
   sistema y solo propone nuevas; la persona las aprueba o archiva (`memorias.py aprobar|archivar --humano` o la pestaña
-  «Memorias» del panel). Contrato en [`ESPECIFICACION.md`](ESPECIFICACION.md) §2.3.
+  «Memorias» del panel). Contrato en [`ESPECIFICACION.md`](docs/ESPECIFICACION.md) §2.3.
 - **Límites y permisos:** el agente no ejecuta las acciones de «Solo una persona» ni toca las rutas protegidas o fuera de
-  la IA; los scripts propios lo imponen con `uxyn_permisos.exigir`. Contrato en [`ESPECIFICACION.md`](ESPECIFICACION.md) §2.4.
+  la IA; los scripts propios lo imponen con `uxyn_permisos.exigir`. Contrato en [`ESPECIFICACION.md`](docs/ESPECIFICACION.md) §2.4.
 - **Piezas estándar opcionales**, con forma fija y declaradas en `piezas`: `proceso` (`proceso/<fase>.md`),
   `skills` (`skills/<nombre>/SKILL.md`), `componentes`, `herramientas`, `andamiaje`, `plantillas`, `referencia`, `ejemplos`,
   `pruebas` y `cambios` (`CHANGELOG.md`).
@@ -71,7 +69,7 @@ una pieza es un comando; quitar un sistema es borrar su carpeta.
 
 Cada sistema lleva todo lo que necesita para funcionar y verificarse: copiar su carpeta a otro `uxyngraphar/sistemas-de-gobernanza/` basta.
 Las skills viven solo dentro del sistema (el agente las lee desde ahí; nada se copia a `.cursor/` ni `.claude/`).
-Los nombres siguen [`NOMENCLATURA.md`](NOMENCLATURA.md); `validar` y `crear` la comprueban.
+Los nombres siguen [`NOMENCLATURA.md`](docs/NOMENCLATURA.md); `validar` y `crear` la comprueban.
 El sistema de referencia es `arquitectura-monolitica-por-capas` (en el servidor: `uxyngraphar info arquitectura-monolitica-por-capas`), que usa todas las piezas.
 
 ## En un repo
@@ -178,9 +176,9 @@ python3 motor/uxyngraphar.py completado bash >> ~/.bashrc        # autocompletad
 python3 -m unittest discover -s motor/pruebas -t motor/pruebas
 ```
 
-Crear o cambiar un sistema (o desde la pestaña Catálogo del panel). El generador ([`GENERADOR.md`](GENERADOR.md)) crea un
+Crear o cambiar un sistema (o desde la pestaña Catálogo del panel). El generador ([`GENERADOR.md`](docs/GENERADOR.md)) crea un
 sistema completo desde una especificación JSON o guía su creación paso a paso; los agentes de IA siguen
-[`GUIA-PARA-AGENTES.md`](GUIA-PARA-AGENTES.md):
+[`GUIA-PARA-AGENTES.md`](docs/GUIA-PARA-AGENTES.md):
 
 ```bash
 python3 motor/uxyngraphar.py generar plantilla --id contratos-de-pago > spec.json   # especificación de partida

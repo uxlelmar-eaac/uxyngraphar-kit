@@ -26,7 +26,8 @@ import tempfile
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]   # versiones/X.Y.Z/motor/ (instalada) o español/motor/ (repositorio)
-sys.path[:0] = [str(RAIZ), str(RAIZ / "distribucion")]
+sys.path[:0] = [str(RAIZ)]
+import path_motor  # noqa: E402,F401 — fachadas/<área> + distribucion
 
 import arranque as ar  # noqa: E402
 import casa  # noqa: E402

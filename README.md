@@ -4,9 +4,9 @@ Catálogo de **sistemas especializados** humano–IA (portátiles e inmutables) 
 
 Cada sistema es un entorno de trabajo completo para un conjunto acotado de problemas: qué resuelve y qué no, límites, proceso por fases, skills, herramientas, andamiaje y ejemplos, todo en su carpeta. Una base común (`sistemas-de-gobernanza/_base/`) es el protocolo que rige la estructura de todos sin limitar su contenido.
 
-Dos numeraciones: la **herramienta** sigue semver (`español/motor/VERSION`, la de las releases) y el **protocolo de sistemas** va por su versión 1 ([`ESPECIFICACION.md`](./español/motor/ESPECIFICACION.md)), que solo cambia si un sistema válido deja de serlo.
+Dos numeraciones: la **herramienta** sigue semver (`español/motor/VERSION`, la de las releases) y el **protocolo de sistemas** va por su versión 1 ([`ESPECIFICACION.md`](./español/motor/docs/ESPECIFICACION.md)), que solo cambia si un sistema válido deja de serlo.
 
-Todo está en **`español/`**: el catálogo en `sistemas-de-gobernanza/` (cada sistema independiente) y todo lo demás en [`motor/`](./español/motor/README.md), con el contrato en [`ESPECIFICACION.md`](./español/motor/ESPECIFICACION.md) y el criterio de diseño en [`GUIA-DE-SISTEMAS.md`](./español/motor/GUIA-DE-SISTEMAS.md).
+Todo está en **`español/`**: el catálogo en `sistemas-de-gobernanza/` (cada sistema independiente) y todo lo demás en [`motor/`](./español/motor/README.md), con el contrato en [`ESPECIFICACION.md`](./español/motor/docs/ESPECIFICACION.md) y el criterio de diseño en [`GUIA-DE-SISTEMAS.md`](./español/motor/docs/GUIA-DE-SISTEMAS.md).
 
 ```bash
 # Linux / macOS
@@ -67,7 +67,7 @@ Al desinstalar, el trabajo de cada proyecto (`uxyngraphar/trabajo/`) se conserva
 
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): pruebas, estilo, versiones y cómo se publica.
 - [`español/motor/ARQUITECTURA.md`](./español/motor/ARQUITECTURA.md): módulos del motor y ciclo de vida de una transacción.
-- [`español/motor/SOLUCION-DE-PROBLEMAS.md`](./español/motor/SOLUCION-DE-PROBLEMAS.md): certificados, proxy, Windows, candados, `reparar`, `deshacer` y `diagnostico`.
+- [`español/motor/docs/SOLUCION-DE-PROBLEMAS.md`](./español/motor/docs/SOLUCION-DE-PROBLEMAS.md): certificados, proxy, Windows, candados, `reparar`, `deshacer` y `diagnostico`.
 - [`decisiones/`](./decisiones/README.md): las decisiones de diseño del kit (ADR).
 
 ## Licencia

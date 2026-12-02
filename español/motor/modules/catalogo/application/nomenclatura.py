@@ -11,7 +11,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-NORMA = json.loads((Path(__file__).resolve().parents[3] / "nomenclatura.json").read_text(encoding="utf-8"))
+NORMA = json.loads((Path(__file__).resolve().parents[3] / "common" / "config" / "nomenclatura.json").read_text(encoding="utf-8"))
 ID = re.compile(r"^[a-z]+(?:-[a-z]+){1,4}$")
 MAX_ID = 40
 MAX_DESCRIPCION = 300

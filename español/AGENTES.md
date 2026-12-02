@@ -4,7 +4,7 @@ Esta carpeta contiene el **motor** (`motor/`) y el **catálogo fuente** (`sistem
 
 ## Catálogo y motor (fuente)
 
-- **Crear un sistema:** sigue [`motor/GUIA-PARA-AGENTES.md`](motor/GUIA-PARA-AGENTES.md) y usa siempre el generador
+- **Crear un sistema:** sigue [`motor/docs/GUIA-PARA-AGENTES.md`](motor/docs/GUIA-PARA-AGENTES.md) y usa siempre el generador
   (`python3 motor/uxyngraphar.py generar …` o `crear`); nunca copies `sistemas-de-gobernanza/_base/` ni otro sistema a mano.
 - **Cambiar un sistema:** edita solo `sistemas-de-gobernanza/<id>/`; tras tocar `sistema.json`, `python3 motor/uxyngraphar.py indice-sistema <id>`.
   Cierra con `python3 motor/uxyngraphar.py generar pendientes <id> --json` en «listo», su `CHANGELOG.md` y su versión.
@@ -12,8 +12,8 @@ Esta carpeta contiene el **motor** (`motor/`) y el **catálogo fuente** (`sistem
 - **Antes de terminar:** `python3 motor/uxyngraphar.py validar --json` sin errores y, si tocaste el motor,
   `python3 -m unittest discover -s motor/pruebas -t motor/pruebas` (o `./probar` desde `español/`).
 - **`sistemas-de-gobernanza/_base/`** es el protocolo del que nacen los sistemas, no un sistema: cambiarlo cambia todos los sistemas nuevos.
-- Las normas: [`motor/ESPECIFICACION.md`](motor/ESPECIFICACION.md), [`motor/NOMENCLATURA.md`](motor/NOMENCLATURA.md),
-  [`motor/GUIA-DE-SISTEMAS.md`](motor/GUIA-DE-SISTEMAS.md) y [`motor/GENERADOR.md`](motor/GENERADOR.md).
+- Las normas: [`motor/docs/ESPECIFICACION.md`](motor/docs/ESPECIFICACION.md), [`motor/docs/NOMENCLATURA.md`](motor/docs/NOMENCLATURA.md),
+  [`motor/docs/GUIA-DE-SISTEMAS.md`](motor/docs/GUIA-DE-SISTEMAS.md) y [`motor/docs/GENERADOR.md`](motor/docs/GENERADOR.md).
 
 ## Gobernanza instalada en el repo
 

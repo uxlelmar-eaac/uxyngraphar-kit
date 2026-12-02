@@ -21,10 +21,10 @@ Opcional, como en CI (`.github/workflows/pruebas.yml`): `ruff check español/mot
 ## Estilo
 
 - Solo biblioteca estándar en tiempo de ejecución. Las herramientas de desarrollo (ruff, mypy, coverage) se usan solo en CI.
-- Nombres en español según [`NOMENCLATURA.md`](español/motor/NOMENCLATURA.md); la estructura de los sistemas según [`ESPECIFICACION.md`](español/motor/ESPECIFICACION.md).
+- Nombres en español según [`NOMENCLATURA.md`](español/motor/docs/NOMENCLATURA.md); la estructura de los sistemas según [`ESPECIFICACION.md`](español/motor/docs/ESPECIFICACION.md).
 - Cada corrección lleva una prueba que reproduce el fallo; cada función pública, un docstring que diga qué hace.
 - Las excepciones al linter van con `noqa` y un motivo.
-- Un sistema se crea con el generador (`crear` o `generar desde`), nunca copiando otro a mano. Ver [`GUIA-PARA-AGENTES.md`](español/motor/GUIA-PARA-AGENTES.md).
+- Un sistema se crea con el generador (`crear` o `generar desde`), nunca copiando otro a mano. Ver [`GUIA-PARA-AGENTES.md`](español/motor/docs/GUIA-PARA-AGENTES.md).
 
 ## Commits
 

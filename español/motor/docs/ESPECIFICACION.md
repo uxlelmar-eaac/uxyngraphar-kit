@@ -2,7 +2,7 @@
 
 Esta es la versión 1 del **protocolo** de sistemas de gobernanza (manifiesto `manifiesto_formato` 1, `FLUJO.json` formato 1). Su núcleo obligatorio incluye las **memorias** (`MEMORIAS.md` y `scripts/comun/memorias.py`) y los **límites y permisos** (`LIMITES.md`, `PERMISOS.md` y el campo `permisos`). Es independiente de la versión de la **herramienta** (`motor/VERSION`, hoy 1.x): la herramienta puede publicar versiones nuevas sin cambiar el protocolo, y el protocolo solo cambia de versión cuando un sistema o un `FLUJO.json` válidos dejan de serlo.
 
-Validadores: [`especificacion.py`](especificacion.py) (sistema y flujo), [`piezas.py`](piezas.py) (una función por pieza estándar) y [`sistemas-de-gobernanza/_base/scripts/comun/uxyn_base.py`](../sistemas-de-gobernanza/_base/scripts/comun/uxyn_base.py) (manifiesto e integridad; cada sistema lleva su propia copia en `scripts/comun/`).
+Validadores: [`especificacion.py`](../fachadas/catalogo/especificacion.py) (sistema y flujo), [`piezas.py`](../fachadas/catalogo/piezas.py) (una función por pieza estándar) y [`sistemas-de-gobernanza/_base/scripts/comun/uxyn_base.py`](../../sistemas-de-gobernanza/_base/scripts/comun/uxyn_base.py) (manifiesto e integridad; cada sistema lleva su propia copia en `scripts/comun/`).
 
 ## 1. Estructura en un repo
 
@@ -281,7 +281,7 @@ Sin sistemas instalados no queda ninguna regla propia.
 
 ## 7. Nomenclatura
 
-Los nombres de los sistemas del kit (ids, títulos, familia, tipos, prefijos de 3 letras únicos, status, frases de activación, scripts y archivos) siguen `motor/NOMENCLATURA.md`, con vocabulario y excepciones en `motor/nomenclatura.json`. `validar` y `crear` la comprueban; `uxyngraphar nomenclatura` lista los status heredados pendientes de pasar al vocabulario. La norma es del kit: no se aplica a los proyectos donde se instalan los sistemas.
+Los nombres de los sistemas del kit (ids, títulos, familia, tipos, prefijos de 3 letras únicos, status, frases de activación, scripts y archivos) siguen `motor/docs/NOMENCLATURA.md`, con vocabulario y excepciones en `motor/common/config/nomenclatura.json`. `validar` y `crear` la comprueban; `uxyngraphar nomenclatura` lista los status heredados pendientes de pasar al vocabulario. La norma es del kit: no se aplica a los proyectos donde se instalan los sistemas.
 
 ## 8. Versionado
 

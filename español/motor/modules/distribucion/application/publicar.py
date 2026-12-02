@@ -52,6 +52,7 @@ def comprobar_version(etiqueta: str) -> str:
 
 def comprobar_catalogo() -> None:
     sys.path.insert(0, str(MOTOR))
+    import path_motor  # noqa: F401
     import catalogo
     malos = {m["id"]: m["errores"] for m in catalogo.listar() if m["errores"]}
     if malos:
@@ -131,6 +132,7 @@ def sha256(ruta: Path) -> str:
 def construir_artefactos(destino: Path) -> list[Path]:
     """Artefacto zip de cada sistema del catálogo (para subirlos con «uxyngraphar publicar» o desde el panel ROOT)."""
     sys.path.insert(0, str(MOTOR))
+    import path_motor  # noqa: F401
     import json
 
     import artefacto

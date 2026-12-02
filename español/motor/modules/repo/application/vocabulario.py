@@ -19,7 +19,7 @@ import transaccion
 import uxyn_fichas as fichas  # scripts/comun/ de sistemas-de-gobernanza/_base: lo pone en sys.path especificacion
 
 base = esp.base
-TABLA = Path(__file__).resolve().parents[3] / "vocabulario.json"
+TABLA = Path(__file__).resolve().parents[3] / "common" / "config" / "vocabulario.json"
 
 
 def migraciones() -> dict[str, dict[str, str]]:

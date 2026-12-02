@@ -90,11 +90,11 @@ y piezas recomendadas para la familia que faltan.
 - `siguiente`: una sola acción concreta, por prioridad: marcadores del núcleo, errores, otros marcadores, piezas
   recomendadas, avisos y, al final, cerrar (CHANGELOG, versión y pruebas).
 
-La secuencia de comandos, como skill para quien crea sistemas: [`skills/crear-sistema/SKILL.md`](skills/crear-sistema/SKILL.md).
+La secuencia de comandos, como skill para quien crea sistemas: [`skills/crear-sistema/SKILL.md`](../skills/crear-sistema/SKILL.md).
 
 ## Creador
 
-El Creador web y el Creador local usan este mismo generador ([ADR 0013](../../decisiones/0013-creador-local-e-ia.md)).
+El Creador web y el Creador local usan este mismo generador ([ADR 0013](../../../decisiones/0013-creador-local-e-ia.md)).
 
 - **Puente del servidor.** El backend escribe el borrador en una carpeta temporal y llama al kit:
   `creador validar --dir D --json` (errores, avisos, marcadores y «siguiente»), `creador nuevo --dir D --id … --titulo …`

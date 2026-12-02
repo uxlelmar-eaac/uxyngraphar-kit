@@ -9,7 +9,7 @@ Mezclar status en inglés (`pending`, `approved`, `done`) con sinónimos en espa
 
 ## Decisión
 
-Los status siguen el vocabulario de [`NOMENCLATURA.md`](../español/motor/NOMENCLATURA.md) §4: español, kebab-case y con concordancia de género con el tipo de ficha. Las excepciones de dominio se declaran en `nomenclatura.json` y solo se amplían con una decisión de la persona. Las fichas de un proyecto con status en otro vocabulario se pasan con `uxyngraphar nomenclatura migrar` según `vocabulario.json`.
+Los status siguen el vocabulario de [`NOMENCLATURA.md`](../español/motor/docs/NOMENCLATURA.md) §4: español, kebab-case y con concordancia de género con el tipo de ficha. Las excepciones de dominio se declaran en `nomenclatura.json` y solo se amplían con una decisión de la persona. Las fichas de un proyecto con status en otro vocabulario se pasan con `uxyngraphar nomenclatura migrar` según `vocabulario.json`.
 
 ## Consecuencias
 

@@ -2,7 +2,7 @@
 
 Norma **propia del kit uxyngraphar**: rige solo lo que pertenece al kit (ids, títulos, familia, prefijos y status de fichas, frases de activación, scripts y archivos de los sistemas del catálogo). No se aplica al código, las carpetas ni los nombres de los proyectos donde se instalan los sistemas; eso es cosa de sistemas como `calidad-de-codigo` o `idiomas-del-codigo`.
 
-- Vocabulario y excepciones: `motor/nomenclatura.json`.
+- Vocabulario y excepciones: `motor/common/config/nomenclatura.json`.
 - Comprobación: `motor/nomenclatura.py`. La ejecutan `uxyngraphar validar` (errores con prefijo `nomenclatura:`), `uxyngraphar crear` (rechaza nombres que no cumplen) y el panel.
 - Pendientes heredados: `uxyngraphar nomenclatura`.
 
@@ -65,7 +65,7 @@ Complementarios con significado propio: `pendiente` (por decidir o por hacer), `
 
 Excepciones de dominio (declaradas en `nomenclatura.json`, no se amplían sin decisión de la persona): `aceptada` en ADR (estándar de la industria) y `borrador` en manuales y páginas de aterrizaje.
 
-**Status heredados**: hoy ningún sistema del catálogo los tiene. La tabla de equivalencias (status en inglés y sinónimos) de cada sistema está en [`vocabulario.json`](vocabulario.json), y las fichas de un proyecto que los usen se pasan con `uxyngraphar nomenclatura migrar --repo <ruta>` (simula; `--aplicar` las reescribe y las cambia de carpeta si hace falta, con respaldo y vuelta atrás). El mecanismo sigue en `nomenclatura.json` → `status.heredados` para una transición futura: un status declarado ahí no da error, se lista con `uxyngraphar nomenclatura` y, si el sistema deja de usarlo, `validar` exige quitarlo. Ningún sistema nuevo puede declararlos. La revisión cubre los status de `estados` y de `status_validos`.
+**Status heredados**: hoy ningún sistema del catálogo los tiene. La tabla de equivalencias (status en inglés y sinónimos) de cada sistema está en [`vocabulario.json`](../common/config/vocabulario.json), y las fichas de un proyecto que los usen se pasan con `uxyngraphar nomenclatura migrar --repo <ruta>` (simula; `--aplicar` las reescribe y las cambia de carpeta si hace falta, con respaldo y vuelta atrás). El mecanismo sigue en `nomenclatura.json` → `status.heredados` para una transición futura: un status declarado ahí no da error, se lista con `uxyngraphar nomenclatura` y, si el sistema deja de usarlo, `validar` exige quitarlo. Ningún sistema nuevo puede declararlos. La revisión cubre los status de `estados` y de `status_validos`.
 
 ## 5. Frases de activación
 

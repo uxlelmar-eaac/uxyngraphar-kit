@@ -6,8 +6,8 @@ description: Crea un sistema de gobernanza nuevo en el catálogo del kit con el 
 # Crear un sistema
 
 Skill para quien crea sistemas en el repositorio del kit (personas y agentes). El proceso completo, con sus límites y
-cuándo preguntar, está en [`GUIA-PARA-AGENTES.md`](../../GUIA-PARA-AGENTES.md); el formato de la especificación, en
-[`GENERADOR.md`](../../GENERADOR.md). Aquí está la secuencia de comandos. `$U` es `python3 motor/uxyngraphar.py` desde `español/`.
+cuándo preguntar, está en [`GUIA-PARA-AGENTES.md`](../../docs/GUIA-PARA-AGENTES.md); el formato de la especificación, en
+[`GENERADOR.md`](../../docs/GENERADOR.md). Aquí está la secuencia de comandos. `$U` es `python3 motor/uxyngraphar.py` desde `español/`.
 
 ## Cuándo usarla
 

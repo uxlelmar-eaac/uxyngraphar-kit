@@ -1,10 +1,21 @@
 # Arquitectura del motor
 
-Cómo se organiza el código de `motor/` y qué pasa cuando se cambia un proyecto. Para el contrato de los sistemas, ver [`ESPECIFICACION.md`](ESPECIFICACION.md).
+Cómo se organiza el código de `motor/` y qué pasa cuando se cambia un proyecto. Para el contrato de los sistemas, ver [`ESPECIFICACION.md`](docs/ESPECIFICACION.md).
 
 ## Organización (FLUJO / capas)
 
-Desde 2026-12-02 el código de negocio vive en `modules/<área>/{application,shared,integrations}/` (`cli`, `panel`, `catalogo`, `repo`, `equipo`, `distribucion`). El común global está en `common/{config,infra,lib}/`. Los `.py` de la raíz de `motor/` (y `distribucion/*.py`) son **fachadas** que reexportan la API plana. `web/` es la presentación del panel. Detalle: `uxyngraphar/trabajo/arquitectura-monolitica-por-capas/ARQUITECTURA.md`.
+```text
+motor/
+  uxyngraphar.py · path_motor.py   entrada CLI + sys.path de la API plana
+  fachadas/<área>/*.py             reexportan modules/… (import catalogo, panel, …)
+  distribucion/*.py                fachadas del instalador (arranque, accesos, …)
+  modules/<área>/…                 código: cli, panel, catalogo, repo, equipo, distribucion
+  common/config/                   nomenclatura.json · vocabulario.json
+  docs/                            normas y guías
+  web/ · pruebas/ · skills/
+```
+
+El código de negocio vive en `modules/<área>/{application,shared,integrations}/`. Las **fachadas** están en `fachadas/<área>/` (y `distribucion/`); `path_motor` las pone en `sys.path` para conservar `import <nombre>`. `web/` es la presentación del panel. Detalle: `uxyngraphar/trabajo/arquitectura-monolitica-por-capas/ARQUITECTURA.md`.
 
 ## Módulos (lógicos / fachadas)
 

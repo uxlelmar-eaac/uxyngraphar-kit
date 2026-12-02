@@ -9,7 +9,7 @@ Lo primero, casi siempre: `uxyngraphar diagnostico` (añade `--anonimizar` si lo
 - **Windows: `py` no existe.** Usa `python` en su lugar, o instala Python desde python.org marcando «py launcher». La línea `irm … | py -` no ejecuta ningún script de PowerShell, así que la política de ejecución no la bloquea.
 - **Windows: el comando `uxyngraphar` no se encuentra.** Abre una terminal nueva (el PATH se lee al abrirla) o, desde el panel, «Herramienta y ajustes» > añadir el comando al PATH.
 - **«Hay otra instalación de uxyngraphar en curso».** Espera a que termine. Si no hay ninguna, el candado se considera abandonado a los 15 minutos; también puedes borrar el archivo `.instalando` que indica el mensaje.
-- **Aviso de procedencia.** Sin la CLI de GitHub (`gh`) con sesión, el instalador solo comprueba la huella SHA256 y lo dice. Para comprobar también la procedencia, ver [`SECURITY.md`](../../SECURITY.md).
+- **Aviso de procedencia.** Sin la CLI de GitHub (`gh`) con sesión, el instalador solo comprueba la huella SHA256 y lo dice. Para comprobar también la procedencia, ver [`SECURITY.md`](../../../SECURITY.md).
 
 ## Proyectos
 
