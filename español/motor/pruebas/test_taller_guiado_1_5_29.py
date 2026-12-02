@@ -42,7 +42,7 @@ class TestRutaGuiada(unittest.TestCase):
                          ["proposito", "reglas", "piezas", "probar", "entregar"])
 
     def test_cada_archivo_en_su_paso(self):
-        r = self.node("console.log(JSON.stringify(['sistema.uxyn.json', 'readme.uxyn.md', 'limites.uxyn.md', 'permisos.uxyn.md', 'prompts/agente.md']"
+        r = self.node("console.log(JSON.stringify(['sistema.uxyn.json', 'readme.uxyn.md', 'limites.uxyn.md', 'permisos.uxyn.md', 'prompts/agente.uxyn.md']"
                       ".map(m.pasoDeArchivo)));")
         self.assertEqual(r, ["proposito", "proposito", "reglas", "reglas", "piezas"])
 

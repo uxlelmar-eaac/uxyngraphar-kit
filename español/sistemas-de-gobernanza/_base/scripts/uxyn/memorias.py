@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Memorias del proyecto para este sistema (en .uxyngraphar/trabajo/<id>/memorias/).
 
-  python3 scripts/comun/memorias.py listar [--vigentes | --status <status>] [--json]
-  python3 scripts/comun/memorias.py ver <id>
-  python3 scripts/comun/memorias.py nueva --slug <slug> --titulo "…" [--texto "…"] [--motivo "…"] [--fuente "…"]
+  python3 scripts/uxyn/memorias.py listar [--vigentes | --status <status>] [--json]
+  python3 scripts/uxyn/memorias.py ver <id>
+  python3 scripts/uxyn/memorias.py nueva --slug <slug> --titulo "…" [--texto "…"] [--motivo "…"] [--fuente "…"]
                                          [--valida-hasta AAAA-MM-DD] [--humano]
-  python3 scripts/comun/memorias.py aprobar <id> --humano
-  python3 scripts/comun/memorias.py archivar <id> --humano
+  python3 scripts/uxyn/memorias.py aprobar <id> --humano
+  python3 scripts/uxyn/memorias.py archivar <id> --humano
 
 El agente crea memorias «propuesta»; solo una persona las aprueba («vigente») o archiva. Las que crea una persona con
 --humano nacen vigentes. --humano solo vale para una persona: terminal interactiva o UXYNGRAPHAR_HUMANO=1.

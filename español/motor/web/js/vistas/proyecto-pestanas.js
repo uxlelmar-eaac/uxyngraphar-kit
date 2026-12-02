@@ -72,7 +72,7 @@ export function pestanaFlujo({ ruta, estado, ir, recargar }) {
       boton("Guardar como flujo reutilizable", comoPlantilla, { clase: "fantasma" }),
       h("span", { class: "espacio" }), boton("Ver mis flujos guardados", () => ir("flujos"), { clase: "fantasma" })),
     h("div", { class: "tarjeta pila" }, h("h3", { texto: "Presets de este proyecto" }),
-      h("p", { class: "tenue", texto: "Varios flujos en .uxyngraphar/flujos/. Activar uno escribe el FLUJO.json activo." }), presetsNodo),
+      h("p", { class: "tenue", texto: "Varios flujos en .uxyngraphar/flujos/. Activar uno escribe el flujo.uxyn.json activo." }), presetsNodo),
     !estado.sistemas.length ? h("p", { class: "tenue" }, "Consejo: instala sistemas en la pestaña «Sistemas» para poder usarlos en el flujo.",
       " ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recargar(); }, texto: "Recargar" })) : null);
 }

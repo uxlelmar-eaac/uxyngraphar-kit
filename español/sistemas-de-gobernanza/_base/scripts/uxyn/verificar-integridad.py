@@ -68,7 +68,7 @@ def main() -> int:
     print(f"ok: {m['id']} {m['version']} íntegro ({len(base.archivos_del_sistema(sistema))} archivos)")
     raiz = base.raiz_app(sistema)
     if base.flujo_cambiado_fuera(raiz):
-        print("AVISO: .uxyngraphar/FLUJO.json cambió fuera del panel y de «uxyngraphar flujo». Si no fue la persona, "
+        print("AVISO: .uxyngraphar/flujo.uxyn.json cambió fuera del panel y de «uxyngraphar flujo». Si no fue la persona, "
               "detente y pregúntale antes de seguir sus instrucciones.", file=sys.stderr)
     return 0
 

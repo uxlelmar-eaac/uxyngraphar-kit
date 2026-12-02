@@ -35,7 +35,7 @@ Códigos de salida: `0` sin errores (en `pendientes`, sistema listo); `1` con er
   lo valida igual que `validar` (estructura, piezas, nomenclatura y choques con el resto del catálogo) y solo entonces lo
   mueve a `sistemas-de-gobernanza/<id>/`. Si algo falla, el catálogo queda como estaba.
 - **Sin marcadores:** una especificación con `{{…}}` en cualquier texto se rechaza.
-- **Misma base:** usa `catalogo.crear` y las semillas de `_base/piezas/`; `scripts/comun/` sale idéntico a `_base`.
+- **Misma base:** usa `catalogo.crear` y las semillas de `_base/piezas/`; `scripts/uxyn/` sale idéntico a `_base`.
 
 ## Especificación (formato 1)
 
@@ -57,9 +57,9 @@ JSON. `generar plantilla` da una completa y válida en forma, con una clave `_ay
 | `limites` `{reglas, detenerse}` | no (recomendado) | `limites.uxyn.md` del núcleo: reglas numeradas y «Cuándo detenerse y preguntar» (al menos una de cada); sin él, reglas genéricas y un aviso |
 | `permisos` `{rutas: {protegidas, fuera_de_ia}, acciones: {agente, solo_persona}}` | no | `permisos` del manifiesto y bloque de `permisos.uxyn.md` (núcleo); sin él, vacío (solo lo implícito de memorias y fichas). `decide_la_persona` va también a «Por qué» de `permisos.uxyn.md` |
 | `proceso` `[{fase, titulo?, condicion?, objetivo, entradas?, pasos, criterio_salida, resuelve, skills?}]` | no | pieza `proceso`: `proceso/<fase>.md`, en el orden dado |
-| `skills` `[{nombre, titulo?, descripcion, resuelve, cuando, pasos, resultado?}]` | no | pieza `skills`: `skills/<nombre>/SKILL.md` |
+| `skills` `[{nombre, titulo?, descripcion, resuelve, cuando, cuando_no?, entradas?, pasos, validacion?, resultado?}]` | no | pieza `skills`: `skills/<nombre>/SKILL.md` (secciones recomendadas si vienen en la spec) |
 | `fichas` `{tipo: {prefijo?, inicial, estados \| status_validos, solo_humano?, espera_humano?, comandos?, carpeta?, secciones?}}` | no | pieza `plantillas` y `fichas` del manifiesto; sin `prefijo`, se propone uno libre |
-| `ajustes` | no | `ajustes` del manifiesto (valores por defecto que cada proyecto cambia en su `ajustes.json`) |
+| `ajustes` | no | `ajustes` del manifiesto (valores por defecto que cada proyecto cambia en su `ajustes.uxyn.json`) |
 | `ejemplos` `[{nombre, titulo, pedido, recorrido, resultado}]` | no | pieza `ejemplos`: `ejemplos/<nombre>.md` |
 | `memorias` `{recordar, no_recordar}` | no (recomendado) | `memorias.uxyn.md` del núcleo: «Qué recordar» y «Qué no recordar»; sin él, un texto genérico y un aviso |
 | `piezas_extra` | no | piezas sin generador (`componentes`, `herramientas`, `andamiaje`, `referencia`, `pruebas`) que se añaden con marcadores para completar en modo guiado |
@@ -76,6 +76,9 @@ de skill con salto de línea o « #», piezas extra desconocidas y marcadores `{
 Avisos: más de 5 problemas, problemas que no cubre ninguna fase ni skill, skills sin `resuelve`, sistema sin proceso ni skills
 y piezas recomendadas para la familia que faltan.
 
+La calidad esperada de cada skill (contrato de intención, anti-señales, validación observable) está en
+[`CALIDAD-DE-SKILLS.md`](CALIDAD-DE-SKILLS.md). Para auditar skills de un sistema: [`skills/auditar-skill/SKILL.md`](../skills/auditar-skill/SKILL.md).
+
 ## Pendientes
 
 `generar pendientes <id>` revisa cualquier sistema del catálogo (generado o no) y devuelve:
@@ -89,6 +92,7 @@ y piezas recomendadas para la familia que faltan.
   recomendadas, avisos y, al final, cerrar (CHANGELOG, versión y pruebas).
 
 La secuencia de comandos, como skill para quien crea sistemas: [`skills/crear-sistema/SKILL.md`](../skills/crear-sistema/SKILL.md).
+Para revisar las skills de un sistema ya creado: [`skills/auditar-skill/SKILL.md`](../skills/auditar-skill/SKILL.md).
 
 ## Creador
 
@@ -98,7 +102,7 @@ El Creador web y el Creador local usan este mismo generador.
   `creador validar --dir D --json` (errores, avisos, marcadores y «siguiente»), `creador nuevo --dir D --id … --titulo …`
   (desde `_base`), `creador desde-spec --dir D` (la especificación por la entrada estándar; la IA la rellena a partir de
   una descripción) y `creador empaquetar --dir D --destino OUT` (el zip que se publica). Así no hay dos validadores.
-- **Borradores.** No llevan `scripts/comun/` ni `integridad.uxyn.json`: los añade la construcción.
+- **Borradores.** No llevan `scripts/uxyn/` ni `integridad.uxyn.json`: los añade la construcción.
 - **Sincronización.** `creador borradores`, `creador bajar <id>` y `creador subir <id>` con sesión iniciada. Cada
   borrador tiene una `revision` en el servidor y este equipo recuerda la última que sincronizó (`creador.json` en la
   carpeta de uxyngraphar). Si cambió en los dos lados, el comando termina con código 3 y muestra las diferencias;

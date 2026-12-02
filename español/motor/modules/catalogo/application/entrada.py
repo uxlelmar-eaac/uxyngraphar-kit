@@ -20,9 +20,9 @@ def bloque(m: dict) -> str:
     piezas = set(m.get("piezas") or [])
     frases = m.get("activacion") or [pid]
     protocolo = next((f for f in frases if f != pid), pid)
-    pasos = ["Integridad: `python3 $P/scripts/comun/verificar-integridad.py`. Si falla, **detente y avisa**.",
+    pasos = ["Integridad: `python3 $P/scripts/uxyn/verificar-integridad.py`. Si falla, **detente y avisa**.",
              "Alcance: lee `$P/sistema.uxyn.md`. Si el pedido cae en «Fuera de alcance», dilo y propón el sistema indicado; no lo resuelvas aquí.",
-             "Memorias: lee `$P/memorias.uxyn.md` y ejecuta `python3 $P/scripts/comun/memorias.py listar`. Aplica las vigentes; "
+             "Memorias: lee `$P/memorias.uxyn.md` y ejecuta `python3 $P/scripts/uxyn/memorias.py listar`. Aplica las vigentes; "
              "las propuestas son solo contexto. Lo que valga la pena recordar, propónlo con `memorias.py nueva` "
              "(queda «propuesta»); nunca las apruebes ni archives: eso lo hace la persona.",
              "Límites y permisos: lee `$P/limites.uxyn.md` (se cumplen en todo el trabajo) y `$P/permisos.uxyn.md`. "
@@ -41,18 +41,18 @@ def bloque(m: dict) -> str:
         pasos.append("Consulta cuando haga falta: " + ", ".join(consulta) + ".")
     if "andamiaje" in piezas:
         variantes = ", ".join(f"`{v}`" for v in m.get("andamiaje") or {})
-        pasos.append("Andamiaje: `python3 $P/scripts/comun/andamiar.py <variante> --nombre <nombre>` muestra lo que crearía; "
+        pasos.append("Andamiaje: `python3 $P/scripts/uxyn/andamiar.py <variante> --nombre <nombre>` muestra lo que crearía; "
                      f"con `--aplicar` lo crea sin sobrescribir. Variantes: {variantes}.")
     trabajo = f"Trabajo: escribe solo en `{base.CARPETA_TRABAJO}/{pid}/`"
     if m.get("fichas"):
-        trabajo += " (fichas con `python3 $P/scripts/comun/fichas.py …`; memorias con `memorias.py`)"
+        trabajo += " (fichas con `python3 $P/scripts/uxyn/fichas.py …`; memorias con `memorias.py`)"
     else:
-        trabajo += " (memorias con `python3 $P/scripts/comun/memorias.py …`)"
+        trabajo += " (memorias con `python3 $P/scripts/uxyn/memorias.py …`)"
     pasos.append(trabajo + " y, en el código del proyecto, solo lo que el pedido pida.")
     verificaciones = ", ".join(f"`python3 $P/{v}`" for v in m.get("verificaciones") or [])
     pasos.append(f"Antes de terminar: {verificaciones or 'sin verificaciones propias'}.")
     lineas = [INICIO,
-              f"Activado con «usa el sistema {pid}» / «sigue el protocolo {protocolo}» o por `{base.CARPETA_RAIZ}/FLUJO.json`. "
+              f"Activado con «usa el sistema {pid}» / «sigue el protocolo {protocolo}» o por `{base.CARPETA_RAIZ}/flujo.uxyn.json`. "
               f"Rutas relativas a la raíz de la app. `P={base.CARPETA_SISTEMAS_DE_GOBERNANZA}/{pid}`.",
               "",
               *(f"{i}. {p}" for i, p in enumerate(pasos, 1)),

@@ -1,6 +1,6 @@
 """Flujos guardados: plantillas reutilizables de «qué sistemas y cómo trabaja el agente» (`flujos/<id>.json` en la carpeta
 de uxyngraphar, fuera de `versiones/`, así que sobreviven a las actualizaciones). Aplicar uno a un proyecto instala los
-sistemas que falten y escribe su FLUJO.json."""
+sistemas que falten y escribe su flujo.uxyn.json."""
 
 from __future__ import annotations
 
@@ -100,14 +100,14 @@ def guardar(datos: dict) -> str:
 
 
 def desde_proyecto(raiz: Path, nombre: str, descripcion: str = "") -> str:
-    """Guarda como plantilla los sistemas instalados y el FLUJO.json de un proyecto."""
+    """Guarda como plantilla los sistemas instalados y el flujo.uxyn.json de un proyecto."""
     sistemas = [m["id"] for m in generar.instalados(raiz)]
     flujo = generar.leer_flujo(raiz) if generar.ruta_flujo(raiz).is_file() else dict(esp.FLUJO_INICIAL)   # sin escribir en el proyecto
     return guardar({"nombre": nombre, "descripcion": descripcion, "sistemas": sistemas, "flujo": flujo})
 
 
 def aplicar(fid: str, raices: list[str]) -> list[dict]:
-    """Instala lo que falte y escribe FLUJO.json en cada proyecto. Un fallo en uno no detiene a los demás."""
+    """Instala lo que falte y escribe flujo.uxyn.json en cada proyecto. Un fallo en uno no detiene a los demás."""
     datos = leer(fid)
     resultados = []
     for r in raices:
@@ -161,7 +161,7 @@ def importar(datos: dict) -> str:
 
 # ── Mercado de flujos (servidor >= 1.1.0) ────────────────────────────────────────────────────────────────────────────
 # Un flujo publicado solo cita sistemas publicados (editor/id): así cualquiera puede traerlo e instalarlo. No viaja nada
-# del proyecto: nombre, descripción, sistemas y FLUJO.json.
+# del proyecto: nombre, descripción, sistemas y flujo.uxyn.json.
 
 def para_publicar(fid: str) -> dict:
     """Lo que se publicaría: {slug, nombre, descripcion, sistemas: [{editor, id}], flujo}. Falla si algún sistema no

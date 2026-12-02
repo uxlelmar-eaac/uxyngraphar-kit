@@ -18,9 +18,16 @@ MARCADOR = re.compile(r"\{\{[^}]*\}\}")
 REGLA_NUMERADA = re.compile(r"^\d+\. \S", re.M)
 SECCIONES_FASE = ("Objetivo", "Pasos", "Criterio de salida")
 SECCIONES_SKILL = ("Cuándo usarla", "Pasos")
+SECCIONES_SKILL_RECOMENDADAS = ("Cuándo no usarla", "Entradas", "Validación", "Resultado")
 SECCIONES_SISTEMA = ("Qué resuelve", "Problemas que cubre", "Fuera de alcance", "Cuándo usarlo", "Entradas y salidas")
 SECCIONES_MEMORIAS = ("Qué recordar", "Qué no recordar")
 SECCIONES_LIMITES = ("Cuándo detenerse y preguntar",)
+RIESGO_CURL_PIPE = re.compile(r"curl\s+[^\n]*\|\s*(?:ba)?sh|wget\s+[^\n]*\|\s*(?:ba)?sh", re.I)
+RIESGO_SECRETO_LITERAL = re.compile(
+    r"(?:api[_-]?key|secret|password|passwd|token)\s*[:=]\s*['\"]?[A-Za-z0-9_\-/+=]{12,}",
+    re.I,
+)
+RIESGO_PEM = re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")
 
 
 def secciones(texto: str) -> set[str]:
@@ -98,6 +105,23 @@ def proceso(carpeta: Path, m: dict) -> Resultado:
     return errores, avisos
 
 
+def _avisos_calidad_skill(rel: str, fm: dict, cuerpo: str, texto: str) -> list[str]:
+    """Avisos de calidad (no rompen el protocolo): secciones recomendadas y riesgos evidentes."""
+    avisos = []
+    presentes = secciones(cuerpo)
+    for s in SECCIONES_SKILL_RECOMENDADAS:
+        if s not in presentes:
+            avisos.append(f"{rel}: falta la sección recomendada «## {s}»")
+    desc = fm.get("description") if isinstance(fm.get("description"), str) else ""
+    if desc and len(desc.strip()) < 24:
+        avisos.append(f"{rel}: «description» muy corta (di qué hace y cuándo usarla)")
+    if RIESGO_CURL_PIPE.search(texto):
+        avisos.append(f"{rel}: indicio de descarga piped a shell (curl|sh / wget|sh); documenta el pin o elimínalo")
+    if RIESGO_SECRETO_LITERAL.search(texto) or RIESGO_PEM.search(texto):
+        avisos.append(f"{rel}: indicio de secreto o clave literal; usa variables o datos de prueba marcados")
+    return avisos
+
+
 def skills(carpeta: Path, m: dict) -> Resultado:
     errores, avisos = [], []
     conocidos = base.ids_problemas(m)
@@ -112,7 +136,8 @@ def skills(carpeta: Path, m: dict) -> Resultado:
         if not (d / "SKILL.md").is_file():
             errores.append(f"{rel}: falta")
             continue
-        fm, cuerpo = base.leer_frontmatter(leer(d / "SKILL.md"))
+        texto = leer(d / "SKILL.md")
+        fm, cuerpo = base.leer_frontmatter(texto)
         if fm.get("name") != d.name:
             errores.append(f"{rel}: «name» debe ser «{d.name}»")
         if not isinstance(fm.get("description"), str) or not fm["description"].strip():
@@ -121,7 +146,8 @@ def skills(carpeta: Path, m: dict) -> Resultado:
         if not fm.get("resuelve"):
             avisos.append(f"{rel}: sin «resuelve» (¿qué problema del alcance atiende?)")
         errores += _referencias_problemas(rel, fm.get("resuelve"), conocidos)
-        avisos += _marcadores(rel, leer(d / "SKILL.md"))
+        avisos += _avisos_calidad_skill(rel, fm, cuerpo, texto)
+        avisos += _marcadores(rel, texto)
     for f in sorted(p for p in raiz.iterdir() if p.is_file()):
         errores.append(f"skills/{f.name}: en skills/ solo van carpetas skills/<nombre>/")
     return errores, avisos

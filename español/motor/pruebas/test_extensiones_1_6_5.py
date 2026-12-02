@@ -210,7 +210,7 @@ globalThis.window = { addEventListener() {} };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { hash: '', pathname: '/' };
 const m = await import('./vistas/agente-chat.js');
-const acciones = [{ cambios: [{ ruta: 'config/ajustes.json', tipo: 'borrado', mas: 0, menos: 1 },
+const acciones = [{ cambios: [{ ruta: 'config/ajustes.uxyn.json', tipo: 'borrado', mas: 0, menos: 1 },
                               { ruta: 'sistema.uxyn.json', tipo: 'cambiado', mas: 1, menos: 1 }] }];
 console.log(JSON.stringify([m.archivosQueBorra(acciones), m.avisoBorrado(m.archivosQueBorra(acciones)),
                             m.archivosQueBorra([{ cambios: [{ ruta: 'a.md', tipo: 'nuevo' }] }])]));
@@ -220,8 +220,8 @@ console.log(JSON.stringify([m.archivosQueBorra(acciones), m.avisoBorrado(m.archi
                            cwd=web, check=False)
         self.assertEqual(r.returncode, 0, r.stderr)
         borra, aviso, nada = json.loads(r.stdout)
-        self.assertEqual(borra, ["config/ajustes.json"])
-        self.assertIn("Esta propuesta borra archivos tuyos: config/ajustes.json", aviso)
+        self.assertEqual(borra, ["config/ajustes.uxyn.json"])
+        self.assertIn("Esta propuesta borra archivos tuyos: config/ajustes.uxyn.json", aviso)
         self.assertEqual(nada, [])
         chat = (web / "vistas" / "agente-chat.js").read_text(encoding="utf-8")
         self.assertIn('class: "aviso-borrado", role: "alert"', chat)

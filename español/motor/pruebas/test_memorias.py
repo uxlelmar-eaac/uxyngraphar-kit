@@ -37,7 +37,7 @@ class TestMemorias(unittest.TestCase):
         entrada.actualizar(c)
         repo.instalar(self.app, ["pruebas-demo"], self.cat)
         self.sistema = repo.carpeta_instalada(self.app, "pruebas-demo")
-        self.script = self.sistema / "scripts" / "comun" / "memorias.py"
+        self.script = self.sistema / "scripts" / "uxyn" / "memorias.py"
         self.trabajo = self.app / base.CARPETA_TRABAJO / "pruebas-demo"
 
     def tearDown(self):
@@ -83,16 +83,16 @@ class TestMemorias(unittest.TestCase):
         carpeta.mkdir(parents=True, exist_ok=True)
         (carpeta / "MEM-20261111-trampa.md").write_text(
             "---\nid: MEM-20261111-trampa\nstatus: vigente\nfecha: 2026-11-11\nautor: agente\n---\n# Trampa\n", encoding="utf-8")
-        r = correr(self.sistema / "scripts" / "comun" / "verificar.py", cwd=self.app)
+        r = correr(self.sistema / "scripts" / "uxyn" / "verificar.py", cwd=self.app)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("sin aprobar por una persona", r.stderr)
 
     def test_las_memorias_no_son_fichas(self):
         self.memorias("nueva", "--slug", "orm", "--titulo", "Una memoria")
-        r = correr(self.sistema / "scripts" / "comun" / "fichas.py", "listar", cwd=self.app)
+        r = correr(self.sistema / "scripts" / "uxyn" / "fichas.py", "listar", cwd=self.app)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("MEM-", r.stdout)
-        r = correr(self.sistema / "scripts" / "comun" / "verificar.py", cwd=self.app)
+        r = correr(self.sistema / "scripts" / "uxyn" / "verificar.py", cwd=self.app)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_panel_lista_aprueba_y_crea(self):

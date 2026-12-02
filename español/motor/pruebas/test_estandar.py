@@ -66,7 +66,7 @@ class TestEstandar(unittest.TestCase):
 
 class TestPruebasDeCadaSistema(unittest.TestCase):
     def test_pruebas_propias(self):
-        # sobre el sistema construido (con scripts/comun de _base), como se usa instalado: la fuente no versiona comun (M-06)
+        # sobre el sistema construido (con scripts/uxyn de _base), como se usa instalado: la fuente no versiona comun (M-06)
         entorno = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
         with tempfile.TemporaryDirectory() as t:
             for m in catalogo.listar():

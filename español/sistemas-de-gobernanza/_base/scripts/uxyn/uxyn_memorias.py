@@ -1,6 +1,6 @@
 """Memorias del proyecto para un sistema: lo que el agente y la persona acuerdan recordar mientras trabajan con él.
 
-Parte del propio sistema (`scripts/comun/`). Viven en `.uxyngraphar/trabajo/<id>/memorias/MEM-AAAAMMDD-slug.md`.
+Parte del propio sistema (`scripts/uxyn/`). Viven en `.uxyngraphar/trabajo/<id>/memorias/MEM-AAAAMMDD-slug.md`.
 El agente solo crea propuestas; «vigente» y «archivada» los pone una persona (`--humano`). `memorias.uxyn.md` del sistema
 dice qué conviene recordar y qué no.
 """
@@ -79,7 +79,7 @@ def listar(sistema: Path, status: str | None = None) -> list[Memoria]:
     salida = []
     for p in sorted(raiz.rglob("*.md")):
         if p.name.startswith("_") or (p.stem.isupper() and not p.stem.startswith(base.PREFIJO_MEMORIA + "-")):
-            continue   # INDICE.md, _borradores…
+            continue   # indice.uxyn.md, _borradores…
         m = leer(p)
         if status is None or m.status == status:
             salida.append(m)

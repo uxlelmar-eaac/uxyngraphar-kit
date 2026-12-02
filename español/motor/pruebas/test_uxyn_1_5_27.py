@@ -65,7 +65,7 @@ class TestContrato(unittest.TestCase):
         r = agente.resultado_de_eventos(iter(eventos), "turno-123456")
         self.assertEqual(r["conversacion"], 12)
         cambios = [c for a in r["acciones"] for c in a.get("cambios") or []]
-        self.assertEqual({c["ruta"] for c in cambios}, {"prompts/agente.md", "config/limites.json"})
+        self.assertEqual({c["ruta"] for c in cambios}, {"prompts/agente.uxyn.md", "config/limites.json"})
         with mock.patch.object(remoto, "_pedir_json") as servidor:
             p = agente.progreso("turno-123456")
         servidor.assert_not_called()
@@ -177,12 +177,12 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { hash: '', pathname: '/' };
 const m = await import('./vistas/agente-chat.js');
 const acciones = __ACCIONES__;
-const doble = [...acciones, { cambios: [{ ruta: 'prompts/agente.md', tipo: 'cambiado', mas: 1, menos: 1 }, { ruta: 7 }] }];
+const doble = [...acciones, { cambios: [{ ruta: 'prompts/agente.uxyn.md', tipo: 'cambiado', mas: 1, menos: 1 }, { ruta: 7 }] }];
 console.log(JSON.stringify([m.resumenCambios(acciones), m.resumenCambios(doble).mas, m.resumenCambios([]).archivos.length,
   m.RE_SIN_IA.test('Añade una clave de IA'), m.PEDIDO_COMPLETAR.includes('esqueleto')]));
 """.replace("__ACCIONES__", json.dumps(resultado["acciones"]))
         r = json.loads(self.node(programa))
-        self.assertEqual(r[0], {"archivos": [{"ruta": "prompts/agente.md", "tipo": "cambiado", "mas": 6, "menos": 2},
+        self.assertEqual(r[0], {"archivos": [{"ruta": "prompts/agente.uxyn.md", "tipo": "cambiado", "mas": 6, "menos": 2},
                                              {"ruta": "config/limites.json", "tipo": "nuevo", "mas": 5, "menos": 0}],
                                 "mas": 11, "menos": 2})
         self.assertEqual(r[1:], [12, 0, True, True])

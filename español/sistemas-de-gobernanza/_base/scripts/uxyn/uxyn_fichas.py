@@ -1,6 +1,6 @@
 """Fichas de un sistema: crear desde plantilla, listar, cambiar de estado y validar.
 
-Parte del propio sistema (`scripts/comun/`). Los tipos de ficha se declaran en «fichas» del manifiesto.
+Parte del propio sistema (`scripts/uxyn/`). Los tipos de ficha se declaran en «fichas» del manifiesto.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from pathlib import Path
 import uxyn_base as base
 
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-NO_FICHAS = {"INDICE.md", "readme.uxyn.md", "RESUMEN.md", "ESTADO.md", "ajustes.json"}
+NO_FICHAS = {"indice.uxyn.md", "readme.uxyn.md", "RESUMEN.md", "ESTADO.md", "ajustes.uxyn.json"}
 
 
 @dataclass

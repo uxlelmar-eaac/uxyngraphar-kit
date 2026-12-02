@@ -20,7 +20,7 @@ if str(DISTRIBUCION) not in sys.path:
 import arranque as ar  # noqa: E402
 
 ARCHIVO_FORMATO = "casa.json"
-FORMATO_CASA = 3
+FORMATO_CASA = 4
 
 
 def carpeta() -> Path:
@@ -120,7 +120,40 @@ def _a_3() -> None:
             _migrar_en(Path(ruta) / ".uxyngraphar" / "sistemas-de-gobernanza", reponer_solo_lectura=True)
 
 
-MIGRACIONES = {1: _a_1, 2: _a_2, 3: _a_3}   # formato de destino -> paso desde el anterior
+def _a_4() -> None:
+    """Formato 4: sello uxyn completo — `scripts/comun` → `scripts/uxyn`, gobernanza del repo
+    (`INDICE.md`/`FLUJO.json`/`ajustes.json` → `indice.uxyn.md`/`flujo.uxyn.json`/`ajustes.uxyn.json`)
+    y reescritura de «verificaciones» en el manifiesto."""
+    import especificacion as esp  # noqa: PLC0415
+    import repo  # noqa: PLC0415
+
+    base = esp.base
+
+    def _migrar_en(raiz: Path, *, reponer_solo_lectura: bool = False) -> None:
+        if not raiz.is_dir():
+            return
+        for d in sorted(raiz.iterdir()):
+            if d.is_dir() and not d.name.startswith(("_", ".", "!")):
+                base.migrar_nucleo(d)
+                if reponer_solo_lectura:
+                    repo.solo_lectura(d)
+
+    _migrar_en(Path(ar.carpeta_catalogo_autor(str(carpeta()))))
+    papelera = carpeta() / "papelera"
+    if papelera.is_dir():
+        for entrada in sorted(papelera.iterdir()):
+            if entrada.is_dir():
+                _migrar_en(entrada)
+    datos = leer_json("proyectos.json", {})
+    rutas = datos.get("proyectos", []) if isinstance(datos, dict) else []
+    for ruta in rutas:
+        if isinstance(ruta, str):
+            proyecto = Path(ruta)
+            base.migrar_gobernanza(proyecto)
+            _migrar_en(proyecto / ".uxyngraphar" / "sistemas-de-gobernanza", reponer_solo_lectura=True)
+
+
+MIGRACIONES = {1: _a_1, 2: _a_2, 3: _a_3, 4: _a_4}   # formato de destino -> paso desde el anterior
 
 
 def _respaldo_compatible() -> str:

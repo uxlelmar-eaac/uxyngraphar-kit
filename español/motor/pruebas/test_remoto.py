@@ -192,7 +192,7 @@ class TestRemoto(unittest.TestCase):
         nombres = zipfile.ZipFile(self.zip).namelist()
         self.assertTrue(all(n.startswith("pruebas-demo/") for n in nombres))
         self.assertIn(f"pruebas-demo/{base.INTEGRIDAD}", nombres)
-        self.assertIn("pruebas-demo/scripts/comun/uxyn_base.py", nombres)
+        self.assertIn("pruebas-demo/scripts/uxyn/uxyn_base.py", nombres)
 
     def test_artefacto_rechaza_rutas_peligrosas(self):
         for nombre in ("../fuera.txt", "/abs.txt", "a/../../b", "pruebas-demo/ñ.md", "otro/x.md"):

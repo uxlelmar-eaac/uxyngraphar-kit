@@ -199,7 +199,7 @@ def sistema_implementado(raiz: Path, pid: str = "revision-de-pull-requests") -> 
     for f in list((c / "referencia").glob("*.md")):
         f.write_text("# Guía\n\nCómo leer un diff grande: por carpetas, de lo compartido a lo particular.\n", encoding="utf-8")
     (c / "HERRAMIENTAS.md").write_text("# Herramientas\n\nEste sistema no trae scripts propios: usa los comunes "
-                                       "(`scripts/comun/verificar.py`, `memorias.py` y `mejoras.py`).\n", encoding="utf-8")
+                                       "(`scripts/uxyn/verificar.py`, `memorias.py` y `mejoras.py`).\n", encoding="utf-8")
     (c / base.MANIFIESTO).write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (c / base.DESCRIPCION).write_text(SISTEMA, encoding="utf-8")
     (c / base.LIMITES).write_text(LIMITES, encoding="utf-8")
@@ -280,7 +280,7 @@ class Importacion(unittest.TestCase):
 
     def _origen_sistema(self) -> Path:
         origen = sistema_implementado(self.tmp / "fuente")
-        shutil.rmtree(origen / "scripts")   # como en un catálogo fuente: scripts/comun lo pone la construcción
+        shutil.rmtree(origen / "scripts")   # como en un catálogo fuente: scripts/uxyn lo pone la construcción
         (origen / "pruebas" / "__pycache__").mkdir(exist_ok=True)
         (origen / "pruebas" / "__pycache__" / "x.pyc").write_bytes(b"\x00basura")
         return origen
@@ -298,7 +298,7 @@ class Importacion(unittest.TestCase):
         cambiados = {f["destino"] for f in p["archivos"] if f["estado"] != "identico"}
         self.assertLessEqual(cambiados, set(base.NUCLEO), cambiados)
         nuevos = set(base.archivos_del_sistema(destino)) - {k for k in antes if "__pycache__" not in k}
-        self.assertTrue(all(n.startswith("scripts/comun/") for n in nuevos), nuevos)
+        self.assertTrue(all(n.startswith("scripts/uxyn/") for n in nuevos), nuevos)
         self.assertTrue(r["implementado"]["implementado"], r["implementado"])
 
     def test_crear_desde_documentos_sueltos(self):

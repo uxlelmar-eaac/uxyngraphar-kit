@@ -21,7 +21,7 @@ cuándo preguntar, está en [`GUIA-PARA-AGENTES.md`](../../docs/GUIA-PARA-AGENTE
 3. Comprobar sin crear: `$U generar desde <spec.json> --json` hasta que `errores` esté vacío.
 4. Crear: `$U generar desde <spec.json> --aplicar --json` (`aplicado: true`). Sin especificación: `$U crear <id> --titulo "…" --familia <familia> --json`.
 5. Completar: `$U generar pendientes <id> --json` y haz lo que diga `siguiente` hasta `listo: true`; tras tocar `sistema.uxyn.json`, `$U indice-sistema <id>`.
-6. Probar: `$U validar <id> --json` sin errores; `$U sincronizar-comun` y las pruebas del sistema.
+6. Probar: `$U validar <id> --json` sin errores; si hay `skills/`, sigue [`auditar-skill`](../auditar-skill/SKILL.md) o [`CALIDAD-DE-SKILLS.md`](../../docs/CALIDAD-DE-SKILLS.md); `$U sincronizar-comun` y las pruebas del sistema.
 7. Cerrar: `CHANGELOG.md` con la versión del manifiesto y un resumen para la persona (qué cubre, qué deja fuera, cómo instalarlo con `$U instalar <id> --repo …`).
 
 ## Resultado

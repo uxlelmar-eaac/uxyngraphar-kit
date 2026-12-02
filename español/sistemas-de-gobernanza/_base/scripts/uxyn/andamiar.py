@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Andamiaje del sistema: crea en el proyecto la estructura de `andamiaje/<variante>/`. Nunca sobrescribe.
 
-  python3 scripts/comun/andamiar.py                                 variantes disponibles
-  python3 scripts/comun/andamiar.py <variante> --nombre <nombre>    muestra lo que crearía (no toca nada)
-  python3 scripts/comun/andamiar.py <variante> --nombre <nombre> --aplicar
+  python3 scripts/uxyn/andamiar.py                                 variantes disponibles
+  python3 scripts/uxyn/andamiar.py <variante> --nombre <nombre>    muestra lo que crearía (no toca nada)
+  python3 scripts/uxyn/andamiar.py <variante> --nombre <nombre> --aplicar
 
 En rutas, `__nombre__` se sustituye por el nombre; en el contenido, `{{nombre}}`, `{{Nombre}}` (PascalCase) y
 `{{nombreCamel}}` (camelCase, para identificadores). Los archivos de código del andamiaje llevan el sufijo `.plantilla`

@@ -1,6 +1,6 @@
 """Propuestas de mejora del sistema: el sistema instalado es inmutable; si se queda corto, se propone al autor.
 
-Parte del propio sistema (`scripts/comun/`). Viven en `.uxyngraphar/trabajo/<id>/propuestas-de-mejora/PMS-AAAAMMDD-slug.md`.
+Parte del propio sistema (`scripts/uxyn/`). Viven en `.uxyngraphar/trabajo/<id>/propuestas-de-mejora/PMS-AAAAMMDD-slug.md`.
 El agente las escribe («borrador»); una persona las envía al autor con `uxyngraphar reportar <id> --mejora PMS-…`
 (con vista previa) y el autor las acepta o rechaza en uxyn. Pueden llevar un diff **de archivos del sistema**,
 nunca código del proyecto.

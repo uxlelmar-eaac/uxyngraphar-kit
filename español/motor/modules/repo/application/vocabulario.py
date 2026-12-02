@@ -16,7 +16,7 @@ from pathlib import Path
 import especificacion as esp
 import generar
 import transaccion
-import uxyn_fichas as fichas  # scripts/comun/ de sistemas-de-gobernanza/_base: lo pone en sys.path especificacion
+import uxyn_fichas as fichas  # scripts/uxyn/ de sistemas-de-gobernanza/_base: lo pone en sys.path especificacion
 
 base = esp.base
 TABLA = Path(__file__).resolve().parents[3] / "common" / "config" / "vocabulario.json"

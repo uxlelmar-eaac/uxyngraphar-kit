@@ -1,4 +1,4 @@
-"""Archivos generados por el motor en un repo: .uxyngraphar/INDICE.md, bloque de AGENTES.md/AGENTS.md/CLAUDE.md y FLUJO.json
+"""Archivos generados por el motor en un repo: .uxyngraphar/indice.uxyn.md, bloque de AGENTES.md/AGENTS.md/CLAUDE.md y flujo.uxyn.json
 inicial. El bloque es el mismo y completo en los tres archivos: cada agente lee solo el suyo (Claude Code, CLAUDE.md;
 Codex y otros, AGENTS.md) y no se puede confiar en que siga un puntero a otro archivo."""
 
@@ -29,21 +29,21 @@ FORMATO_PRESET = 1
 BLOQUE = f"""{INICIO}
 ## uxyngraphar — sistemas de gobernanza
 
-Este proyecto tiene gobernanza en `{_R}/` (índice: `{_R}/INDICE.md`). **Antes de editar código del proyecto**, pasa por este protocolo. Rutas relativas a la carpeta de este archivo.
+Este proyecto tiene gobernanza en `{_R}/` (índice: `{_R}/indice.uxyn.md`). **Antes de editar código del proyecto**, pasa por este protocolo. Rutas relativas a la carpeta de este archivo.
 
-1. **Entrada obligatoria (cada pedido):** lee `{_R}/INDICE.md`, `{_R}/FLUJO.json` y, si existe, lista `{_R}/flujos/` (presets del proyecto). No empieces a desarrollar hasta saber qué sistemas aplican.
+1. **Entrada obligatoria (cada pedido):** lee `{_R}/indice.uxyn.md`, `{_R}/flujo.uxyn.json` y, si existe, lista `{_R}/flujos/` (presets del proyecto). No empieces a desarrollar hasta saber qué sistemas aplican.
 2. **Qué aplicar (prioridad):**
-   - Si el pedido nombra un sistema o protocolo («usa el sistema de gobernanza <frase>», «usa el sistema <frase>», «sigue el protocolo <frase>»; frases en `INDICE.md`), **activa esos** aunque el flujo diga otra cosa.
-   - Si no nombra ninguno, sigue el modo de `FLUJO.json`:
+   - Si el pedido nombra un sistema o protocolo («usa el sistema de gobernanza <frase>», «usa el sistema <frase>», «sigue el protocolo <frase>»; frases en `indice.uxyn.md`), **activa esos** aunque el flujo diga otra cosa.
+   - Si no nombra ninguno, sigue el modo de `flujo.uxyn.json`:
      - `trabajar_con`: ese es el sistema base: aplícalo en **cada** pedido aunque no lo nombre; si el pedido nombra otros, aplícalos también.
      - `secuencia`: recorre esos sistemas en orden.
      - `leer_por_defecto`: lee el `readme.uxyn.md` de esos sistemas en cada pedido; aplica solo los nombrados (y pregunta si el pedido pide trabajo sin nombrar ninguno).
-     - `manual`: **no inventes un sistema ni codifiques a ciegas.** Pregunta qué sistema o preset usar (recomienda con base en `INDICE.md` y en `{_R}/flujos/`); solo continúa sin gobernanza si la persona lo autoriza de forma explícita en ese pedido.
-   - Si hay varios presets en `{_R}/flujos/` y no está claro, o el pedido pide cambiar de flujo: lista, recomienda, pregunta activar / guardar el actual / quitar. **No escribas** `FLUJO.json` ni `{_R}/flujos/` tú: indica el comando (`uxyngraphar flujo …`) o el panel; lo decide la persona.
-3. **Al activar un sistema `<id>`:** ejecuta `python3 {_S}/<id>/scripts/comun/verificar-integridad.py`; si falla, detente y avisa. Luego lee `{_S}/<id>/readme.uxyn.md`: dice en qué orden leer su alcance (`sistema.uxyn.md`), sus memorias (`memorias.uxyn.md` y `scripts/comun/memorias.py listar`), sus límites y permisos (`limites.uxyn.md` y `permisos.uxyn.md`), su proceso por fases y sus skills. Si el pedido cae fuera de su alcance, dilo y no lo resuelvas con ese sistema. Ejecuta sus `verificaciones` antes de terminar.
+     - `manual`: **no inventes un sistema ni codifiques a ciegas.** Pregunta qué sistema o preset usar (recomienda con base en `indice.uxyn.md` y en `{_R}/flujos/`); solo continúa sin gobernanza si la persona lo autoriza de forma explícita en ese pedido.
+   - Si hay varios presets en `{_R}/flujos/` y no está claro, o el pedido pide cambiar de flujo: lista, recomienda, pregunta activar / guardar el actual / quitar. **No escribas** `flujo.uxyn.json` ni `{_R}/flujos/` tú: indica el comando (`uxyngraphar flujo …`) o el panel; lo decide la persona.
+3. **Al activar un sistema `<id>`:** ejecuta `python3 {_S}/<id>/scripts/uxyn/verificar-integridad.py`; si falla, detente y avisa. Luego lee `{_S}/<id>/readme.uxyn.md`: dice en qué orden leer su alcance (`sistema.uxyn.md`), sus memorias (`memorias.uxyn.md` y `scripts/uxyn/memorias.py listar`), sus límites y permisos (`limites.uxyn.md` y `permisos.uxyn.md`), su proceso por fases y sus skills. Si el pedido cae fuera de su alcance, dilo y no lo resuelvas con ese sistema. Ejecuta sus `verificaciones` antes de terminar.
    - **Memorias del proyecto** (`{_T}/<id>/memorias/`): aplica las vigentes; lo que valga la pena recordar, propónlo con `memorias.py nueva` (queda «propuesta»). Nunca las apruebes ni las archives: eso lo hace la persona.
-4. **Escribe solo en `{_T}/<id>/`** de los sistemas activos. Nunca crees, edites ni borres nada en `{_S}/`, `{_R}/FLUJO.json`, `{_R}/flujos/`, `{_R}/INDICE.md` ni los `ajustes.json` de `{_T}/`: son de la persona y del panel.
-   - **Si un sistema falla o se queda corto, no lo edites:** escribe una propuesta de mejora con `python3 {_S}/<id>/scripts/comun/mejoras.py nueva …` (o, si ese sistema no trae `mejoras.py`, un `PMS-AAAAMMDD-<slug>.md` en `{_T}/<id>/propuestas-de-mejora/`) y di a la persona que la envíe al autor con `uxyngraphar reportar <id> --mejora <PMS-…>`. Puede llevar un diff de archivos del sistema, nunca código del proyecto.
+4. **Escribe solo en `{_T}/<id>/`** de los sistemas activos. Nunca crees, edites ni borres nada en `{_S}/`, `{_R}/flujo.uxyn.json`, `{_R}/flujos/`, `{_R}/indice.uxyn.md` ni los `ajustes.uxyn.json` de `{_T}/`: son de la persona y del panel.
+   - **Si un sistema falla o se queda corto, no lo edites:** escribe una propuesta de mejora con `python3 {_S}/<id>/scripts/uxyn/mejoras.py nueva …` (o, si ese sistema no trae `mejoras.py`, un `PMS-AAAAMMDD-<slug>.md` en `{_T}/<id>/propuestas-de-mejora/`) y di a la persona que la envíe al autor con `uxyngraphar reportar <id> --mejora <PMS-…>`. Puede llevar un diff de archivos del sistema, nunca código del proyecto.
 5. **Lo que decide una persona lo ejecuta una persona.** Nunca ejecutes las acciones de «Solo una persona» del `permisos.uxyn.md` de cada sistema ni uses `--humano` ni `UXYNGRAPHAR_HUMANO`: deja la ficha lista y di qué comando debe ejecutar la persona.
 6. **Si dos sistemas activos se contradicen, detente y pregunta.**
 {{extra}}{FIN}
@@ -78,11 +78,11 @@ def instalados(raiz_app: Path) -> list[dict]:
 def indice(raiz_app: Path) -> Path:
     sistemas = instalados(raiz_app)
     lineas = ["# uxyngraphar — sistemas instalados", "",
-              "Generado por el motor; no editar. El agente lee este índice y `FLUJO.json` antes de tocar código. "
+              "Generado por el motor; no editar. El agente lee este índice y `flujo.uxyn.json` antes de tocar código. "
               "Cada sistema se activa con «usa el sistema <frase>» (o «usa el sistema de gobernanza <frase>») o «sigue el protocolo <frase>», "
               "o porque el flujo activo lo indica.",
               "Sistemas: `sistemas-de-gobernanza/<id>/`. Trabajo: `trabajo/<id>/` (memorias en `trabajo/<id>/memorias/`). "
-              "Flujo activo: `FLUJO.json`. Presets del proyecto: `flujos/`.", ""]
+              "Flujo activo: `flujo.uxyn.json`. Presets del proyecto: `flujos/`.", ""]
     if not sistemas:
         lineas.append("(sin sistemas instalados)")
     else:
@@ -140,7 +140,7 @@ def ruta_flujo(raiz_app: Path) -> Path:
 
 
 def flujo_inicial(raiz_app: Path) -> Path:
-    """Crea FLUJO.json en modo manual si no existe; nunca sobrescribe el de la persona."""
+    """Crea flujo.uxyn.json en modo manual si no existe; nunca sobrescribe el de la persona."""
     ruta = ruta_flujo(raiz_app)
     if not ruta.exists():
         ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -156,7 +156,7 @@ def leer_flujo(raiz_app: Path) -> dict:
 
 
 def guardar_flujo(raiz_app: Path, flujo: dict) -> list[str]:
-    """Guarda FLUJO.json si valida contra los sistemas instalados; devuelve los errores (vacío = guardado).
+    """Guarda flujo.uxyn.json si valida contra los sistemas instalados; devuelve los errores (vacío = guardado).
 
     Si el dict no trae «preset», se pone a null: un guardado del activo (panel/CLI) deja de apuntar a un preset.
     «activar_flujo_proyecto» sí envía «preset».
@@ -241,7 +241,7 @@ def leer_flujo_proyecto(raiz_app: Path, fid: str) -> dict:
 
 
 def guardar_flujo_proyecto(raiz_app: Path, nombre: str, descripcion: str = "", fid: str | None = None) -> str:
-    """Guarda el FLUJO.json activo (y los sistemas instalados) como preset del proyecto. Devuelve el id."""
+    """Guarda el flujo.uxyn.json activo (y los sistemas instalados) como preset del proyecto. Devuelve el id."""
     flujo_inicial(raiz_app)
     ids = [m["id"] for m in instalados(raiz_app)]
     flujo = {k: v for k, v in leer_flujo(raiz_app).items() if k != "preset"}
@@ -262,7 +262,7 @@ def guardar_flujo_proyecto(raiz_app: Path, nombre: str, descripcion: str = "", f
 
 
 def activar_flujo_proyecto(raiz_app: Path, fid: str) -> dict:
-    """Copia el flujo del preset a FLUJO.json y marca «preset». Devuelve el flujo activo."""
+    """Copia el flujo del preset a flujo.uxyn.json y marca «preset». Devuelve el flujo activo."""
     datos = leer_flujo_proyecto(raiz_app, fid)
     ids_instalados = {m["id"] for m in instalados(raiz_app)}
     faltan = sorted(set(datos.get("sistemas") or []) - ids_instalados)
@@ -288,13 +288,13 @@ def borrar_flujo_proyecto(raiz_app: Path, fid: str) -> None:
 
 
 def registrar_huella_flujo(raiz_app: Path) -> None:
-    """Guarda fuera del repo (carpeta de datos de uxyngraphar) la huella del FLUJO.json que acaba de escribir el motor:
+    """Guarda fuera del repo (carpeta de datos de uxyngraphar) la huella del flujo.uxyn.json que acaba de escribir el motor:
     verificar-integridad.py avisa si después cambia por otra vía (M-15)."""
     ruta = base.ruta_huella_flujo(raiz_app)
     flujo = ruta_flujo(raiz_app)
     try:
         ruta.parent.mkdir(parents=True, exist_ok=True)
-        ruta.write_text(json.dumps({"FLUJO.json": base.sha256(flujo) if flujo.is_file() else None}) + "\n", encoding="utf-8")
+        ruta.write_text(json.dumps({"flujo.uxyn.json": base.sha256(flujo) if flujo.is_file() else None}) + "\n", encoding="utf-8")
     except OSError:
         pass
 

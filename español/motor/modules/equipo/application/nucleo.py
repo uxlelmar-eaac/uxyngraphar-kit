@@ -329,7 +329,7 @@ def comprobar(raiz: Path, id: str | None = None, *, red: bool = False, alertar: 
         if flujo_cambiado:
             registrar_alerta(
                 "flujo",
-                f"FLUJO.json de {raiz.name} cambió fuera del motor.",
+                f"flujo.uxyn.json de {raiz.name} cambió fuera del motor.",
                 proyecto=str(raiz),
             )
         if prot:

@@ -47,12 +47,12 @@ web; `uxyngraphar sesion` dice con qué cuenta y `cerrar-sesion` lo desconecta) 
 ## El protocolo de sistemas
 
 `sistemas-de-gobernanza/_base/` rige **la estructura**, no el contenido (contrato completo en [`ESPECIFICACION.md`](docs/ESPECIFICACION.md) §2;
-criterio de diseño en [`GUIA-DE-SISTEMAS.md`](docs/GUIA-DE-SISTEMAS.md)):
+criterio de diseño en [`GUIA-DE-SISTEMAS.md`](docs/GUIA-DE-SISTEMAS.md); calidad de skills en [`CALIDAD-DE-SKILLS.md`](docs/CALIDAD-DE-SKILLS.md)):
 
 - **Núcleo obligatorio:** `sistema.uxyn.json` (con `alcance`: problemas que cubre y lo que deriva a otros sistemas), `readme.uxyn.md`
   (bloque de entrada generado + texto libre), `sistema.uxyn.md` (la descripción del sistema), `memorias.uxyn.md` (qué conviene
   recordar del proyecto), `limites.uxyn.md` (reglas duras y cuándo detenerse) y `permisos.uxyn.md` (qué hace el agente solo y qué
-  decide una persona, generado desde `permisos` del manifiesto) más `scripts/comun/` (con `memorias.py` y `uxyn_permisos.py`).
+  decide una persona, generado desde `permisos` del manifiesto) más `scripts/uxyn/` (con `memorias.py` y `uxyn_permisos.py`).
 - **Memorias del proyecto:** viven en `.uxyngraphar/trabajo/<id>/memorias/`. El agente las lee siempre al activar el
   sistema y solo propone nuevas; la persona las aprueba o archiva (`memorias.py aprobar|archivar --humano` o la pestaña
   «Memorias» del panel). Contrato en [`ESPECIFICACION.md`](docs/ESPECIFICACION.md) §2.3.
@@ -78,8 +78,8 @@ El sistema de referencia es `arquitectura-monolitica-por-capas` (en el servidor:
 mi-repo/
   AGENTES.md                       bloque generado: protocolo de entrada antes de tocar código
   .uxyngraphar/
-    INDICE.md                      sistemas instalados, frases de activación y problemas que cubren (generado)
-    FLUJO.json                     flujo activo del agente (lo decide una persona)
+    indice.uxyn.md                      sistemas instalados, frases de activación y problemas que cubren (generado)
+    flujo.uxyn.json                     flujo activo del agente (lo decide una persona)
     flujos/                        presets nombrados del proyecto (opcional)
     sistemas-de-gobernanza/                      sistemas instalados (inmutables)
       arquitectura-monolitica-por-capas/  readme.uxyn.md  sistema.uxyn.md  memorias.uxyn.md  limites.uxyn.md  permisos.uxyn.md  proceso/  skills/  …  integridad.uxyn.json
@@ -89,7 +89,7 @@ mi-repo/
       instrucciones-aprobadas/instrucciones/pendientes/INS-20261105-landing.md
 ```
 
-El agente **pasa primero** por `INDICE.md` y `FLUJO.json` (y los presets de `flujos/` si hay). Prioridad: sistemas
+El agente **pasa primero** por `indice.uxyn.md` y `flujo.uxyn.json` (y los presets de `flujos/` si hay). Prioridad: sistemas
 nombrados en el pedido («usa el sistema X» / «sigue el protocolo X»); si no, el modo del flujo activo; en `manual` (u
 ambigüedad) pregunta. Entonces sigue el bloque de entrada del README del sistema: integridad, `sistema.uxyn.md` (si el pedido
 está fuera de alcance, deriva), las memorias (`memorias.uxyn.md` y las vigentes del proyecto), `limites.uxyn.md` y `permisos.uxyn.md`, las fases de `proceso/` en orden y las skills que cada fase cita.
@@ -158,7 +158,7 @@ python3 motor/uxyngraphar.py instalar secretos-y-credenciales instrucciones-apro
 python3 motor/uxyngraphar.py andamiar arquitectura-monolitica-por-capas modulo-servidor --nombre orders --repo ../mi-app   # simula; --aplicar crea
 python3 motor/uxyngraphar.py flujo --repo ../mi-app --modo leer_por_defecto --leer secretos-y-credenciales
 python3 motor/uxyngraphar.py flujo guardar-como "Desarrollo" --repo ../mi-app   # preset del proyecto
-python3 motor/uxyngraphar.py flujo activar desarrollo --repo ../mi-app         # escribe FLUJO.json activo
+python3 motor/uxyngraphar.py flujo activar desarrollo --repo ../mi-app         # escribe flujo.uxyn.json activo
 python3 motor/uxyngraphar.py proyectos agregar ../mi-app ../otra-app   # proyectos que gestiona el panel
 python3 motor/uxyngraphar.py flujos-guardados guardar "API con revisión" --repo ../mi-app
 python3 motor/uxyngraphar.py flujos-guardados aplicar api-con-revision ../otra-app

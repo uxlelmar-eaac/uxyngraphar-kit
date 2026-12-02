@@ -1,4 +1,4 @@
-"""Pruebas de los contratos del protocolo de sistemas v3: manifiesto, integridad y FLUJO.json."""
+"""Pruebas de los contratos del protocolo de sistemas v3: manifiesto, integridad y flujo.uxyn.json."""
 
 from __future__ import annotations
 

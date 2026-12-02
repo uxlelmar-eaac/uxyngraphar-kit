@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Fichas del sistema (trabajo en .uxyngraphar/trabajo/<id>/).
 
-  python3 scripts/comun/fichas.py tipos
-  python3 scripts/comun/fichas.py nueva <tipo> --slug <slug> [--titulo "…"] [--variante <nombre>] [--en <subcarpeta>] [--humano]
-  python3 scripts/comun/fichas.py listar [<tipo>] [--status <status>]
-  python3 scripts/comun/fichas.py ver <id>
-  python3 scripts/comun/fichas.py estado <id> <status> [--humano]
+  python3 scripts/uxyn/fichas.py tipos
+  python3 scripts/uxyn/fichas.py nueva <tipo> --slug <slug> [--titulo "…"] [--variante <nombre>] [--en <subcarpeta>] [--humano]
+  python3 scripts/uxyn/fichas.py listar [<tipo>] [--status <status>]
+  python3 scripts/uxyn/fichas.py ver <id>
+  python3 scripts/uxyn/fichas.py estado <id> <status> [--humano]
 
 --humano solo vale para una persona: terminal interactiva o UXYNGRAPHAR_HUMANO=1 (un agente no puede usarlo).
 """

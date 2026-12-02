@@ -40,7 +40,7 @@ ENTRADA_VALIDA = re.compile(r"^\d{8}-\d{6}-[a-z]+(?:-[a-z]+)*(?:-\d+)?$")
 def _reemplazar_textos(c: Path, cambios: list[tuple[str, str]]) -> None:
     for f in sorted(c.rglob("*")):
         rel = f.relative_to(c).as_posix()
-        if not f.is_file() or f.suffix.lower() not in TEXTOS or rel.startswith("scripts/comun/") or base.IGNORAR.search(rel):
+        if not f.is_file() or f.suffix.lower() not in TEXTOS or rel.startswith("scripts/uxyn/") or base.IGNORAR.search(rel):
             continue
         try:
             texto = f.read_text(encoding="utf-8")

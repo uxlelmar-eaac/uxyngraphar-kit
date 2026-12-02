@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Propuestas de mejora de este sistema (en .uxyngraphar/trabajo/<id>/propuestas-de-mejora/).
 
-  python3 scripts/comun/mejoras.py listar [--json]
-  python3 scripts/comun/mejoras.py ver <id>
-  python3 scripts/comun/mejoras.py nueva --slug <slug> --titulo "…" --que "…" [--porque "…"] [--evidencia "…"]
+  python3 scripts/uxyn/mejoras.py listar [--json]
+  python3 scripts/uxyn/mejoras.py ver <id>
+  python3 scripts/uxyn/mejoras.py nueva --slug <slug> --titulo "…" --que "…" [--porque "…"] [--evidencia "…"]
                                          [--archivo <archivo del sistema>] [--diff <archivo .diff> | --diff -]
 
 El sistema instalado no se edita nunca (ni la IA ni la persona). Si se queda corto o falla, el agente escribe aquí una

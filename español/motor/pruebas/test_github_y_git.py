@@ -38,7 +38,7 @@ class PruebasGitIgnorar(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.p = Path(self.tmp.name)
         (self.p / ".uxyngraphar").mkdir()
-        (self.p / ".uxyngraphar" / "INDICE.md").write_text("x", encoding="utf-8")
+        (self.p / ".uxyngraphar" / "indice.uxyn.md").write_text("x", encoding="utf-8")
 
     def gitignore(self) -> str:
         return (self.p / ".gitignore").read_bytes().decode()
@@ -87,7 +87,7 @@ class PruebasGitIgnorar(unittest.TestCase):
         self.assertEqual(r["seguidos"], 1)
         r = git_ignorar.cambiar(self.p, True, dejar_de_seguir=True)
         self.assertEqual((r["dejados_de_seguir"], r["seguidos"]), (1, 0))
-        self.assertTrue((self.p / ".uxyngraphar" / "INDICE.md").is_file())
+        self.assertTrue((self.p / ".uxyngraphar" / "indice.uxyn.md").is_file())
 
     def test_cli(self):
         salida = io.StringIO()
@@ -533,7 +533,8 @@ class PruebasPanelWeb(unittest.TestCase):
                       "/api/github/guardar", "/api/repo/git", 'type: "password"', "personal-access-tokens/new",
                       'contents: "write"', "target_name", "Only select repositories", "SOLO al repositorio", 'target: "_blank"'):
             self.assertIn(texto, github)
-        self.assertIn("seccionGithub", (WEB / "js" / "vistas" / "conexiones.js").read_text(encoding="utf-8"))
+        # 1.7.x: conexiones.js es solo agentes locales; GitHub vive en github.js / Mis sistemas.
+        self.assertIn("agentes-pagina", (WEB / "js" / "vistas" / "conexiones.js").read_text(encoding="utf-8"))
         self.assertIn("Respaldo en GitHub…", (WEB / "js" / "vistas" / "mis-sistemas.js").read_text(encoding="utf-8"))
         self.assertIn("interruptorGit", (WEB / "js" / "vistas" / "proyecto.js").read_text(encoding="utf-8"))
         self.assertIn("role=switch", (WEB / "estilos.css").read_text(encoding="utf-8"))

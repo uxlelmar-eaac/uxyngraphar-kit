@@ -1,6 +1,6 @@
-"""Contratos del protocolo de sistemas v3 (ESPECIFICACION.md) del lado del motor: sistema (fuente o construido) y FLUJO.json.
+"""Contratos del protocolo de sistemas v3 (ESPECIFICACION.md) del lado del motor: sistema (fuente o construido) y flujo.uxyn.json.
 
-El manifiesto y la integridad se validan con la copia de `scripts/comun/uxyn_base.py` de `sistemas-de-gobernanza/_base/`, la base de
+El manifiesto y la integridad se validan con la copia de `scripts/uxyn/uxyn_base.py` de `sistemas-de-gobernanza/_base/`, la base de
 la que nacen los sistemas nuevos (no es un sistema: no se lista, no se construye ni se instala). Las piezas estándar las
 valida `piezas.py`; el bloque de entrada del README lo genera `entrada.py`.
 """
@@ -16,15 +16,15 @@ MOTOR = Path(__file__).resolve().parents[3]
 KIT = MOTOR.parent
 CATALOGO = KIT / "sistemas-de-gobernanza"
 PLANTILLA = CATALOGO / "_base"
-DESTINO_COMUN = "scripts/comun"
+DESTINO_COMUN = "scripts/uxyn"  # sello uxyn (antes scripts/comun)
 COMUN = PLANTILLA / DESTINO_COMUN
 sys.path.insert(0, str(COMUN))
 
 import uxyn_base as base  # noqa: E402
 
 VERSION_MOTOR = (MOTOR / "VERSION").read_text(encoding="utf-8").strip()
-FLUJO = "FLUJO.json"
-INDICE = "INDICE.md"
+FLUJO = base.FLUJO
+INDICE = base.INDICE
 FORMATO_FLUJO = 1
 MODOS = ("manual", "leer_por_defecto", "trabajar_con", "secuencia")
 CONFLICTOS = ("preguntar",)
@@ -123,7 +123,7 @@ def validar_sistema(carpeta: Path, construido: bool = False) -> list[str]:
 
 def avisos_sistema(carpeta: Path) -> list[str]:
     """Avisos (no impiden validar): especialización, completitud, marcadores en piezas opcionales y scripts de
-    copias locales de `scripts/comun/` que difieren de `sistemas-de-gobernanza/_base/`."""
+    copias locales de `scripts/uxyn/` que difieren de `sistemas-de-gobernanza/_base/`."""
     import piezas
     avisos = []
     try:
@@ -148,9 +148,9 @@ def avisos_sistema(carpeta: Path) -> list[str]:
 
 
 def validar_flujo(flujo, instalados: set[str] | None = None) -> list[str]:
-    """Errores de FLUJO.json. Con `instalados`, también comprueba que los sistemas citados existan."""
+    """Errores de flujo.uxyn.json. Con `instalados`, también comprueba que los sistemas citados existan."""
     if not isinstance(flujo, dict):
-        return ["FLUJO.json debe ser un objeto JSON"]
+        return ["flujo.uxyn.json debe ser un objeto JSON"]
     errores = []
     if flujo.get("formato") != FORMATO_FLUJO:
         errores.append(f"formato: debe ser {FORMATO_FLUJO}")

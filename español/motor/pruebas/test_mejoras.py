@@ -308,7 +308,7 @@ class TestAuditoria(ConServidor):
 
 
 class TestProteccionesAmpliadas(unittest.TestCase):
-    """M-15: reglas de lectura, freno por la shell, copilot, huella de FLUJO.json y reglas propias que sobreviven."""
+    """M-15: reglas de lectura, freno por la shell, copilot, huella de flujo.uxyn.json y reglas propias que sobreviven."""
 
     def setUp(self):
         import tempfile
@@ -356,7 +356,7 @@ class TestProteccionesAmpliadas(unittest.TestCase):
         import generar
         import repo
         repo.instalar(self.app, ["pruebas-demo"])
-        script = self.app / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo" / "scripts" / "comun" / "verificar-integridad.py"
+        script = self.app / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo" / "scripts" / "uxyn" / "verificar-integridad.py"
         correr = lambda: subprocess.run([sys.executable, str(script)], cwd=self.app, capture_output=True, text=True, env=dict(os.environ))  # noqa: E731
         self.assertNotIn("AVISO", correr().stderr)
         generar.guardar_flujo(self.app, {**generar.leer_flujo(self.app), "modo": "leer_por_defecto", "leer_por_defecto": ["pruebas-demo"]})
@@ -366,7 +366,7 @@ class TestProteccionesAmpliadas(unittest.TestCase):
         ruta.write_text(ruta.read_text(encoding="utf-8").replace("leer_por_defecto\"", "manual\"", 1), encoding="utf-8")
         r = correr()
         self.assertEqual(r.returncode, 0)
-        self.assertIn("FLUJO.json cambió fuera del panel", r.stderr)
+        self.assertIn("flujo.uxyn.json cambió fuera del panel", r.stderr)
 
 
 class TestVerificarJson(unittest.TestCase):

@@ -10,8 +10,8 @@
     "plantilla"
   ],
   "entrada": "readme.uxyn.md",
-  "verificaciones": [
-    "scripts/comun/verificar.py"
+    "verificaciones": [
+    "scripts/uxyn/verificar.py"
   ],
   "alcance": {
     "problemas": [

@@ -8,7 +8,7 @@ arranque) y después se colocan encima los archivos de la persona:
   - `sistema.uxyn.json` y los JSON de `config/` que chocan con los de la base se fusionan: los valores de la persona mandan;
   - todo lo demás se conserva en su ruta relativa original (con el nombre saneado a ASCII sin espacios si hace falta),
     incluidos los binarios;
-  - lo que la construcción añade sola (`integridad.uxyn.json`, `scripts/comun/`) se guarda en `importado/` en vez de tirarlo.
+  - lo que la construcción añade sola (`integridad.uxyn.json`, `scripts/uxyn/`) se guarda en `importado/` en vez de tirarlo.
 
 Solo se ignora basura de sistema (`__MACOSX/`, `.DS_Store`, `__pycache__/`, `*.pyc`, `.git/`), y se dice cuál.
 Devuelve el resumen: qué se mapeó, qué puso la base, qué se conservó tal cual, qué se fusionó y qué se renombró.
@@ -130,7 +130,7 @@ def destino_de(rel: str) -> tuple[str, str]:
     """(ruta en el sistema, motivo) para un archivo importado con ruta ya saneada `rel`."""
     partes = rel.split("/")
     nombre = partes[-1]
-    if rel == base.INTEGRIDAD or rel.startswith("scripts/comun/"):
+    if rel == base.INTEGRIDAD or rel.startswith("scripts/uxyn/"):
         return f"importado/{rel}", "lo genera la construcción: se guarda aparte para no perderlo"
     if len(partes) == 1:
         if nombre.lower() in NUCLEO_RAIZ:

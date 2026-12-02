@@ -66,7 +66,7 @@ class TestPortabilidad(unittest.TestCase):
         app = Path(self.tmp.name) / f"app-{pid}"
         (app / "src").mkdir(parents=True)
         (app / "src" / "index.ts").write_text("export const greeting = 'hello';\n", encoding="utf-8")
-        # la construcción (con scripts/comun de _base e integridad.uxyn.json), como se instala: la fuente no versiona comun (M-06)
+        # la construcción (con scripts/uxyn de _base e integridad.uxyn.json), como se instala: la fuente no versiona comun (M-06)
         sistema = catalogo.construir(pid, app / ".uxyngraphar" / "sistemas-de-gobernanza", cat)
         repo.solo_lectura(sistema)
         ajeno = Path(self.tmp.name) / "otro-cwd"
@@ -74,17 +74,17 @@ class TestPortabilidad(unittest.TestCase):
         trabajo = app / ".uxyngraphar" / "trabajo" / pid
         antes = foto(app, trabajo)
 
-        r = correr(sistema / "scripts" / "comun" / "verificar-integridad.py", cwd=ajeno)
+        r = correr(sistema / "scripts" / "uxyn" / "verificar-integridad.py", cwd=ajeno)
         self.assertEqual(r.returncode, 0, r.stderr)
         for v in base.leer_manifiesto(sistema)["verificaciones"]:
             r = correr(sistema / v, cwd=ajeno)
             self.assertEqual(r.returncode, 0, f"{v}: {r.stdout}\n{r.stderr}")
         for tipo, d in base.leer_manifiesto(sistema).get("fichas", {}).items():
             humano = ["--humano"] if d["inicial"] in d.get("solo_humano", []) else []
-            r = correr(sistema / "scripts" / "comun" / "fichas.py", "nueva", tipo, "--slug", "prueba-portabilidad", *humano, cwd=ajeno)
+            r = correr(sistema / "scripts" / "uxyn" / "fichas.py", "nueva", tipo, "--slug", "prueba-portabilidad", *humano, cwd=ajeno)
             self.assertEqual(r.returncode, 0, f"{tipo}: {r.stderr}")
             self.assertTrue(Path(r.stdout.strip()).resolve().is_relative_to(trabajo.resolve()), r.stdout)
-        r = correr(sistema / "scripts" / "comun" / "verificar.py", cwd=ajeno)
+        r = correr(sistema / "scripts" / "uxyn" / "verificar.py", cwd=ajeno)
         self.assertEqual(r.returncode, 0, f"fichas recién creadas: {r.stdout}\n{r.stderr}")
 
         self.assertEqual(foto(app, trabajo), antes, "el sistema escribió fuera de .uxyngraphar/trabajo/<id>/")

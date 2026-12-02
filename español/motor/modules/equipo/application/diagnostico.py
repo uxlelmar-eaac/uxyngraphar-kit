@@ -126,7 +126,7 @@ def texto(datos: dict) -> str:
         partes += [f"alterados: {', '.join(p['alterados'])}"] if p["alterados"] else []
         partes += [f"actualizables: {', '.join(p['actualizables'])}"] if p["actualizables"] else []
         partes += ["cambio interrumpido (reparar)"] if p["interrumpida"] else []
-        partes += [f"FLUJO.json: {p['flujo'] if isinstance(p['flujo'], str) else '; '.join(p['flujo'])}"]
+        partes += [f"flujo.uxyn.json: {p['flujo'] if isinstance(p['flujo'], str) else '; '.join(p['flujo'])}"]
         faltan = [n for n, ok in p["archivos_agente"].items() if not ok]
         partes += [f"sin bloque en {', '.join(faltan)}"] if faltan else []
         partes += [f"protecciones: {p['protecciones']}"]
@@ -158,7 +158,7 @@ def avisos(red: bool = True) -> list[dict]:
         # Flujo tocado fuera del motor (huella) o JSON inválido
         try:
             if base.flujo_cambiado_fuera(Path(p["ruta"])):
-                salida.append({"tipo": "flujo", "mensaje": f"{p['nombre']}: FLUJO.json cambió fuera del panel/CLI.",
+                salida.append({"tipo": "flujo", "mensaje": f"{p['nombre']}: flujo.uxyn.json cambió fuera del panel/CLI.",
                                "accion": "abrir", "ruta": p["ruta"]})
         except OSError:
             pass
@@ -171,7 +171,7 @@ def avisos(red: bool = True) -> list[dict]:
             salida.append({"tipo": "actualizable", "mensaje": f"{p['nombre']}: {len(p['actualizables'])} sistema(s) con versión nueva.",
                            "accion": "abrir", "ruta": p["ruta"]})
         if isinstance(p["flujo"], list):
-            salida.append({"tipo": "flujo", "mensaje": f"{p['nombre']}: FLUJO.json no es válido.", "accion": "reparar", "ruta": p["ruta"]})
+            salida.append({"tipo": "flujo", "mensaje": f"{p['nombre']}: flujo.uxyn.json no es válido.", "accion": "reparar", "ruta": p["ruta"]})
         if p["vocabulario_pendiente"]:
             salida.append({"tipo": "vocabulario", "mensaje": f"{p['nombre']}: {p['vocabulario_pendiente']} ficha(s) con status antiguos.",
                            "accion": "abrir", "ruta": p["ruta"]})

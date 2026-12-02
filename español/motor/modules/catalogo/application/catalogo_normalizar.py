@@ -265,7 +265,7 @@ def versionar(pid: str, nivel: str, raiz: Path | None = None, nota: str = "") ->
 
 
 def sincronizar_comun(raiz: Path | None = None) -> list[str]:
-    """Copia `sistemas-de-gobernanza/_base/scripts/comun/` en cada sistema del catálogo (copias locales que git no versiona: sirven
+    """Copia `sistemas-de-gobernanza/_base/scripts/uxyn/` en cada sistema del catálogo (copias locales que git no versiona: sirven
     para ejecutar sus scripts y pruebas desde la fuente). Devuelve los ids en los que cambió algo."""
     cambiados = []
     for pid, (c, _) in _sistemas(raiz).items():
@@ -281,7 +281,7 @@ def sincronizar_comun(raiz: Path | None = None) -> list[str]:
 
 
 def construir(pid: str, destino: Path, raiz: Path | None = None) -> Path:
-    """Construye el sistema en `destino/<id>/` (reemplaza si existe) con `scripts/comun/` de `sistemas-de-gobernanza/_base/` y lo valida
+    """Construye el sistema en `destino/<id>/` (reemplaza si existe) con `scripts/uxyn/` de `sistemas-de-gobernanza/_base/` y lo valida
     como construido."""
     fuente = carpeta(pid, raiz)
     errores = esp.validar_sistema(fuente)
@@ -293,10 +293,14 @@ def construir(pid: str, destino: Path, raiz: Path | None = None) -> Path:
     def ignorar(carpeta: str, nombres: list[str]) -> set[str]:
         fuera = set(shutil.ignore_patterns("__pycache__", "*.pyc")(carpeta, nombres))
         if Path(carpeta).resolve() == (fuente / base.SCRIPTS).resolve():
-            fuera.add("comun")   # siempre la de sistemas-de-gobernanza/_base, aunque haya una copia local desactualizada
+            # Siempre la de _base; ignora copia local (nombre nuevo y el anterior).
+            fuera.update({"uxyn", "comun"})
         return fuera
     shutil.copytree(fuente, salida, ignore=ignorar)
-    shutil.copytree(esp.COMUN, salida / esp.DESTINO_COMUN, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    destino_scripts = salida / esp.DESTINO_COMUN
+    if destino_scripts.exists():
+        shutil.rmtree(destino_scripts)
+    shutil.copytree(esp.COMUN, destino_scripts, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     (salida / base.INTEGRIDAD).write_text(json.dumps(base.calcular_integridad(salida), ensure_ascii=False, indent=2) + "\n",
                                           encoding="utf-8")
     errores = esp.validar_sistema(salida, construido=True)

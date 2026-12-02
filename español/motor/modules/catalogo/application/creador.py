@@ -8,7 +8,7 @@ Dos usos:
   `revision` en el servidor; si las dos partes cambiaron desde la última sincronización hay conflicto: se muestran las
   diferencias y se elige qué versión conservar («web» o «local»). Nunca se pisa nada en silencio.
 
-Los borradores no llevan `scripts/comun/` ni `integridad.uxyn.json`: los añade la construcción desde `_base`.
+Los borradores no llevan `scripts/uxyn/` ni `integridad.uxyn.json`: los añade la construcción desde `_base`.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ import remoto
 
 base = esp.base
 ARCHIVO_ESTADO = "creador.json"
-RESERVADOS = ("scripts/comun/",)
+RESERVADOS = ("scripts/uxyn/",)
 MAX_ARCHIVOS = 400
 MAX_BYTES_ARCHIVO = 256 * 1024
 MAX_BYTES_TOTAL = 5 * 1024 * 1024
@@ -107,7 +107,7 @@ def _texto(ruta: Path) -> str | None:
 
 
 def escribir(carpeta: Path, pid: str, archivos: dict[str, str]) -> Path:
-    """Vuelca `archivos` en `carpeta/<pid>/` (reemplaza lo que hubiera, salvo `scripts/comun/`)."""
+    """Vuelca `archivos` en `carpeta/<pid>/` (reemplaza lo que hubiera, salvo `scripts/uxyn/`)."""
     if not base.ID_VALIDO.match(pid):
         raise ValueError(f"id inválido «{pid}»")
     if len(archivos) > MAX_ARCHIVOS:

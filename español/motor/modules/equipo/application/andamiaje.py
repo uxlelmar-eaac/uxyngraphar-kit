@@ -1,6 +1,6 @@
 """`uxyngraphar andamiar`: crea en el proyecto la estructura del andamiaje de un sistema instalado. Nunca sobrescribe.
 
-Usa la misma lógica que el script portable del sistema (`scripts/comun/andamiar.py`), así que da igual lanzarlo desde
+Usa la misma lógica que el script portable del sistema (`scripts/uxyn/andamiar.py`), así que da igual lanzarlo desde
 el motor o desde el sistema.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import especificacion as esp
-import andamiar  # noqa: E402,I001  scripts/comun/ de sistemas-de-gobernanza/_base: lo pone en sys.path especificacion
+import andamiar  # noqa: E402,I001  scripts/uxyn/ de sistemas-de-gobernanza/_base: lo pone en sys.path especificacion
 
 base = esp.base
 

@@ -77,7 +77,7 @@ def restaurar(raiz_app: Path, respaldo: Path) -> None:
     if raiz.is_dir() and not any(raiz.iterdir()):
         raiz.rmdir()
     import generar
-    generar.registrar_huella_flujo(raiz_app)   # el FLUJO.json restaurado también lo escribió el motor
+    generar.registrar_huella_flujo(raiz_app)   # el flujo.uxyn.json restaurado también lo escribió el motor
     _cerrar(respaldo)
 
 

@@ -106,7 +106,7 @@ class TestPuente(unittest.TestCase):
     def test_nuevo_desde_base_deja_pendientes_y_no_valida(self):
         r = creador.nuevo(self.dir, "pagos-recurrentes", "Pagos recurrentes", "proceso", "Cobros periódicos")
         self.assertIn("sistema.uxyn.json", r["archivos"])
-        self.assertFalse(any(rel.startswith("scripts/comun/") for rel in r["archivos"]))
+        self.assertFalse(any(rel.startswith("scripts/uxyn/") for rel in r["archivos"]))
         v = creador.validar(self.dir)
         self.assertEqual(v["id"], "pagos-recurrentes")
         self.assertFalse(v["valido"])
@@ -122,7 +122,7 @@ class TestPuente(unittest.TestCase):
         self.assertEqual(len(z["sha256"]), 64)
         nombres = zipfile.ZipFile(z["zip"]).namelist()
         self.assertIn("contratos-de-pago/integridad.uxyn.json", nombres)
-        self.assertIn("contratos-de-pago/scripts/comun/uxyn_base.py", nombres)
+        self.assertIn("contratos-de-pago/scripts/uxyn/uxyn_base.py", nombres)
 
     def test_escribir_y_leer_sin_reservados(self):
         archivos = _sistema_valido(self.dir)["archivos"]
@@ -130,7 +130,7 @@ class TestPuente(unittest.TestCase):
         creador.escribir(otro, "contratos-de-pago", archivos)
         self.assertEqual(creador.leer(otro, "contratos-de-pago"), archivos)
         self.assertTrue(creador.validar(otro)["valido"])
-        for malo in ("../fuera.md", "/abs.md", "a//b.md", "scripts/comun/x.py", "integridad.uxyn.json", "con espacio.md", "ñ.md"):
+        for malo in ("../fuera.md", "/abs.md", "a//b.md", "scripts/uxyn/x.py", "integridad.uxyn.json", "con espacio.md", "ñ.md"):
             with self.assertRaises(ValueError, msg=malo):
                 creador.escribir(otro, "contratos-de-pago", {**archivos, malo: "x"})
 
@@ -270,7 +270,7 @@ class TestSincronizacion(ConServidor):
         _sistema_valido(self.cat, "auditoria-de-pagos")
         r = creador.subir("auditoria-de-pagos", cat=self.cat)
         self.assertEqual(r["revision"], 1)
-        self.assertNotIn("scripts/comun/uxyn_base.py", Servidor.borradores["auditoria-de-pagos"]["archivos"])
+        self.assertNotIn("scripts/uxyn/uxyn_base.py", Servidor.borradores["auditoria-de-pagos"]["archivos"])
 
     def test_sin_sesion(self):
         remoto.borrar_token()

@@ -54,14 +54,15 @@ Objetivo: no queda nada por rellenar.
 3. Repite hasta `listo: true` y revisa los `avisos` que queden: corrígelos o explica a la persona por qué se quedan.
 
 Escribe para quien activará el sistema en cualquier proyecto: fases con criterio de salida verificable, skills de una acción
-con su comando o archivo exacto, límites pocos y comprobables, un ejemplo real recorrido fase a fase.
+con su comando o archivo exacto, límites pocos y comprobables, un ejemplo real recorrido fase a fase. Calidad de skills:
+[`CALIDAD-DE-SKILLS.md`](CALIDAD-DE-SKILLS.md); auditoría: [`skills/auditar-skill/SKILL.md`](../skills/auditar-skill/SKILL.md).
 
 Criterio de salida: `listo: true`.
 
 ## Fase 4: probar
 
-1. `$U validar <id> --json`: `errores` vacío.
-2. Si tiene la pieza `pruebas`: `$U sincronizar-comun` (copia local de `scripts/comun/`) y `python3 -m unittest discover -s sistemas-de-gobernanza/<id>/pruebas -t sistemas-de-gobernanza/<id>/pruebas`.
+1. `$U validar <id> --json`: `errores` vacío. Si hay pieza `skills`, revisa también los avisos de secciones recomendadas y riesgos (`CALIDAD-DE-SKILLS.md`) o sigue [`auditar-skill`](../skills/auditar-skill/SKILL.md).
+2. Si tiene la pieza `pruebas`: `$U sincronizar-comun` (copia local de `scripts/uxyn/`) y `python3 -m unittest discover -s sistemas-de-gobernanza/<id>/pruebas -t sistemas-de-gobernanza/<id>/pruebas`.
 3. Si tiene scripts propios, cada uno documentado en `HERRAMIENTAS.md` y probado.
 
 Criterio de salida: validación y pruebas en verde.

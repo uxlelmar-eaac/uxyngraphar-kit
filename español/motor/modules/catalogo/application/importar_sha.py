@@ -8,7 +8,7 @@ arranque) y después se colocan encima los archivos de la persona:
   - `sistema.uxyn.json` y los JSON de `config/` que chocan con los de la base se fusionan: los valores de la persona mandan;
   - todo lo demás se conserva en su ruta relativa original (con el nombre saneado a ASCII sin espacios si hace falta),
     incluidos los binarios;
-  - lo que la construcción añade sola (`integridad.uxyn.json`, `scripts/comun/`) se guarda en `importado/` en vez de tirarlo.
+  - lo que la construcción añade sola (`integridad.uxyn.json`, `scripts/uxyn/`) se guarda en `importado/` en vez de tirarlo.
 
 Solo se ignora basura de sistema (`__MACOSX/`, `.DS_Store`, `__pycache__/`, `*.pyc`, `.git/`), y se dice cuál.
 Devuelve el resumen: qué se mapeó, qué puso la base, qué se conservó tal cual, qué se fusionó y qué se renombró.
@@ -226,7 +226,7 @@ def importar(archivos: dict[str, bytes], pid: str = "", titulo: str = "", descri
         resumen = {
             "id": pid, "titulo": titulo, "aplicado": False, "ruta": None,
             "mapeados": mapeados, "fusionados": fusionados, "conservados": conservados,
-            "de_la_base": sorted(r for r in de_la_base if not r.startswith("scripts/comun/")),
+            "de_la_base": sorted(r for r in de_la_base if not r.startswith("scripts/uxyn/")),
             "renombrados": renombrados, "ignorados": ignorados, "binarios": binarios,
             "archivos": base.archivos_del_sistema(c), "errores": esp.validar_sistema(c), "avisos": avisos,
             "total_importados": len(limpios), "modo": modo, "preservacion": informe,

@@ -1,5 +1,22 @@
 # Cambios
 
+## 1.7.5
+
+- **Sello uxyn en todo el protocolo:** `scripts/comun/` pasa a `scripts/uxyn/`; gobernanza del
+  proyecto `INDICE.md`/`FLUJO.json`/`ajustes.json` → `indice.uxyn.md`/`flujo.uxyn.json`/
+  `ajustes.uxyn.json`; extensiones de `_base` (`config/ajustes.uxyn.json`,
+  `prompts/*.uxyn.md`). Migración automática (casa formato 4 + `migrar_nucleo` /
+  `migrar_gobernanza`). Las piezas estándar (`skills/`, `proceso/`, …) no cambian de nombre.
+
+## 1.7.4
+
+- **Calidad de skills (absorción de uxskillsar):** el craft del taller de skills
+  portátiles (mismo titular) queda integrado en el kit bajo **CC BY 4.0**. Las skills
+  siguen siendo pieza de un sistema de gobernanza; no hay instalador a `~/.agents` ni
+  CLI `skills` aparte. Plantilla `_base` enriquecida (cuándo no usarla, entradas,
+  validación); avisos de calidad y riesgos evidentes en `validar`; skill de autoría
+  `motor/skills/auditar-skill`; guía [`docs/CALIDAD-DE-SKILLS.md`](docs/CALIDAD-DE-SKILLS.md).
+
 ## 1.7.3
 
 - **Agentes (workspace)**: sección con barra lateral derecha colapsable (vínculos a Claude, Cursor, Codex…),

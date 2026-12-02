@@ -82,11 +82,11 @@ Excepciones de dominio (declaradas en `nomenclatura.json`, no se amplían sin de
 | Script principal | `<tema>.py`, con el tema como sustantivo (nunca un verbo) | `rutas.py`, `capas.py`, `secretos.py` |
 | Verificador | `verificar-<tema>.py` | `verificar-capas.py` |
 | Módulo auxiliar importable | `<tema>_<aspecto>.py` | `capas_datos.py`, `secretos_patrones.py` |
-| Común | `scripts/comun/` (lo copia `_base`) | — |
+| Común | `scripts/uxyn/` (lo copia `_base`) | — |
 | Documento único del trabajo | MAYÚSCULAS, sin `id` en el frontmatter | `ARQUITECTURA.md`, `GLOSARIO.md` |
 | Guías y plantillas | `referencia/<tema>.md`, `plantillas/<nombre>.md` en kebab-case o MAYÚSCULAS | `referencia/restricciones.md` |
 | Fase del proceso | `proceso/<fase>.md`; la fase es un verbo en infinitivo o un sustantivo de acción, kebab-case, sin números (el orden lo da «proceso» del manifiesto) | `proceso/diagnosticar.md`, `proceso/disenar-modulo.md` |
-| Skill | `skills/<nombre>/SKILL.md`; el nombre es la acción en infinitivo + objeto, kebab-case | `skills/crear-modulo/`, `skills/revisar-imports/` |
+| Skill | `skills/<nombre>/SKILL.md`; el nombre es la acción en infinitivo + objeto, kebab-case; secciones en [`ESPECIFICACION.md`](ESPECIFICACION.md) y calidad en [`CALIDAD-DE-SKILLS.md`](CALIDAD-DE-SKILLS.md) | `skills/crear-modulo/`, `skills/revisar-imports/` |
 | Variante de andamiaje | `andamiaje/<variante>/`; lo que crea, kebab-case; `__nombre__` en rutas; código con sufijo `.plantilla` | `andamiaje/modulo-servidor/presentation/__nombre__.controller.ts.plantilla` |
 | Ejemplo | `ejemplos/<caso>.md`, kebab-case | `ejemplos/modulo-orders.md` |
 | Prueba del sistema | `pruebas/test_<tema>.py` | `pruebas/test_capas.py` |
@@ -115,4 +115,4 @@ La base de los sistemas es `sistemas-de-gobernanza/_base/`: se ordena la primera
 python3 motor/uxyngraphar.py crear contratos-de-pago --titulo "Contratos de pago" --familia arquitectura --piezas proceso,plantillas,cambios
 ```
 
-`crear` comprueba id, título y familia, copia el núcleo de `sistemas-de-gobernanza/_base` (`sistema.uxyn.json`, `readme.uxyn.md`, `sistema.uxyn.md`, `memorias.uxyn.md`, `limites.uxyn.md`, `permisos.uxyn.md`, `scripts/comun/`) y añade las piezas pedidas desde `sistemas-de-gobernanza/_base/piezas/` (por defecto `plantillas`, `pruebas` y `cambios`; `pruebas` trae una prueba que compila cada script propio y prueba su `--help`). Con `plantillas` deriva el tipo de ficha (`contrato`), propone un prefijo libre (`CON`) y renombra la plantilla a `plantillas/contrato.md`. La activación queda con el id y el id con espacios. El núcleo lleva marcadores `{{…}}`: el sistema no valida hasta rellenarlos. Las piezas se añaden o quitan después con `uxyngraphar pieza <id> agregar|quitar <pieza>`.
+`crear` comprueba id, título y familia, copia el núcleo de `sistemas-de-gobernanza/_base` (`sistema.uxyn.json`, `readme.uxyn.md`, `sistema.uxyn.md`, `memorias.uxyn.md`, `limites.uxyn.md`, `permisos.uxyn.md`, `scripts/uxyn/`) y añade las piezas pedidas desde `sistemas-de-gobernanza/_base/piezas/` (por defecto `plantillas`, `pruebas` y `cambios`; `pruebas` trae una prueba que compila cada script propio y prueba su `--help`). Con `plantillas` deriva el tipo de ficha (`contrato`), propone un prefijo libre (`CON`) y renombra la plantilla a `plantillas/contrato.md`. La activación queda con el id y el id con espacios. El núcleo lleva marcadores `{{…}}`: el sistema no valida hasta rellenarlos. Las piezas se añaden o quitan después con `uxyngraphar pieza <id> agregar|quitar <pieza>`.

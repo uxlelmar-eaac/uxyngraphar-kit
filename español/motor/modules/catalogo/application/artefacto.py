@@ -1,6 +1,6 @@
 """El artefacto de un sistema de gobernanza: el zip que se sube al servidor, se guarda en él y se descarga.
 
-Un artefacto es la construcción del sistema (fuente + `scripts/comun/` de `_base` + integridad.uxyn.json) dentro de una carpeta
+Un artefacto es la construcción del sistema (fuente + `scripts/uxyn/` de `_base` + integridad.uxyn.json) dentro de una carpeta
 raíz `<id>/`, en un zip reproducible: mismo contenido, misma huella (fecha fija, orden fijo, permisos fijos). El servidor
 guarda el zip tal cual y publica su sha256; el motor lo comprueba al traerlo.
 """

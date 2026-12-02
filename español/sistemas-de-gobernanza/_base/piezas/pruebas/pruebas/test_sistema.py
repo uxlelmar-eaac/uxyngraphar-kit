@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 SISTEMA = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SISTEMA / "scripts" / "comun"))
+sys.path.insert(0, str(SISTEMA / "scripts" / "uxyn"))
 
 import uxyn_base as base  # noqa: E402
 

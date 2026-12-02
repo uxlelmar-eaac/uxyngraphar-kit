@@ -67,7 +67,7 @@ def _colocar(raiz_app: Path, pid: str, cat: Path | None) -> Path:
 
 
 def instalar(raiz_app: Path, ids: list[str], cat: Path | None = None, sistema_base: str | None = None) -> list[str]:
-    """Instala `ids`. Con `sistema_base`, FLUJO.json pasa a `trabajar_con` ese sistema (se aplica en cada pedido)."""
+    """Instala `ids`. Con `sistema_base`, flujo.uxyn.json pasa a `trabajar_con` ese sistema (se aplica en cada pedido)."""
     with transaccion.transaccion(raiz_app, "instalar", sistemas=list(ids)):
         raiz_app = Path(raiz_app).resolve()
         if sistema_base and sistema_base not in ids and not carpeta_instalada(raiz_app, sistema_base).exists():
@@ -86,7 +86,7 @@ def instalar(raiz_app: Path, ids: list[str], cat: Path | None = None, sistema_ba
         if sistema_base:
             errores = generar.guardar_flujo(raiz_app, {**generar.leer_flujo(raiz_app), "modo": "trabajar_con", "trabajar_con": sistema_base})
             if errores:
-                raise ValueError("FLUJO.json no cambió: " + "; ".join(errores))
+                raise ValueError("flujo.uxyn.json no cambió: " + "; ".join(errores))
         return hechos
 
 
@@ -163,7 +163,7 @@ def quitar(raiz_app: Path, pid: str, con_trabajo: bool = False) -> None:
 
 
 def desinstalar(raiz_app: Path, con_trabajo: bool = False) -> list[str]:
-    """Quita uxyngraphar del proyecto: sistemas, INDICE.md, FLUJO.json, el bloque de AGENTES.md/AGENTS.md/CLAUDE.md y las
+    """Quita uxyngraphar del proyecto: sistemas, indice.uxyn.md, flujo.uxyn.json, el bloque de AGENTES.md/AGENTS.md/CLAUDE.md y las
     protecciones. `.uxyngraphar/trabajo/` se conserva salvo `con_trabajo`. Devuelve los ids quitados."""
     with transaccion.transaccion(raiz_app, "retirar"):
         raiz_app = Path(raiz_app).resolve()
@@ -198,8 +198,8 @@ def desinstalar(raiz_app: Path, con_trabajo: bool = False) -> list[str]:
 
 def reparar(raiz_app: Path, cat: Path | None = None) -> list[str]:
     """Deja un proyecto sano sin actualizar nada: restaura una transacción interrumpida, recoge los restos de un cambio
-    de sistema cortado, reconstruye los sistemas alterados (si el catálogo tiene su misma versión) y regenera INDICE.md,
-    el bloque de AGENTES.md/AGENTS.md/CLAUDE.md y las protecciones. FLUJO.json inválido vuelve al último respaldo o a «manual»."""
+    de sistema cortado, reconstruye los sistemas alterados (si el catálogo tiene su misma versión) y regenera indice.uxyn.md,
+    el bloque de AGENTES.md/AGENTS.md/CLAUDE.md y las protecciones. flujo.uxyn.json inválido vuelve al último respaldo o a «manual»."""
     raiz_app = Path(raiz_app).resolve()
     with transaccion.candado(raiz_app, "reparar"):   # nunca toma por interrumpida la transacción viva de otro proceso
         return _reparar(raiz_app, cat)
@@ -221,7 +221,7 @@ def _reparar(raiz_app: Path, cat: Path | None) -> list[str]:
             hechos.append(f"{resto.name}: resto de un cambio cortado retirado")
     if not sistemas.is_dir():
         return hechos
-    previo = transaccion.ultimo(raiz_app)   # el de antes de esta reparación: el suyo propio ya trae el FLUJO.json malo
+    previo = transaccion.ultimo(raiz_app)   # el de antes de esta reparación: el suyo propio ya trae el flujo.uxyn.json malo
     with transaccion.transaccion(raiz_app, "reparar"):
         disponibles = fuentes.versiones(cat)
         for e in estado(raiz_app, cat, disponibles):
@@ -243,7 +243,7 @@ def _reparar(raiz_app: Path, cat: Path | None) -> list[str]:
             except ValueError:
                 flujo_malo = True
         if flujo_malo:
-            # El último FLUJO.json que dejó un cambio terminado bien y, si no vale, el del último respaldo.
+            # El último flujo.uxyn.json que dejó un cambio terminado bien y, si no vale, el del último respaldo.
             candidatas = [transaccion.carpeta_respaldos(raiz_app) / transaccion.FLUJO_BUENO]
             if previo:
                 candidatas.append(previo / "copia" / base.CARPETA_RAIZ / esp.FLUJO)
@@ -256,11 +256,11 @@ def _reparar(raiz_app: Path, cat: Path | None) -> list[str]:
                     bueno = None
                 if bueno is not None and not esp.validar_flujo(bueno, ids_instalados):
                     ruta.write_text(texto, encoding="utf-8")
-                    hechos.append("FLUJO.json: inválido; restaurado del último respaldo")
+                    hechos.append("flujo.uxyn.json: inválido; restaurado del último respaldo")
                     break
             else:
                 ruta.unlink()
-                hechos.append("FLUJO.json: inválido; vuelve a modo manual")
+                hechos.append("flujo.uxyn.json: inválido; vuelve a modo manual")
         generar.regenerar(raiz_app)
     import nucleo
     for pid in nucleo.asegurar_recibos(raiz_app, origen="reparar"):

@@ -60,7 +60,7 @@ class TestCatalogo(Base):
         self.assertEqual(base.leer_manifiesto(demo)["activacion"], ["pruebas-demo", "pruebas demo"])
         self.assertIn("# Pruebas demo", (demo / base.ENTRADA).read_text(encoding="utf-8"))
         self.assertNotIn("{{", (demo / base.ENTRADA).read_text(encoding="utf-8"))
-        self.assertTrue((demo / "scripts" / "comun" / "fichas.py").is_file())
+        self.assertTrue((demo / "scripts" / "uxyn" / "fichas.py").is_file())
 
     def test_construir_es_portatil_e_integro(self):
         salida = catalogo.construir("pruebas-demo", Path(self.tmp.name) / "dist", self.cat)
@@ -81,7 +81,7 @@ class TestCatalogo(Base):
         self.assertEqual(base.leer_manifiesto(self.cat / "pruebas-demo")["version"], "0.2.0")
 
     def test_script_comun_cambiado_avisa_sin_fallar(self):
-        fichas = "scripts/comun/fichas.py"
+        fichas = "scripts/uxyn/fichas.py"
         texto = catalogo.leer_archivo("pruebas-demo", fichas, self.cat) + "# cambio propio del sistema\n"
         self.assertEqual(catalogo.guardar_archivo("pruebas-demo", fichas, texto, self.cat), [])
         (demo,) = [m for m in catalogo.listar(self.cat) if m["id"] == "pruebas-demo"]
@@ -101,7 +101,7 @@ class TestRepo(Base):
         # bits de permiso y no os.access: como root os.access dice que todo se puede escribir (C-01)
         self.assertEqual(stat.S_IMODE((sistema / "readme.uxyn.md").stat().st_mode) & 0o222, 0)
         self.assertTrue((self.repo / ".uxyngraphar" / "trabajo" / "pruebas-demo").is_dir())
-        self.assertIn("`pruebas-demo`", (self.repo / ".uxyngraphar" / "INDICE.md").read_text(encoding="utf-8"))
+        self.assertIn("`pruebas-demo`", (self.repo / ".uxyngraphar" / "indice.uxyn.md").read_text(encoding="utf-8"))
         agentes = (self.repo / "AGENTES.md").read_text(encoding="utf-8")
         self.assertTrue(agentes.startswith("# Mis reglas\n\nNo tocar.\n"))
         self.assertEqual(agentes.count(generar.INICIO), 1)
@@ -115,7 +115,7 @@ class TestRepo(Base):
         trabajo = self.repo / ".uxyngraphar" / "trabajo" / "pruebas-demo"
         (trabajo / "fichas").mkdir()
         (trabajo / "fichas" / "mia.md").write_text("---\nid: x\nstatus: abierta\n---\n", encoding="utf-8")
-        (trabajo / "ajustes.json").write_text('{"limite": 3}', encoding="utf-8")
+        (trabajo / "ajustes.uxyn.json").write_text('{"limite": 3}', encoding="utf-8")
         antes = huella(self.repo / ".uxyngraphar" / "trabajo")
         self.assertEqual(repo.actualizar(self.repo, None, self.cat), [])
         catalogo.guardar_archivo("pruebas-demo", "readme.uxyn.md", con_titulo(self.cat / "pruebas-demo", "Demo v2"), self.cat)
@@ -169,8 +169,8 @@ class TestRepo(Base):
         self.assertEqual(catalogo.guardar_archivo("pruebas-demo", "sistema.uxyn.json", json.dumps(m), self.cat), [])
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
         deny = json.loads(ajustes.read_text(encoding="utf-8"))["permissions"]["deny"]
-        for regla in ("Read(.env)", "Edit(.uxyngraphar/sistemas-de-gobernanza/**)", "Write(.uxyngraphar/FLUJO.json)",
-                      "Write(.uxyngraphar/flujos/**)", "Edit(.uxyngraphar/trabajo/*/ajustes.json)",
+        for regla in ("Read(.env)", "Edit(.uxyngraphar/sistemas-de-gobernanza/**)", "Write(.uxyngraphar/flujo.uxyn.json)",
+                      "Write(.uxyngraphar/flujos/**)", "Edit(.uxyngraphar/trabajo/*/ajustes.uxyn.json)",
                       "Edit(.uxyngraphar/trabajo/pruebas-demo/reglas/**)", "Bash(UXYNGRAPHAR_HUMANO=1:*)"):
             self.assertIn(regla, deny)
         self.assertIn(".uxyngraphar/trabajo/pruebas-demo/archivo/", (self.repo / ".cursorignore").read_text(encoding="utf-8"))

@@ -33,8 +33,8 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
 # Lo que todo sistema nuevo trae de serie (núcleo + prompts/ + config/ + piezas con contenido de arranque).
 ESQUELETO = {"sistema.uxyn.json", "readme.uxyn.md", "sistema.uxyn.md", "memorias.uxyn.md", "limites.uxyn.md", "permisos.uxyn.md", "CHANGELOG.md",
-             "HERRAMIENTAS.md", "prompts/readme.uxyn.md", "prompts/agente.md", "prompts/revision.md", "config/readme.uxyn.md",
-             "config/ajustes.json", "proceso/preparar.md", "proceso/ejecutar.md", "proceso/cerrar.md",
+             "HERRAMIENTAS.md", "prompts/readme.uxyn.md", "prompts/agente.uxyn.md", "prompts/revision.uxyn.md", "config/readme.uxyn.md",
+             "config/ajustes.uxyn.json", "proceso/preparar.md", "proceso/ejecutar.md", "proceso/cerrar.md",
              "skills/accion-principal/SKILL.md", "referencia/guia.md", "ejemplos/caso.md", "pruebas/test_sistema.py"}
 
 
@@ -48,7 +48,7 @@ def material() -> dict[str, bytes]:
         "Mi Sistema/kits/datos/anidado/tabla.yaml": b"clave: 1\n",
         "Mi Sistema/kits/script.sh": b"#!/bin/sh\necho hola\n",
         "Mi Sistema/recursos/logo.png": PNG,
-        "Mi Sistema/ajustes.json": b'{"idioma": "en", "mio": true}',
+        "Mi Sistema/ajustes.uxyn.json": b'{"idioma": "en", "mio": true}',
         "Mi Sistema/notas de dise\xc3\xb1o.txt".encode("latin-1").decode("utf-8"): "ñ\n".encode(),
         "Mi Sistema/sistema.uxyn.json": json.dumps({"version": "0.3.0", "activacion": ["pagos"], "ajustes": {"tono": "serio"},
                                                "permisos": {"rutas": {"protegidas": ["docs/"]}}}).encode(),
@@ -97,7 +97,7 @@ class TestEsqueletoCompleto(ConCatalogo):
     def test_desde_especificacion_tambien_trae_prompts_y_config(self):
         r = generador.desde_spec(generador.plantilla_spec("contratos-de-pago"), aplicar=True, raiz=self.cat)
         self.assertEqual(r["errores"], [])
-        self.assertLessEqual({"prompts/agente.md", "config/ajustes.json"}, self.archivos("contratos-de-pago"))
+        self.assertLessEqual({"prompts/agente.uxyn.md", "config/ajustes.uxyn.json"}, self.archivos("contratos-de-pago"))
 
     def test_importar_zip(self):
         r = importar.importar(importar.desde_zip(como_zip(material())), pid="contratos-de-pago", raiz=self.cat)
@@ -142,13 +142,13 @@ class TestImportarSinPerderNada(ConCatalogo):
             self.assertIn(limpio, destinos, rel)
             if limpio == "readme.uxyn.md":   # el README recibe el bloque de entrada del kit, con el texto de la persona intacto
                 self.assertIn("Mi texto.", (self.c / "readme.uxyn.md").read_text(encoding="utf-8"))
-            elif limpio not in ("sistema.uxyn.json", "ajustes.json"):
+            elif limpio not in ("sistema.uxyn.json", "ajustes.uxyn.json"):
                 self.assertEqual((self.c / destinos[limpio]).read_bytes(), datos, rel)
 
     def test_mapeo(self):
         hay = set(base.archivos_del_sistema(self.c))
         for rel in ("readme.uxyn.md", "referencia/manual.md", "prompts/base.md", "kits/datos/anidado/tabla.yaml", "kits/script.sh",
-                    "referencia/logo.png", "referencia/notas-de-diseno.txt", "config/ajustes.json"):
+                    "referencia/logo.png", "referencia/notas-de-diseno.txt", "config/ajustes.uxyn.json"):
             self.assertIn(rel, hay)
         self.assertIn("Mi texto.", (self.c / "readme.uxyn.md").read_text(encoding="utf-8"))
         self.assertIn({"de": "notas de diseño.txt", "a": "notas-de-diseno.txt"}, self.r["renombrados"])
@@ -162,7 +162,7 @@ class TestImportarSinPerderNada(ConCatalogo):
         self.assertFalse([e for e in self.r["errores"] if "no es parte del núcleo" in e], self.r["errores"])
 
     def test_fusion_de_configuraciones(self):
-        ajustes = json.loads((self.c / "config/ajustes.json").read_text(encoding="utf-8"))
+        ajustes = json.loads((self.c / "config/ajustes.uxyn.json").read_text(encoding="utf-8"))
         self.assertEqual(ajustes["idioma"], "en", "el valor de la persona manda")
         self.assertTrue(ajustes["mio"], "las claves nuevas de la persona se quedan")
         self.assertTrue(ajustes["revision_humana"], "las claves de la base que no tocó se quedan")
@@ -202,9 +202,9 @@ class TestImportarSinPerderNada(ConCatalogo):
             importar.desde_zip(b"no es un zip")
 
     def test_lo_reservado_se_guarda_aparte(self):
-        r = importar.importar({"integridad.uxyn.json": b"{}", "scripts/comun/viejo.py": b"x = 1\n"}, pid="pagos-de-prueba", raiz=self.cat)
+        r = importar.importar({"integridad.uxyn.json": b"{}", "scripts/uxyn/viejo.py": b"x = 1\n"}, pid="pagos-de-prueba", raiz=self.cat)
         hay = set(base.archivos_del_sistema(self.cat / "pagos-de-prueba"))
-        self.assertLessEqual({"importado/integridad.uxyn.json", "importado/scripts/comun/viejo.py"}, hay)
+        self.assertLessEqual({"importado/integridad.uxyn.json", "importado/scripts/uxyn/viejo.py"}, hay)
         self.assertEqual(r["total_importados"], 2)
 
 
@@ -239,7 +239,7 @@ class TestTodosLosArchivos(ConCatalogo):
         with zipfile.ZipFile(z) as zz:
             nombres = set(zz.namelist())
             self.assertEqual(zz.read("contratos-de-pago/kits/datos/anidado/tabla.yaml").replace(b"\r\n", b"\n"), b"clave: 2\n")
-        for rel in ("kits/bin/script.sh", "plantillas/nueva/carta.txt", "referencia/logo.png", "prompts/base.md", "config/ajustes.json"):
+        for rel in ("kits/bin/script.sh", "plantillas/nueva/carta.txt", "referencia/logo.png", "prompts/base.md", "config/ajustes.uxyn.json"):
             self.assertIn(f"contratos-de-pago/{rel}", nombres)
 
 
@@ -249,7 +249,7 @@ class TestSincronizacionTodosLosArchivos(ConWeb):
         r = creador.subir("contratos-de-pago", cat=self.cat)
         self.assertEqual(r["solo_en_equipo"], ["referencia/logo.png"])
         web = Servidor.borradores["contratos-de-pago"]["archivos"]
-        for rel in ("kits/datos/anidado/tabla.yaml", "kits/script.sh", "prompts/base.md", "config/ajustes.json", "referencia/notas-de-diseno.txt"):
+        for rel in ("kits/datos/anidado/tabla.yaml", "kits/script.sh", "prompts/base.md", "config/ajustes.uxyn.json", "referencia/notas-de-diseno.txt"):
             self.assertIn(rel, web)
         web["kits/datos/anidado/tabla.yaml"] = "clave: web\n"
         web["docs-nuevos/otro/leeme.txt"] = "nuevo en la web\n"

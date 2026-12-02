@@ -169,7 +169,7 @@ def _escribible(d: dict, accion: str = "", destructiva: bool = False) -> Path:
         _confirmado(raiz, d, accion)
     return raiz
 def _flujo_sin_escribir(raiz: Path) -> dict:
-    """FLUJO.json del proyecto o, si aún no existe, el inicial en memoria: consultar nunca escribe en el proyecto."""
+    """flujo.uxyn.json del proyecto o, si aún no existe, el inicial en memoria: consultar nunca escribe en el proyecto."""
     return generar.leer_flujo(raiz) if generar.ruta_flujo(raiz).is_file() else dict(generar.esp.FLUJO_INICIAL)
 def _estado_repo(d: dict) -> dict:
     raiz = _raiz(d)

@@ -118,10 +118,10 @@ class TestRepararProyecto(Base):
     def test_flujo_invalido_vuelve_al_ultimo_bueno(self):
         bueno = {**generar.leer_flujo(self.repo), "modo": "trabajar_con", "trabajar_con": "pruebas-demo"}
         self.assertEqual(generar.guardar_flujo(self.repo, bueno), [])
-        repo.actualizar(self.repo, cat=self.cat, forzar=True)   # deja un respaldo con ese FLUJO.json
+        repo.actualizar(self.repo, cat=self.cat, forzar=True)   # deja un respaldo con ese flujo.uxyn.json
         generar.ruta_flujo(self.repo).write_text("{roto", encoding="utf-8")
         hechos = repo.reparar(self.repo, self.cat)
-        self.assertIn("FLUJO.json: inválido; restaurado del último respaldo", hechos)
+        self.assertIn("flujo.uxyn.json: inválido; restaurado del último respaldo", hechos)
         self.assertEqual(generar.leer_flujo(self.repo)["trabajar_con"], "pruebas-demo")
 
     def test_proyecto_sano_no_cambia(self):
@@ -166,7 +166,7 @@ class TestDesinstalacion(Base):
         informe = desinstalacion.ejecutar("proyectos")
         self.assertEqual(informe["pendiente"], [], desinstalacion.texto_informe(informe))
         self.assertFalse((self.repo / base.CARPETA_SISTEMAS_DE_GOBERNANZA).exists())
-        self.assertFalse((self.repo / base.CARPETA_RAIZ / "FLUJO.json").exists())
+        self.assertFalse((self.repo / base.CARPETA_RAIZ / "flujo.uxyn.json").exists())
         self.assertEqual((self.repo / base.CARPETA_TRABAJO / "pruebas-demo" / "nota.md").read_text(), "mi trabajo\n")
         self.assertTrue((self.repo / "codigo.py").is_file())
         self.assertFalse((self.otro / base.CARPETA_SISTEMAS_DE_GOBERNANZA).exists())
@@ -264,7 +264,7 @@ class TestCasa(unittest.TestCase):
         manifiesto = {
             "manifiesto_formato": 1, "id": sid, "version": "1.0.0", "titulo": "Demo legado",
             "descripcion": "sistema con nombres anteriores al sello .uxyn", "familia": "proceso",
-            "motor": ">=1.0,<2", "entrada": "README.md", "verificaciones": ["scripts/comun/verificar.py"],
+            "motor": ">=1.0,<2", "entrada": "README.md", "verificaciones": ["scripts/uxyn/verificar.py"],
             "activacion": [sid, "demo legado"], "alcance": {"problemas": [{"id": "x", "descripcion": "x"}],
             "fuera_de_alcance": [{"tema": "a", "derivar_a": None}, {"tema": "b", "derivar_a": None}]},
             "piezas": {},
@@ -289,7 +289,7 @@ class TestCasa(unittest.TestCase):
         casa.escribir_json("casa.json", {"formato": 2})
         casa.escribir_json("proyectos.json", {"proyectos": [str(proyecto)]})
         self.assertEqual(casa.migrar()[0], 0)
-        self.assertEqual(casa.formato(), 3)
+        self.assertEqual(casa.formato(), casa.FORMATO_CASA)
         self.assertTrue((c / base.MANIFIESTO).is_file())
         self.assertFalse((c / "sistema.json").exists())
         self.assertTrue((c / base.ENTRADA).is_file())

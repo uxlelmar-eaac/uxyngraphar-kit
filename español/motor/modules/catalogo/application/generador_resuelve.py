@@ -111,7 +111,7 @@ def _memorias_md(spec: dict) -> str:
     pid = spec["id"]
     return (f"# Memorias\n\nLo que el agente y la persona acuerdan recordar de este proyecto al trabajar con {spec['titulo'].lower()}.\n\n"
             f"Viven en `{base.CARPETA_TRABAJO}/{pid}/memorias/` y se gestionan con "
-            f"`python3 {base.CARPETA_SISTEMAS_DE_GOBERNANZA}/{pid}/scripts/comun/memorias.py`. El agente las lee al activar el "
+            f"`python3 {base.CARPETA_SISTEMAS_DE_GOBERNANZA}/{pid}/scripts/uxyn/memorias.py`. El agente las lee al activar el "
             "sistema, aplica las vigentes y propone nuevas (quedan «propuesta»); solo una persona las aprueba o archiva (`--humano`).\n\n"
             f"## Qué recordar\n\n{_vinetas(memorias['recordar'])}\n\n## Qué no recordar\n\n{_vinetas(memorias['no_recordar'])}\n")
 
@@ -155,7 +155,14 @@ def _fase_md(f: dict) -> str:
 def _skill_md(s: dict) -> str:
     partes = [f"---\nname: {s['nombre']}\ndescription: {s['descripcion']}\nresuelve: {_lista_fm(s.get('resuelve'))}\n---",
               f"# {s.get('titulo') or s['nombre'].replace('-', ' ').capitalize()}",
-              "## Cuándo usarla", _vinetas(s["cuando"]), "## Pasos", _numeradas(s["pasos"])]
+              "## Cuándo usarla", _vinetas(s["cuando"])]
+    if s.get("cuando_no"):
+        partes += ["## Cuándo no usarla", _vinetas(s["cuando_no"])]
+    if s.get("entradas"):
+        partes += ["## Entradas", _vinetas(s["entradas"])]
+    partes += ["## Pasos", _numeradas(s["pasos"])]
+    if s.get("validacion"):
+        partes += ["## Validación", _vinetas(s["validacion"])]
     if s.get("resultado"):
         partes += ["## Resultado", _vinetas(s["resultado"])]
     return "\n\n".join(partes) + "\n"

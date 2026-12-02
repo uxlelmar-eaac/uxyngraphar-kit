@@ -2,7 +2,7 @@
 
 Scripts del sistema (Python, solo librería estándar). Rutas relativas a la carpeta del sistema.
 
-## `scripts/comun/verificar.py`
+## `scripts/uxyn/verificar.py`
 
 Verificación genérica: integridad del sistema y fichas del trabajo. Código 0 = sin errores.
 

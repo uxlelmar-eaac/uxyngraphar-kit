@@ -87,7 +87,8 @@ class TestPantalla(unittest.TestCase):
         app = (WEB / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('import * as revision from "./vistas/revision.js"', app)
         js = (WEB / "js" / "vistas" / "revision.js").read_text(encoding="utf-8")
-        for texto in ('"Mejorar"', '"Añadir nota"', '"Resaltar"', "/api/creador/mejorar-fragmento", '"Pedir a uxyn que use mis notas"'):
+        # 1.7.x: revisión embebida en Editor; «Mejorar» / pedir-a-uxyn salieron del kit (van a la web).
+        for texto in ('"Añadir nota"', '"Resaltar"', '"Copiar para agente"', "montarRevision"):
             self.assertIn(texto, js)
         taller = (WEB / "js" / "vistas" / "creador-sistemas.js").read_text(encoding="utf-8")
         # 1.7.0: el chat de uxyn ya no monta «pedir notas» en el kit; el enlace abre la web.

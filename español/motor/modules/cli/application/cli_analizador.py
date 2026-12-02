@@ -200,7 +200,7 @@ def analizador() -> argparse.ArgumentParser:
         s.add_argument("--repo", default=".")
         if nombre == "instalar":
             s.add_argument("ids", nargs="+")
-            s.add_argument("--base", help="sistema base: FLUJO.json en trabajar_con con ese id")
+            s.add_argument("--base", help="sistema base: flujo.uxyn.json en trabajar_con con ese id")
         elif nombre == "actualizar":
             s.add_argument("ids", nargs="*")
             s.add_argument("--forzar", action="store_true")
@@ -212,7 +212,7 @@ def analizador() -> argparse.ArgumentParser:
         elif nombre == "flujo":
             s.add_argument("accion_flujo", nargs="?",
                            choices=("listar-presets", "guardar-como", "activar", "borrar"),
-                           help="presets del proyecto en .uxyngraphar/flujos/ (sin acción: ver o editar FLUJO.json)")
+                           help="presets del proyecto en .uxyngraphar/flujos/ (sin acción: ver o editar flujo.uxyn.json)")
             s.add_argument("nombre_o_id", nargs="?", help="nombre (guardar-como) o id (activar|borrar)")
             s.add_argument("--descripcion", default="", help="descripción al guardar-como")
             s.add_argument("--modo", choices=esp.MODOS)

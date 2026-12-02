@@ -286,7 +286,7 @@ def _integracion(d: dict) -> dict:
 
 
 def _registrados(rutas: list) -> list[str]:
-    """Solo proyectos registrados: aplicar un flujo instala sistemas y escribe FLUJO.json."""
+    """Solo proyectos registrados: aplicar un flujo instala sistemas y escribe flujo.uxyn.json."""
     return [str(_raiz({"repo": r}, escribir=True)) for r in rutas]
 
 

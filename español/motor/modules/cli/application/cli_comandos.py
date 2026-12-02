@@ -77,7 +77,7 @@ def cmd_flujo(a) -> int:
         # Cambiar el activo a mano desvincula el preset (sigue en .uxyngraphar/flujos/).
         errores = generar.guardar_flujo(raiz, {**{k: v for k, v in flujo.items() if k != "preset"}, **cambios})
         if errores:
-            print("FLUJO.json no cambió:\n  " + "\n  ".join(errores), file=sys.stderr)
+            print("flujo.uxyn.json no cambió:\n  " + "\n  ".join(errores), file=sys.stderr)
             return 1
         flujo = generar.leer_flujo(raiz)
     print(json.dumps(flujo, ensure_ascii=False, indent=2))

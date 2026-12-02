@@ -1,6 +1,6 @@
 """Límites y permisos de un sistema: qué hace el agente solo, qué decide una persona y qué rutas del trabajo no toca.
 
-Parte del propio sistema (`scripts/comun/`). La fuente es «permisos» en `sistema.uxyn.json`; `permisos.uxyn.md` lleva un bloque
+Parte del propio sistema (`scripts/uxyn/`). La fuente es «permisos» en `sistema.uxyn.json`; `permisos.uxyn.md` lleva un bloque
 generado a partir de él (entre marcas) y `limites.uxyn.md` las reglas duras. Los scripts propios llaman a `exigir` antes de
 una acción que solo decide una persona.
 """
@@ -14,9 +14,9 @@ import uxyn_base as base
 
 INICIO = "<!-- uxyngraphar:permisos:inicio -->"
 FIN = "<!-- uxyngraphar:permisos:fin -->"
-MEMORIAS_AGENTE = ("scripts/comun/memorias.py listar", "scripts/comun/memorias.py ver", "scripts/comun/memorias.py nueva")
-MEMORIAS_PERSONA = ("scripts/comun/memorias.py aprobar", "scripts/comun/memorias.py archivar")
-SIEMPRE_PROTEGIDAS = ("ajustes.json",)
+MEMORIAS_AGENTE = ("scripts/uxyn/memorias.py listar", "scripts/uxyn/memorias.py ver", "scripts/uxyn/memorias.py nueva")
+MEMORIAS_PERSONA = ("scripts/uxyn/memorias.py aprobar", "scripts/uxyn/memorias.py archivar")
+SIEMPRE_PROTEGIDAS = ("ajustes.uxyn.json",)
 EXIGE = re.compile(r"\b(?:exigir|exigir_humano)\(")
 
 
@@ -62,7 +62,7 @@ def bloque(m: dict) -> str:
     agente += [f"`{a}`" + (" (las memorias nacen «propuesta»)" if a.endswith(" nueva") and "memorias.py" in a else "")
                for a in del_agente(m)]
     if m.get("fichas"):
-        agente.append("`scripts/comun/fichas.py nueva` y `estado`, salvo los status de «Solo una persona».")
+        agente.append("`scripts/uxyn/fichas.py nueva` y `estado`, salvo los status de «Solo una persona».")
     persona = [f"`{a}`" for a in solo_persona(m)]
     persona += [f"Fichas «{tipo}»: poner {', '.join(f'«{s}»' for s in estados)}"
                 + (" (también crearlas, porque nacen así)" if m["fichas"][tipo].get("inicial") in estados else "") + "."
@@ -108,12 +108,12 @@ def al_dia(sistema: Path) -> bool:
 
 
 def scripts_que_faltan(sistema: Path, m: dict, comun: Path | None = None) -> list[str]:
-    """Scripts citados en «permisos.acciones» que no existen (los de `scripts/comun/` también valen en `comun`)."""
+    """Scripts citados en «permisos.acciones» que no existen (los de `scripts/uxyn/` también valen en `comun`)."""
     faltan = []
     for clave in base.CLAVES_ACCIONES:
         for a in base.acciones_permiso(m, clave):
             script = base.script_de_accion(a)
-            en_comun = comun is not None and script.startswith("scripts/comun/") and (comun / script[len("scripts/comun/"):]).is_file()
+            en_comun = comun is not None and script.startswith("scripts/uxyn/") and (comun / script[len("scripts/uxyn/"):]).is_file()
             if not (Path(sistema) / script).is_file() and not en_comun and script not in faltan:
                 faltan.append(script)
     return faltan
@@ -125,7 +125,7 @@ def sin_exigir(sistema: Path, m: dict) -> list[str]:
     for a in base.acciones_permiso(m, "solo_persona"):
         script = base.script_de_accion(a)
         ruta = Path(sistema) / script
-        if script.startswith("scripts/comun/") or not ruta.is_file() or script in salida:
+        if script.startswith("scripts/uxyn/") or not ruta.is_file() or script in salida:
             continue
         if not EXIGE.search(ruta.read_text(encoding="utf-8", errors="replace")):
             salida.append(script)

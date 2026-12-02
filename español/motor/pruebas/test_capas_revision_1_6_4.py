@@ -1,6 +1,6 @@
 """1.6.4: la revisión de archivos colorea cada ruta según su capa de uxyngraphar (núcleo, estándar, común o propio).
 
-Las listas de la vista (`estructura-sistema.js`) son las de `_base/scripts/comun/uxyn_base.py`: si el protocolo cambia
+Las listas de la vista (`estructura-sistema.js`) son las de `_base/scripts/uxyn/uxyn_base.py`: si el protocolo cambia
 sus piezas o su núcleo, esta prueba avisa."""
 
 from __future__ import annotations
@@ -36,8 +36,8 @@ class TestCapas(unittest.TestCase):
     def test_capa_de_cada_ruta(self):
         codigo = (
             f"import {{ capaDe, contarCapas }} from {json.dumps(ESTRUCTURA.as_uri())};"
-            "const r = ['limites.uxyn.md','proceso/diagnosticar.md','skills','scripts/comun/memorias.py','scripts',"
-            "'config/ajustes.json','prompts/agente.md','CHANGELOG.md','integridad.uxyn.json'];"
+            "const r = ['limites.uxyn.md','proceso/diagnosticar.md','skills','scripts/uxyn/memorias.py','scripts',"
+            "'config/ajustes.uxyn.json','prompts/agente.uxyn.md','CHANGELOG.md','integridad.uxyn.json'];"
             "console.log(JSON.stringify([r.map(capaDe), contarCapas(r)]));"
         )
         salida = subprocess.run(["node", "--input-type=module", "-e", codigo], capture_output=True, text=True, check=True)

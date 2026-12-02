@@ -23,7 +23,7 @@ def proyecto(raiz: Path) -> Path:
                                                   "activacion": ["demo"]}), encoding="utf-8")
     (sis / "readme.uxyn.md").write_text("# Demo\n", encoding="utf-8")
     (sis / "limites.uxyn.md").write_text("límites\n", encoding="utf-8")
-    (raiz / ".uxyngraphar" / "FLUJO.json").write_text('{"modo": "manual"}', encoding="utf-8")
+    (raiz / ".uxyngraphar" / "flujo.uxyn.json").write_text('{"modo": "manual"}', encoding="utf-8")
     return raiz
 
 

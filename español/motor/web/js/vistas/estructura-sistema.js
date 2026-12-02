@@ -35,7 +35,7 @@ export function contarEstructura(rutas) {
 
 // ── Capas de uxyngraphar ───────────────────────────────────────────────────────────────────────────────────────
 // Qué parte de un sistema pone el marco de uxyngraphar y qué es propio del sistema. Las mismas listas que
-// `_base/scripts/comun/uxyn_base.py` (NUCLEO, INTEGRIDAD y PIEZAS) y que la web (creator/systemStructure.ts).
+// `_base/scripts/uxyn/uxyn_base.py` (NUCLEO, INTEGRIDAD y PIEZAS) y que la web (creator/systemStructure.ts).
 
 /** Archivos del núcleo: todo sistema los tiene (más la huella de integridad). */
 export const NUCLEO = ["sistema.uxyn.json", "readme.uxyn.md", "sistema.uxyn.md", "memorias.uxyn.md", "limites.uxyn.md", "permisos.uxyn.md", "integridad.uxyn.json"];
@@ -43,7 +43,7 @@ export const NUCLEO = ["sistema.uxyn.json", "readme.uxyn.md", "sistema.uxyn.md",
 export const PIEZAS = ["proceso", "skills", "COMPONENTES.md", "HERRAMIENTAS.md", "andamiaje", "plantillas", "referencia",
   "ejemplos", "pruebas", "CHANGELOG.md"];
 /** Scripts comunes que el generador copia igual en todos los sistemas. */
-export const COMUN = "scripts/comun";
+export const COMUN = "scripts/uxyn";
 
 export const CAPAS = {
   nucleo: { nombre: "Núcleo", que: "Lo que todo sistema de uxyngraphar tiene: manifiesto, presentación, alcance, memorias, límites y permisos" },

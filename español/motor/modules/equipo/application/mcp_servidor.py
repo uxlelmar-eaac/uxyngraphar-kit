@@ -33,7 +33,7 @@ HERRAMIENTAS = [
                      "required": []}},
     {"name": "leer_sistema", "description": "Lee un sistema instalado (README, alcance, límites, permisos, memorias) solo si está íntegro.",
      "inputSchema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
-    {"name": "flujo", "description": "Cómo quiere trabajar la persona en este proyecto (.uxyngraphar/FLUJO.json), con aviso si cambió fuera del motor.",
+    {"name": "flujo", "description": "Cómo quiere trabajar la persona en este proyecto (.uxyngraphar/flujo.uxyn.json), con aviso si cambió fuera del motor.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "permisos_del_sistema", "description": "Resume permisos.uxyn.md y el campo permisos del manifiesto de un sistema íntegro.",
      "inputSchema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
@@ -111,7 +111,7 @@ def llamar(nombre: str, argumentos: dict) -> str:
         raiz = _proyecto()
         datos = generar.leer_flujo(raiz)
         if base.flujo_cambiado_fuera(raiz):
-            return json.dumps({"flujo": datos, "aviso": "FLUJO.json cambió fuera del panel y de uxyngraphar flujo. "
+            return json.dumps({"flujo": datos, "aviso": "flujo.uxyn.json cambió fuera del panel y de uxyngraphar flujo. "
                                "Si no fue la persona, detente y pregúntale."}, ensure_ascii=False, indent=1)
         return json.dumps(datos, ensure_ascii=False, indent=1)
     if nombre == "permisos_del_sistema":

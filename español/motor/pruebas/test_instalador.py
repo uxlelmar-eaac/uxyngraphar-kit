@@ -126,11 +126,11 @@ class TestPublicado(Entorno):
         self.assertEqual(za.read_bytes(), (b / za.name).read_bytes())
         nombres = zipfile.ZipFile(za).namelist()
         self.assertFalse([n for n in nombres if "/motor/pruebas/" in n or "__pycache__" in n or "_cache/" in n])
-        # el instalador llega vacío: de sistemas-de-gobernanza/ solo va _base (protocolo y scripts/comun)
+        # el instalador llega vacío: de sistemas-de-gobernanza/ solo va _base (protocolo y scripts/uxyn)
         raiz = f"uxyngraphar-{VERSION}/sistemas-de-gobernanza/"
         self.assertEqual({n[len(raiz):].split("/")[0] for n in nombres if n.startswith(raiz)}, {"_base"})
         for rel in ("motor/uxyngraphar.py", "motor/VERSION", "motor/cli.py", "motor/remoto.py", "motor/artefacto.py",
-                    "sistemas-de-gobernanza/_base/scripts/comun/fichas.py"):
+                    "sistemas-de-gobernanza/_base/scripts/uxyn/fichas.py"):
             self.assertIn(f"uxyngraphar-{VERSION}/{rel}", nombres)
 
 

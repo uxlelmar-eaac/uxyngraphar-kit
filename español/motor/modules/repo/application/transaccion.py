@@ -64,7 +64,7 @@ def _copiar(origen: Path, destino: Path, enlazar: bool = False) -> None:
         shutil.copy2(origen, destino)
 FLUJO_BUENO = "FLUJO-bueno.json"
 def guardar_flujo_bueno(raiz_app: Path) -> None:
-    """Copia, junto a los respaldos, el FLUJO.json que dejó un cambio terminado bien: «reparar» lo recupera si luego
+    """Copia, junto a los respaldos, el flujo.uxyn.json que dejó un cambio terminado bien: «reparar» lo recupera si luego
     se estropea, aunque el respaldo de ese cambio se haya borrado por no cambiar nada."""
     raiz_app = Path(raiz_app).resolve()
     ruta = raiz_app / base.CARPETA_RAIZ / esp.FLUJO

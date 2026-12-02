@@ -8,7 +8,7 @@ arranque) y después se colocan encima los archivos de la persona:
   - `sistema.uxyn.json` y los JSON de `config/` que chocan con los de la base se fusionan: los valores de la persona mandan;
   - todo lo demás se conserva en su ruta relativa original (con el nombre saneado a ASCII sin espacios si hace falta),
     incluidos los binarios;
-  - lo que la construcción añade sola (`integridad.uxyn.json`, `scripts/comun/`) se guarda en `importado/` en vez de tirarlo.
+  - lo que la construcción añade sola (`integridad.uxyn.json`, `scripts/uxyn/`) se guarda en `importado/` en vez de tirarlo.
 
 Solo se ignora basura de sistema (`__MACOSX/`, `.DS_Store`, `__pycache__/`, `*.pyc`, `.git/`), y se dice cuál.
 Devuelve el resumen: qué se mapeó, qué puso la base, qué se conservó tal cual, qué se fusionó y qué se renombró.
@@ -54,7 +54,7 @@ CONFIG = {".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".env"}
 DOCUMENTOS = {".md", ".txt", ".pdf", ".rst", ".doc", ".docx", ".odt", ".html"}
 
 def _solo_nucleo(c: Path, escritos: dict[str, str], de_la_base: set[str], m_usuario: dict) -> None:
-    """Modo «adaptar»: de la base solo queda el núcleo (y scripts/comun/); lo demás que puso la base y la persona no
+    """Modo «adaptar»: de la base solo queda el núcleo (y scripts/uxyn/); lo demás que puso la base y la persona no
     trajo (prompts/, config/…) se retira, y las piezas que ya trae se declaran tal cual."""
     for rel in sorted(de_la_base):
         if rel in base.NUCLEO or rel.startswith(esp.DESTINO_COMUN + "/") or rel in escritos:

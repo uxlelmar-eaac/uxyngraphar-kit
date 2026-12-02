@@ -14,8 +14,8 @@ Catálogo (aquí se crean y editan los sistemas):
   nomenclatura                               status heredados del catálogo pendientes de pasar al vocabulario
   nomenclatura migrar [--repo RUTA] [--aplicar]   fichas de un proyecto al vocabulario de NOMENCLATURA.md (por defecto simula)
   version <id> mayor|menor|parche [--nota "…"]   sube la versión en el catálogo y añade su entrada al CHANGELOG.md
-  construir <id>…|--todos --destino DIR      construye sistemas portátiles (con scripts/comun de _base e integridad.uxyn.json)
-  sincronizar-comun                          copia scripts/comun de _base en cada sistema (copias locales, no versionadas)
+  construir <id>…|--todos --destino DIR      construye sistemas portátiles (con scripts/uxyn de _base e integridad.uxyn.json)
+  sincronizar-comun                          copia scripts/uxyn de _base en cada sistema (copias locales, no versionadas)
   empaquetar <id>…|--todos --destino DIR     artefacto de cada sistema (<id>-<version>.zip reproducible, el que se publica)
 
 Mis sistemas (los de tu catálogo local; nada de esto toca el servidor ni lo publicado):
@@ -55,11 +55,11 @@ Repo (RUTA = raíz de la app; por defecto, el directorio actual):
   estado [--repo RUTA]                       instalados, versiones, integridad, actualizaciones
   verificar [--repo RUTA] [--segundos N] [--formato texto|json] [--trabajos N]   verificaciones de cada sistema
                                              (0 bien, 1 problemas, 2 error de ejecución; límite por defecto: 300 s)
-  indice [--repo RUTA]                       regenera INDICE.md, el bloque de AGENTES.md y FLUJO.json si falta
+  indice [--repo RUTA]                       regenera indice.uxyn.md, el bloque de AGENTES.md y flujo.uxyn.json si falta
   andamiar <id> [<variante> --nombre N] [--repo RUTA] [--aplicar]   andamiaje del sistema en el proyecto (simula; nunca sobrescribe)
-  flujo [--repo RUTA] [--modo M] [--leer a,b] [--trabajar-con id|-] [--secuencia a,b]   ver o cambiar FLUJO.json (persona)
+  flujo [--repo RUTA] [--modo M] [--leer a,b] [--trabajar-con id|-] [--secuencia a,b]   ver o cambiar flujo.uxyn.json (persona)
   flujo listar-presets|guardar-como NOMBRE|activar ID|borrar ID [--repo RUTA] [--descripcion T]
-                                             presets del proyecto (.uxyngraphar/flujos/); activar escribe el FLUJO.json activo
+                                             presets del proyecto (.uxyngraphar/flujos/); activar escribe el flujo.uxyn.json activo
   grupos [guardar NOMBRE RUTA…|borrar NOMBRE|actualizar NOMBRE|verificar NOMBRE|matriz NOMBRE|aplicar-flujo NOMBRE ID]
                                              repos que forman un sistema y se gestionan a la vez
   completado bash|zsh|fish|powershell        script de autocompletado (añádelo al perfil de tu shell)
@@ -199,7 +199,7 @@ def _main(a) -> int:
                 print("Nada pendiente: todos los sistemas del catálogo local siguen la nomenclatura actual.")
         elif a.cmd == "sincronizar-comun":
             cambiados = catalogo.sincronizar_comun()
-            print(("scripts/comun al día en: " + ", ".join(cambiados)) if cambiados else "todas las copias de scripts/comun estaban al día")
+            print(("scripts/uxyn al día en: " + ", ".join(cambiados)) if cambiados else "todas las copias de scripts/uxyn estaban al día")
         elif a.cmd == "version":
             print(catalogo.versionar(a.id, a.nivel, nota=a.nota))
         elif a.cmd in ("mis-sistemas", "eliminar", "papelera", "restaurar", "duplicar", "renombrar", "archivar", "desarchivar"):

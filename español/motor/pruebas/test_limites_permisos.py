@@ -24,7 +24,7 @@ esp = catalogo.esp
 SCRIPT_PROPIO = """#!/usr/bin/env python3
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent / "comun"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "uxyn"))
 import uxyn_base as base
 import uxyn_permisos as permisos
 SISTEMA = base.carpeta_sistema(Path(__file__).resolve().parent)
@@ -128,9 +128,9 @@ class TestManifiesto(Base):
         m["permisos"]["acciones"]["solo_persona"] = ["scripts/publicacion.py publicar"]
         self.manifiesto(permisos=m["permisos"])
         self.assertIn("permisos.acciones: no existe scripts/publicacion.py", self.errores())
-        m["permisos"]["acciones"]["solo_persona"] = ["scripts/comun/fichas.py estado"]
+        m["permisos"]["acciones"]["solo_persona"] = ["scripts/uxyn/fichas.py estado"]
         self.manifiesto(permisos=m["permisos"])
-        self.assertEqual(self.errores(), [], "los de scripts/comun/ salen de la base")
+        self.assertEqual(self.errores(), [], "los de scripts/uxyn/ salen de la base")
 
 
 class TestExigir(Base):
@@ -141,7 +141,7 @@ class TestExigir(Base):
         self.m = self.manifiesto(permisos=m["permisos"])
 
     def test_solo_persona_incluye_lo_implicito(self):
-        self.assertTrue(permisos.es_solo_persona(self.m, "scripts/comun/memorias.py aprobar MEM-1"))
+        self.assertTrue(permisos.es_solo_persona(self.m, "scripts/uxyn/memorias.py aprobar MEM-1"))
         self.assertTrue(permisos.es_solo_persona(self.m, "scripts/publicacion.py publicar --ya"))
         self.assertFalse(permisos.es_solo_persona(self.m, "scripts/publicacion.py previa"))
         self.assertFalse(permisos.es_solo_persona(self.m, "scripts/publicacion.py publicarlo"))

@@ -1,6 +1,6 @@
 """Barreras pasivas que el motor mantiene en un repo al instalar, actualizar o quitar sistemas.
 
-- Reglas `deny` para agentes en `.claude/settings.json`: los sistemas, FLUJO.json, INDICE.md, los `ajustes.json` del
+- Reglas `deny` para agentes en `.claude/settings.json`: los sistemas, flujo.uxyn.json, indice.uxyn.md, los `ajustes.uxyn.json` del
   trabajo, lo que cada sistema declara en «permisos.rutas.protegidas» y la variable que acredita a una persona.
 - Exclusiones de IA (`.cursorignore` y, si existen, `.geminiignore` y `.aiexclude`) para lo que cada sistema declara en
   «permisos.rutas.fuera_de_ia».
@@ -21,12 +21,12 @@ CLAUDE = ".claude/settings.json"
 EXC_INI, EXC_FIN = "# >>> uxyngraphar (sistemas): fuera del alcance de la IA", "# <<< uxyngraphar (sistemas)"
 EXCLUSIONES = (".cursorignore", ".geminiignore", ".aiexclude")
 SIEMPRE = (".cursorignore",)
-FIJAS = ("sistemas-de-gobernanza/**", "FLUJO.json", "flujos/**", "INDICE.md", "trabajo/*/ajustes.json")
+FIJAS = ("sistemas-de-gobernanza/**", "flujo.uxyn.json", "flujos/**", "indice.uxyn.md", "trabajo/*/ajustes.uxyn.json")
 BASH = (f"Bash({base.VARIABLE_HUMANO}=1:*)", f"Bash(export {base.VARIABLE_HUMANO}:*)")
 # Freno parcial a escrituras por la shell en lo que es de la persona: las reglas Bash de Claude Code comparan el prefijo
 # del comando, así que solo paran las formas más directas (no `cd uxyngraphar && rm -rf sistemas`).
 # Solo órdenes en las que la ruta va justo detrás (en `chmod MODO ruta` o `sed -i EXPR ruta` el prefijo nunca coincide).
-_RUTAS_SHELL = ("sistemas-de-gobernanza", "FLUJO.json", "flujos", "INDICE.md")
+_RUTAS_SHELL = ("sistemas-de-gobernanza", "flujo.uxyn.json", "flujos", "indice.uxyn.md")
 BASH_ESCRITURA = tuple(f"Bash({orden} {base.CARPETA_RAIZ}/{ruta}:*)"
                        for ruta in _RUTAS_SHELL for orden in ("rm", "rm -r", "rm -rf", "mv", "tee", "truncate -s 0"))
 

@@ -1,6 +1,6 @@
 """Base de un sistema de gobernanza uxyngraphar (protocolo de sistemas v1): rutas, frontmatter, manifiesto e integridad.
 
-Parte del propio sistema (`scripts/comun/`); los sistemas nuevos lo reciben de `sistemas-de-gobernanza/_base/`. Solo librería estándar.
+Parte del propio sistema (`scripts/uxyn/`); los sistemas nuevos lo reciben de `sistemas-de-gobernanza/_base/`. Solo librería estándar.
 El sistema vive en `<raiz-app>/.uxyngraphar/sistemas-de-gobernanza/<id>/` y escribe su trabajo en `<raiz-app>/.uxyngraphar/trabajo/<id>/`.
 La casa del kit en el equipo (`~/.uxyngraphar`) es otra ruta; aquí solo se habla de la carpeta del proyecto.
 """
@@ -23,6 +23,7 @@ DESCRIPCION = "sistema.uxyn.md"
 MEMORIAS = "memorias.uxyn.md"
 LIMITES = "limites.uxyn.md"
 PERMISOS = "permisos.uxyn.md"
+AJUSTES = "ajustes.uxyn.json"
 NUCLEO = (MANIFIESTO, ENTRADA, DESCRIPCION, MEMORIAS, LIMITES, PERMISOS)
 # Nombres anteriores del núcleo (se migran al leer/validar un sistema).
 # Las claves son literales del protocolo viejo; no renombrarlas a *.uxyn.*.
@@ -36,10 +37,17 @@ NUCLEO_ANTERIOR = {
     "PERMISOS.md": PERMISOS,
 }
 SCRIPTS = "scripts"
+SCRIPTS_UXYN = "scripts/uxyn"
+SCRIPTS_UXYN_ANTERIOR = "scripts/uxyn"
 CARPETA_RAIZ = ".uxyngraphar"
 CARPETA_RAIZ_ANTERIOR = "uxyngraphar"  # nombre previo; se migra solo a CARPETA_RAIZ
 CARPETA_SISTEMAS_DE_GOBERNANZA = f"{CARPETA_RAIZ}/sistemas-de-gobernanza"
 CARPETA_TRABAJO = f"{CARPETA_RAIZ}/trabajo"
+INDICE = "indice.uxyn.md"
+FLUJO = "flujo.uxyn.json"
+INDICE_ANTERIOR = "indice.uxyn.md"
+FLUJO_ANTERIOR = "flujo.uxyn.json"
+AJUSTES_ANTERIOR = "ajustes.uxyn.json"
 # Memorias del proyecto: `.uxyngraphar/trabajo/<id>/memorias/MEM-…md`; ninguna ficha usa esa carpeta ni ese prefijo.
 CARPETA_MEMORIAS = "memorias"
 PREFIJO_MEMORIA = "MEM"
@@ -162,18 +170,38 @@ def _escribir_texto(ruta: Path, texto: str) -> None:
                 pass
 
 
+def _migrar_ruta_scripts(rel: str) -> str:
+    ant, nuevo = SCRIPTS_UXYN_ANTERIOR + "/", SCRIPTS_UXYN + "/"
+    return nuevo + rel[len(ant):] if rel.startswith(ant) else rel
+
+
 def migrar_nucleo(sistema: str | Path) -> Path:
-    """Renombra en la carpeta del sistema los archivos del núcleo con nombre anterior a `*.uxyn.*`.
-    Solo toca archivos sueltos en la raíz del sistema (no `config/README.md` ni similares).
+    """Renombra en la carpeta del sistema los archivos del núcleo con nombre anterior a `*.uxyn.*`
+    y `scripts/uxyn/` → `scripts/uxyn/`. Solo toca archivos sueltos en la raíz del sistema
+    (no `config/README.md` ni similares) y la carpeta de scripts comunes.
     Si hay integridad, reescribe las claves del mapa a los nombres nuevos y actualiza el hash del
-    manifiesto si hubo que corregir «entrada» (así no queda «alterado» solo por la migración).
-    Los sistemas instalados están en solo lectura: se abre escritura solo el instante necesario."""
+    manifiesto si hubo que corregir «entrada» o «verificaciones» (así no queda «alterado» solo por la migración).
+    Los sistemas instalados van en solo lectura: se abre escritura solo el instante necesario."""
     sistema = Path(sistema)
     for anterior, nuevo in NUCLEO_ANTERIOR.items():
         origen = sistema / anterior
         destino = sistema / nuevo
         if origen.is_file() and not destino.exists():
             origen.rename(destino)
+    comun = sistema / SCRIPTS_UXYN_ANTERIOR
+    uxyn = sistema / SCRIPTS_UXYN
+    if comun.is_dir() and not uxyn.exists():
+        comun.rename(uxyn)
+    # Extensiones de _base: config/ajustes.uxyn.json y prompts sin sello.
+    cfg_ant = sistema / "config" / AJUSTES_ANTERIOR
+    cfg_nuevo = sistema / "config" / AJUSTES
+    if cfg_ant.is_file() and not cfg_nuevo.exists():
+        cfg_ant.rename(cfg_nuevo)
+    for nombre in ("agente", "revision"):
+        p_ant = sistema / "prompts" / f"{nombre}.md"
+        p_nuevo = sistema / "prompts" / f"{nombre}.uxyn.md"
+        if p_ant.is_file() and not p_nuevo.exists():
+            p_ant.rename(p_nuevo)
     manifiesto = sistema / MANIFIESTO
     entrada_corregida = False
     if manifiesto.is_file():
@@ -181,10 +209,20 @@ def migrar_nucleo(sistema: str | Path) -> Path:
             datos_m = json.loads(manifiesto.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             datos_m = None
-        if isinstance(datos_m, dict) and datos_m.get("entrada") != ENTRADA:
-            datos_m["entrada"] = ENTRADA
-            _escribir_texto(manifiesto, json.dumps(datos_m, ensure_ascii=False, indent=2) + "\n")
-            entrada_corregida = True
+        if isinstance(datos_m, dict):
+            cambiado = False
+            if datos_m.get("entrada") != ENTRADA:
+                datos_m["entrada"] = ENTRADA
+                cambiado = True
+            verifs = datos_m.get("verificaciones")
+            if isinstance(verifs, list):
+                nuevas_v = [_migrar_ruta_scripts(v) if isinstance(v, str) else v for v in verifs]
+                if nuevas_v != verifs:
+                    datos_m["verificaciones"] = nuevas_v
+                    cambiado = True
+            if cambiado:
+                _escribir_texto(manifiesto, json.dumps(datos_m, ensure_ascii=False, indent=2) + "\n")
+                entrada_corregida = True
     integridad = sistema / INTEGRIDAD
     if integridad.is_file():
         try:
@@ -193,13 +231,43 @@ def migrar_nucleo(sistema: str | Path) -> Path:
         except (OSError, ValueError):
             archivos = None
         if isinstance(archivos, dict):
-            nuevos = {NUCLEO_ANTERIOR.get(rel, rel): h for rel, h in archivos.items()}
+            nuevos = {}
+            for rel, h in archivos.items():
+                rel2 = NUCLEO_ANTERIOR.get(rel, rel)
+                if rel2 == AJUSTES_ANTERIOR or rel2.endswith("/" + AJUSTES_ANTERIOR):
+                    rel2 = rel2[: -len(AJUSTES_ANTERIOR)] + AJUSTES if rel2.endswith(AJUSTES_ANTERIOR) else AJUSTES
+                rel2 = _migrar_ruta_scripts(rel2)
+                if rel2.endswith(".md") and "/prompts/" in rel2 and not rel2.endswith(".uxyn.md"):
+                    stem = Path(rel2).stem
+                    if stem in ("agente", "revision"):
+                        rel2 = str(Path(rel2).with_name(f"{stem}.uxyn.md"))
+                nuevos[rel2] = h
             if entrada_corregida and MANIFIESTO in nuevos:
                 nuevos[MANIFIESTO] = sha256(manifiesto)
             if nuevos != archivos:
                 datos["archivos"] = nuevos
                 _escribir_texto(integridad, json.dumps(datos, ensure_ascii=False, indent=2) + "\n")
     return sistema
+
+
+def migrar_gobernanza(raiz: str | Path) -> Path:
+    """Renombra indice.uxyn.md / flujo.uxyn.json / ajustes.json del proyecto a los nombres sellados `*.uxyn.*`."""
+    raiz = Path(raiz)
+    migrar_carpeta_raiz(raiz)
+    carpeta = raiz / CARPETA_RAIZ
+    if not carpeta.is_dir():
+        return raiz
+    for anterior, nuevo in ((INDICE_ANTERIOR, INDICE), (FLUJO_ANTERIOR, FLUJO)):
+        origen, destino = carpeta / anterior, carpeta / nuevo
+        if origen.is_file() and not destino.exists():
+            origen.rename(destino)
+    trabajo = carpeta / "trabajo"
+    if trabajo.is_dir():
+        for ajustes in trabajo.glob(f"*/{AJUSTES_ANTERIOR}"):
+            destino = ajustes.with_name(AJUSTES)
+            if not destino.exists():
+                ajustes.rename(destino)
+    return raiz
 
 
 def tiene_manifiesto(sistema: str | Path) -> bool:
@@ -248,9 +316,13 @@ def leer_manifiesto(sistema: Path) -> dict:
 
 
 def leer_ajustes(sistema: Path) -> dict:
-    """Ajustes efectivos: valores por defecto del manifiesto + `.uxyngraphar/trabajo/<id>/ajustes.json` del proyecto."""
+    """Ajustes efectivos: valores por defecto del manifiesto + `.uxyngraphar/trabajo/<id>/ajustes.uxyn.json` del proyecto."""
     efectivos = dict(leer_manifiesto(sistema).get("ajustes", {}))
-    archivo = carpeta_trabajo(sistema, crear=False) / "ajustes.json"
+    trabajo = carpeta_trabajo(sistema, crear=False)
+    migrar_gobernanza(raiz_app(sistema))
+    archivo = trabajo / AJUSTES
+    if not archivo.is_file():
+        archivo = trabajo / AJUSTES_ANTERIOR
     if archivo.is_file():
         efectivos.update(json.loads(archivo.read_text(encoding="utf-8")))
     return efectivos
@@ -674,7 +746,7 @@ def integro(informe: dict) -> bool:
     return not any(informe.values())
 
 
-# ---------- huella de FLUJO.json (fuera del repo) ----------
+# ---------- huella de flujo.uxyn.json (fuera del repo) ----------
 
 def carpeta_casa() -> Path:
     """La carpeta de datos de uxyngraphar de este equipo (misma regla que el instalador)."""
@@ -693,10 +765,12 @@ def ruta_huella_flujo(raiz: Path) -> Path:
 
 
 def flujo_cambiado_fuera(raiz: Path) -> bool:
-    """FLUJO.json no coincide con la huella que dejó el motor al escribirlo (si hay huella en este equipo)."""
-    huella, flujo = ruta_huella_flujo(raiz), Path(raiz) / CARPETA_RAIZ / "FLUJO.json"
+    """flujo.uxyn.json no coincide con la huella que dejó el motor al escribirlo (si hay huella en este equipo)."""
+    migrar_gobernanza(raiz)
+    huella, flujo = ruta_huella_flujo(raiz), Path(raiz) / CARPETA_RAIZ / FLUJO
     try:
-        esperado = json.loads(huella.read_text(encoding="utf-8")).get("FLUJO.json")
+        datos = json.loads(huella.read_text(encoding="utf-8"))
+        esperado = datos.get(FLUJO, datos.get(FLUJO_ANTERIOR))
     except (OSError, ValueError, AttributeError):
         return False
     actual = sha256(flujo) if flujo.is_file() else None

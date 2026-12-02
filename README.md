@@ -2,7 +2,7 @@
 
 Catálogo de **sistemas especializados** humano–IA (portátiles e inmutables) y la herramienta que los instala en tus repos. Por ahora solo en español.
 
-Cada sistema es un entorno de trabajo completo para un conjunto acotado de problemas: qué resuelve y qué no, límites, proceso por fases, skills, herramientas, andamiaje y ejemplos, todo en su carpeta. Una base común (`sistemas-de-gobernanza/_base/`) es el protocolo que rige la estructura de todos sin limitar su contenido.
+Cada sistema es un entorno de trabajo completo para un conjunto acotado de problemas: qué resuelve y qué no, límites, proceso por fases, skills, herramientas, andamiaje y ejemplos, todo en su carpeta. Una base común (`sistemas-de-gobernanza/_base/`) es el protocolo que rige la estructura de todos sin limitar su contenido. Las **skills** viven solo dentro del sistema (no hay catálogo global ni install a `~/.agents`); su calidad de autoría está en [`CALIDAD-DE-SKILLS.md`](./español/motor/docs/CALIDAD-DE-SKILLS.md).
 
 Dos numeraciones: la **herramienta** sigue semver (`español/motor/VERSION`, la de las releases) y el **protocolo de sistemas** va por su versión 1 ([`ESPECIFICACION.md`](./español/motor/docs/ESPECIFICACION.md)), que solo cambia si un sistema válido deja de serlo.
 
@@ -68,6 +68,7 @@ Al desinstalar, el trabajo de cada proyecto (`.uxyngraphar/trabajo/`) se conserv
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): pruebas, estilo, versiones y cómo se publica.
 - [`español/motor/ARQUITECTURA.md`](./español/motor/ARQUITECTURA.md): módulos del motor y ciclo de vida de una transacción.
 - [`español/motor/docs/SOLUCION-DE-PROBLEMAS.md`](./español/motor/docs/SOLUCION-DE-PROBLEMAS.md): certificados, proxy, Windows, candados, `reparar`, `deshacer` y `diagnostico`.
+- [`español/motor/docs/CALIDAD-DE-SKILLS.md`](./español/motor/docs/CALIDAD-DE-SKILLS.md): contrato y checklist de skills dentro de un sistema.
 
 ## Licencia
 

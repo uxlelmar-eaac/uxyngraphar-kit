@@ -102,7 +102,7 @@
             "borrador": "contratos-de-pago",
             "cambios": [
               {
-                "ruta": "prompts/agente.md",
+                "ruta": "prompts/agente.uxyn.md",
                 "tipo": "cambiado",
                 "mas": 6,
                 "menos": 2
