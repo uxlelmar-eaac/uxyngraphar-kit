@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.8.3
+
+- **CI / publicar**: quita `import _rutas` duplicados en pruebas (ruff F811) que bloqueaban la release de 1.8.2.
+
 ## 1.8.2
 
 - **Locale path ASCII:** rename product tree `español/` → `spanish/` (CI, docs, installer packaging paths).

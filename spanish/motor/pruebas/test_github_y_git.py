@@ -535,7 +535,6 @@ class PruebasPanelWeb(unittest.TestCase):
             self.assertIn(texto, github)
         # 1.7.x: conexiones.js es solo agentes locales; GitHub vive en github.js / Mis sistemas.
         self.assertIn("agentes-pagina", (WEB / "js" / "vistas" / "conexiones.js").read_text(encoding="utf-8"))
-        import _rutas
         self.assertIn("Respaldo en GitHub…", _rutas.texto_vista(WEB / "js" / "vistas" / "mis-sistemas.js"))
         self.assertIn("interruptorGit", (WEB / "js" / "vistas" / "proyecto.js").read_text(encoding="utf-8"))
         self.assertIn("role=switch", (WEB / "estilos.css").read_text(encoding="utf-8"))

@@ -41,7 +41,6 @@ class TestEstructura(unittest.TestCase):
         self.assertEqual(r, [True, True, True, True])
 
     def test_mis_sistemas_ofrece_revisar_archivos_y_el_taller_abre_el_archivo(self):
-        import _rutas
         mis = _rutas.texto_vista(VISTAS / "mis-sistemas.js")
         # 1.7.x: «Revisar» abre Editor en modo revisar (notas); ya no es «Revisar archivos».
         self.assertIn('"Revisar"', mis)

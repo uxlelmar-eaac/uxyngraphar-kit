@@ -397,7 +397,6 @@ class Panel(unittest.TestCase):
         self.assertIn("prefijoImportado", js)
 
     def test_insignia_implementado(self):
-        import _rutas
         js = _rutas.texto_vista(WEB / "js" / "vistas" / "mis-sistemas.js")
         self.assertIn("Implementado ✓", js)
 
