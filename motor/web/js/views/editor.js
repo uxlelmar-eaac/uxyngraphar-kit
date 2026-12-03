@@ -4,12 +4,12 @@ import { obtener, nombreDe, catalogo } from "../api.js";
 import { h, vaciar } from "../ui.js";
 import {
   montarWorkspace, leerContexto, guardarContexto, opcionesSistemas, parseValorSistema,
-} from "./agentes-vivo.js";
-import { montarRevision } from "./revision.js";
+} from "./agents-live.js";
+import { montarRevision } from "./review.js";
 
 export async function vista(params, { ir }) {
   const [lista, cat] = await Promise.all([
-    obtener("/api/proyectos"),
+    obtener("/api/projects"),
     catalogo(true).catch(() => []),
   ]);
   const existentes = lista.filter((p) => p.existe);

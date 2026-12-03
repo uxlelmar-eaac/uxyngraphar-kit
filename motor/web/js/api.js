@@ -1,7 +1,7 @@
 // Llamadas a la API del panel. Al abrirlo, la URL trae un código de un solo uso (#c=…) que se canjea por una cookie
 // HttpOnly: la página nunca ve ni guarda el token, y la URL del historial ya no abre el panel.
 
-import { anotar, debeOmitirRuta, resumir } from "./registro.js";
+import { anotar, debeOmitirRuta, resumir } from "./log.js";
 import { t } from "./i18n/index.js";
 
 const CODIGO = new URLSearchParams(location.hash.replace(/^#\/?/, "").split("?")[0]).get("c") || "";
@@ -168,7 +168,7 @@ export async function esperarServidor(intentos = 60) {
   for (let i = 0; i < intentos; i++) {
     await new Promise((r) => setTimeout(r, 1000));
     try {
-      const r = await fetch("/api/sesion", { credentials: "same-origin" });
+      const r = await fetch("/api/session", { credentials: "same-origin" });
       if (r.ok) return true;
     } catch { /* aún reiniciando */ }
   }
@@ -177,7 +177,7 @@ export async function esperarServidor(intentos = 60) {
 
 let catalogoCache = null;
 export async function catalogo(recargar = false) {
-  if (!catalogoCache || recargar) catalogoCache = await obtener("/api/catalogo");
+  if (!catalogoCache || recargar) catalogoCache = await obtener("/api/catalog");
   return catalogoCache;
 }
 

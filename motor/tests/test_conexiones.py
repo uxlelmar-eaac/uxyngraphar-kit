@@ -180,11 +180,11 @@ class TestSeccionMcpDelPanel(unittest.TestCase):
         self.assertLess(html.index('href="#/mcp"'), html.index('href="#/proyectos"'))
         app = (web / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('import * as mcp from "./views/mcp.js"', app)
-        self.assertIn('import * as conectar from "./views/conectar.js"', app)
+        self.assertIn('import * as conectar from "./views/connect.js"', app)
         self.assertIn("mcp: \"mcp\"", app)
         self.assertIn("conectar: \"conectar\"", app)
         self.assertTrue((web / "js" / "views" / "mcp.js").is_file())
-        self.assertTrue((web / "js" / "views" / "conectar.js").is_file())
+        self.assertTrue((web / "js" / "views" / "connect.js").is_file())
         self.assertIn("mcp:", (web / "js" / "ui.js").read_text(encoding="utf-8"))
         self.assertIn("conectar:", (web / "js" / "ui.js").read_text(encoding="utf-8"))
 

@@ -1,4 +1,4 @@
-"""Fachada: reexporta modules.repo.application.transaccion (API estable)."""
+"""Fachada: reexporta modules.repo.application.transaction (API estable)."""
 import path_motor
-from modules.repo.application import transaccion as _mod
+from modules.repo.application import transaction as _mod
 path_motor.enlazar(__name__, _mod)

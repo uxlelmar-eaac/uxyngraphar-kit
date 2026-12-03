@@ -1,4 +1,4 @@
-"""Fachada: reexporta modules.device.application.remoto (API estable)."""
+"""Fachada: reexporta modules.device.application.remote (API estable)."""
 import path_motor
-from modules.device.application import remoto as _mod
+from modules.device.application import remote as _mod
 path_motor.enlazar(__name__, _mod)

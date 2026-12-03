@@ -246,5 +246,5 @@ def manejador(servidor_ref: dict):
 vivo = procesos.vivo
 _vivo = vivo   # nombre anterior
 
-from .panel_Servidor import Servidor, crear_servidor, url_con_codigo, panel_abierto, _olvidar_estado, _abrir, _reiniciar, _reabrir, _desacoplado, _python_sin_consola, lanzar, cerrar_abierto, servir  # noqa: E402
+from .panel_server import Servidor, crear_servidor, url_con_codigo, panel_abierto, _olvidar_estado, _abrir, _reiniciar, _reabrir, _desacoplado, _python_sin_consola, lanzar, cerrar_abierto, servir  # noqa: E402
 

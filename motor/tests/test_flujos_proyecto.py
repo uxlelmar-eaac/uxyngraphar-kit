@@ -68,7 +68,7 @@ class TestFlujosProyecto(Entorno):
 
     def test_cli_presets(self):
         from argparse import Namespace
-        from modules.cli.application.cli_comandos import cmd_flujo
+        from modules.cli.application.cli_commands import cmd_flujo
 
         app = self.repo_git("cli")
         repo.instalar(app, ["pruebas-demo"], self.cat, sistema_base="pruebas-demo")

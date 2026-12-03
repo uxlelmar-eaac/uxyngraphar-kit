@@ -1,4 +1,4 @@
-"""Fachada: reexporta modules.device.application.fuentes (API estable)."""
+"""Fachada: reexporta modules.device.application.sources (API estable)."""
 import path_motor
-from modules.device.application import fuentes as _mod
+from modules.device.application import sources as _mod
 path_motor.enlazar(__name__, _mod)

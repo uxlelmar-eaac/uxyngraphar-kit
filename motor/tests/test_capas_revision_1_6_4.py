@@ -1,6 +1,6 @@
 """1.6.4: la revisión de archivos colorea cada ruta según su capa de uxyngraphar (núcleo, estándar, común o propio).
 
-Las listas de la vista (`estructura-sistema.js`) son las de `_base/scripts/uxyn/uxyn_base.py`: si el protocolo cambia
+Las listas de la vista (`system-structure.js`) son las de `_base/scripts/uxyn/uxyn_base.py`: si el protocolo cambia
 sus piezas o su núcleo, esta prueba avisa."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import _rutas  # noqa: F401
 import especificacion as esp
 
 WEB = Path(__file__).resolve().parents[1] / "web"
-ESTRUCTURA = WEB / "js" / "views" / "estructura-sistema.js"
+ESTRUCTURA = WEB / "js" / "views" / "system-structure.js"
 
 
 def lista_js(nombre: str) -> list[str]:
@@ -46,10 +46,10 @@ class TestCapas(unittest.TestCase):
         self.assertEqual(cuenta, {"nucleo": 2, "estandar": 3, "comun": 2, "propio": 2})
 
     def test_la_revision_pinta_capas_y_leyenda(self):
-        js = (WEB / "js" / "views" / "revision.js").read_text(encoding="utf-8")
+        js = (WEB / "js" / "views" / "review.js").read_text(encoding="utf-8")
         for trozo in ("capa-${capaDe(rel)}", "capas-leyenda", "capa-insignia"):
             self.assertIn(trozo, js)
-        css = (WEB / "estilos.css").read_text(encoding="utf-8")
+        css = (WEB / "styles.css").read_text(encoding="utf-8")
         for token in ("--capa-nucleo", "--capa-estandar", "--capa-comun", ".capas-leyenda"):
             self.assertIn(token, css)
 

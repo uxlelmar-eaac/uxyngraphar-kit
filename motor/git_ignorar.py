@@ -1,4 +1,4 @@
 """API estable (import plano con solo motor/ en sys.path)."""
 import path_motor  # noqa: F401
-from modules.repo.application import git_ignorar as _mod
+from modules.repo.application import git_ignore as _mod
 path_motor.enlazar(__name__, _mod)

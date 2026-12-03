@@ -1,4 +1,4 @@
-"""Fachada: reexporta modules.repo.application.vocabulario (API estable)."""
+"""Fachada: reexporta modules.repo.application.vocabulary (API estable)."""
 import path_motor
-from modules.repo.application import vocabulario as _mod
+from modules.repo.application import vocabulary as _mod
 path_motor.enlazar(__name__, _mod)

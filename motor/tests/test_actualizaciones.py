@@ -14,19 +14,19 @@ from test_instalador import VERSION, WINDOWS, Entorno
 
 import arranque
 
-_CASA = Path(__file__).resolve().parents[1] / "modules" / "device" / "application" / "casa.py"
+_CASA = Path(__file__).resolve().parents[1] / "modules" / "device" / "application" / "kit_home.py"
 FORMATO_CASA = int(re.search(r"^FORMATO_CASA = (\d+)$", _CASA.read_text(encoding="utf-8"), re.M).group(1))
 SIGUIENTE = ".".join(VERSION.split(".")[:2] + [str(int(VERSION.split(".")[2]) + 1)])
 
 
 def romper_arranque(motor: Path) -> None:
-    with open(motor / "modules" / "device" / "application" / "reparacion.py", "a", encoding="utf-8") as f:
+    with open(motor / "modules" / "device" / "application" / "repair.py", "a", encoding="utf-8") as f:
         f.write("\nraise RuntimeError('release rota a propósito')\n")
 
 
 def formato_siguiente(motor: Path) -> None:
     """Simula una release con FORMATO_CASA + 1 (para probar vuelta atrás / datos más nuevos)."""
-    casa = motor / "modules" / "device" / "application" / "casa.py"
+    casa = motor / "modules" / "device" / "application" / "kit_home.py"
     texto = casa.read_text(encoding="utf-8")
     actual = int(re.search(r"^FORMATO_CASA = (\d+)$", texto, re.M).group(1))
     texto = texto.replace(f"FORMATO_CASA = {actual}\n", f"FORMATO_CASA = {actual + 1}\n")

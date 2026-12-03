@@ -23,7 +23,7 @@ globalThis.window = { addEventListener() {} };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.sessionStorage = globalThis.localStorage;
 globalThis.location = { hash: '', pathname: '/' };
-const m = await import('./views/creador-sistemas.js');
+const m = await import('./views/creator-systems.js');
 const resumen = (r) => [r.recomendado, Object.fromEntries(Object.entries(r.pasos).map(([k, v]) => [k, [v.hecho, v.huecos, v.problemas.length]]))];
 """
 
@@ -75,7 +75,7 @@ class TestRutaGuiada(unittest.TestCase):
 class TestPantallaDelTaller(unittest.TestCase):
     def setUp(self):
         self.js = "\n".join((VISTAS / n).read_text(encoding="utf-8") for n in (
-            "creador-sistemas.js", "creador-sistemas.lista.js", "creador-sistemas.agente.js", "creador-sistemas.ruta.js"))
+            "creator-systems.js", "creator-systems.list.js", "creator-systems.agent.js", "creator-systems.path.js"))
 
     def test_sin_bandas_antiguas_y_una_sola_salida(self):
         for viejo in ("franjaOrigen", "carrilCiclo", "plantillaNuevo", "taller-salida-barra"):
@@ -85,11 +85,11 @@ class TestPantallaDelTaller(unittest.TestCase):
 
     def test_abrir_un_archivo_lleva_a_su_paso(self):
         self.assertIn("alPedirSeccion", self.js)
-        editor = (VISTAS / "creador-editor.js").read_text(encoding="utf-8")
+        editor = (VISTAS / "creator-editor.js").read_text(encoding="utf-8")
         self.assertIn("alPedirSeccion ? alPedirSeccion(s, rel) : elegirPestana(s)", editor)
 
     def test_el_simulador_se_abre_desde_probar(self):
-        chat = (VISTAS / "creador.chat.js").read_text(encoding="utf-8")
+        chat = (VISTAS / "creator.chat.js").read_text(encoding="utf-8")
         self.assertIn("raiz.ponerModo", chat)
         self.assertIn('chatNodo?.ponerModo?.("simulador")', self.js)
 

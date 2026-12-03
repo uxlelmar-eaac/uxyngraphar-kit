@@ -12,7 +12,7 @@ from pathlib import Path
 import _rutas  # noqa: F401
 
 WEB = Path(__file__).resolve().parents[1] / "web"
-ESTILOS = WEB / "estilos.css"
+ESTILOS = WEB / "styles.css"
 
 PRIMITIVOS = {
     "--color-ink": "#121002", "--color-depth": "#0b0a01", "--color-brand": "#b8a018", "--color-brand-alt": "#a6a07e",
@@ -38,7 +38,7 @@ def sin_comentarios(css: str) -> str:
 
 class EstilosDelPanel(unittest.TestCase):
     def setUp(self):
-        # estilos.css y las hojas de cada sección (flujos.css…): todas siguen las mismas reglas
+        # styles.css y las hojas de cada sección (flows.css…): todas siguen las mismas reglas
         hojas = [ESTILOS] + sorted(p for p in WEB.glob("*.css") if p != ESTILOS)
         self.css = sin_comentarios("\n".join(p.read_text(encoding="utf-8") for p in hojas))
         self.tokens = dict(DECLARACION.findall(self.css))

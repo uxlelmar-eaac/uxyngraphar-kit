@@ -103,14 +103,14 @@ import repo  # noqa: E402
 import transaccion  # noqa: E402
 
 
-from .cli_analizador import analizador  # noqa: E402
-from .cli_comandos import (  # noqa: E402
+from .cli_parser import analizador  # noqa: E402
+from .cli_commands import (  # noqa: E402
     CON_REPO, _implementado, _imprimir_pendientes, _json, _lista, _repo_inexistente, _responde_si, cmd_andamiar, cmd_creador, cmd_estado, cmd_flujo, cmd_generar, cmd_grupos, cmd_validar, cmd_verificar, cmd_vocabulario,
 )
-from .cli_equipo import (  # noqa: E402
+from .cli_device import (  # noqa: E402
     _ayuda_token, _ids_o_todos, _no_reconocidos, _subanalizador, _token_github, cmd_accesos, cmd_conexiones, cmd_flujos_guardados, cmd_git, cmd_importar, cmd_mcp, cmd_panel, cmd_proyectos, cmd_respaldo,
 )
-from .cli_servidor import (  # noqa: E402
+from .cli_server import (  # noqa: E402
     cmd_servidor, cmd_sincronizar, cmd_reportar, cmd_iniciar_sesion, cmd_sesion_ver, CAMBIAN, cmd_mis_sistemas,
 )
 

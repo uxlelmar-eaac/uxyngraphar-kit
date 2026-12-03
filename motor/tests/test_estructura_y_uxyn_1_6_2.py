@@ -18,7 +18,7 @@ globalThis.document = { getElementById: () => null, createElement: () => ({}), c
 globalThis.window = { addEventListener() {} };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { hash: '', pathname: '/' };
-const m = await import('./views/estructura-sistema.js');
+const m = await import('./views/system-structure.js');
 """
 
 
@@ -41,21 +41,21 @@ class TestEstructura(unittest.TestCase):
         self.assertEqual(r, [True, True, True, True])
 
     def test_mis_sistemas_ofrece_revisar_archivos_y_el_taller_abre_el_archivo(self):
-        mis = _rutas.texto_vista(VISTAS / "mis-sistemas.js")
+        mis = _rutas.texto_vista(VISTAS / "my-systems.js")
         # 1.7.x: «Revisar» abre Editor en modo revisar (notas); ya no es «Revisar archivos».
         self.assertIn('"Revisar"', mis)
         self.assertIn('vista: "revisar"', mis)
-        taller = (VISTAS / "creador-sistemas.agente.js").read_text(encoding="utf-8")
+        taller = (VISTAS / "creator-systems.agent.js").read_text(encoding="utf-8")
         self.assertIn("params.archivo", taller)
 
 
 class TestPanelUxyn(unittest.TestCase):
     def test_sin_textos_repetidos_ni_lista_vacia(self):
-        js = (VISTAS / "creador.chat.js").read_text(encoding="utf-8")
+        js = (VISTAS / "creator.chat.js").read_text(encoding="utf-8")
         self.assertNotIn("pistaModo", js)
         self.assertNotIn('"Sin conversaciones"', js)
         self.assertIn("chat-sugerencias", js)
-        taller = (VISTAS / "creador-sistemas.js").read_text(encoding="utf-8")
+        taller = (VISTAS / "creator-systems.js").read_text(encoding="utf-8")
         self.assertNotIn("Pídele que complete un paso", taller)
 
 

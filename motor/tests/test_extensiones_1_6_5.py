@@ -209,7 +209,7 @@ globalThis.document = { getElementById: () => null, createElement: () => ({}), c
 globalThis.window = { addEventListener() {} };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { hash: '', pathname: '/' };
-const m = await import('./views/agente-chat.js');
+const m = await import('./views/agent-chat.js');
 const acciones = [{ cambios: [{ ruta: 'config/ajustes.uxyn.json', tipo: 'borrado', mas: 0, menos: 1 },
                               { ruta: 'sistema.uxyn.json', tipo: 'cambiado', mas: 1, menos: 1 }] }];
 console.log(JSON.stringify([m.archivosQueBorra(acciones), m.avisoBorrado(m.archivosQueBorra(acciones)),
@@ -223,7 +223,7 @@ console.log(JSON.stringify([m.archivosQueBorra(acciones), m.avisoBorrado(m.archi
         self.assertEqual(borra, ["config/ajustes.uxyn.json"])
         self.assertIn("Esta propuesta borra archivos tuyos: config/ajustes.uxyn.json", aviso)
         self.assertEqual(nada, [])
-        chat = (web / "views" / "agente-chat.js").read_text(encoding="utf-8")
+        chat = (web / "views" / "agent-chat.js").read_text(encoding="utf-8")
         self.assertIn('class: "aviso-borrado", role: "alert"', chat)
 
 

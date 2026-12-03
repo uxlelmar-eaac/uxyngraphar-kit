@@ -38,7 +38,7 @@ def carpeta_respaldos(raiz_app: Path) -> Path:
 
 
 # Circular controlado: transaccion.py importa este módulo al final, cuando ya definió estas piezas.
-from .transaccion import (  # noqa: E402
+from .transaction import (  # noqa: E402
     ProyectoOcupado, borrar, _copiar, elementos, huella, respaldar, guardar_flujo_bueno,
 )
 

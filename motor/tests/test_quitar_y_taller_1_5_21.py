@@ -262,7 +262,7 @@ class TestWeb(unittest.TestCase):
         programa = """
 globalThis.document = { getElementById: () => null, createElement: () => ({}), addEventListener() {} };
 globalThis.window = { addEventListener() {} };
-const ec = await import('./editor-codigo.js');
+const ec = await import('./code-editor.js');
 const t = (txt, l) => ec.tokenizar(txt, l).map((linea) => linea.filter(([c]) => c).map(([c, x]) => c + ':' + x));
 console.log(JSON.stringify({
   json: t('{"a": "b", "n": 3, "v": true}', 'json'),
@@ -285,19 +285,19 @@ console.log(JSON.stringify({
         self.assertEqual(datos["lenguajes"], ["md", "json", "py", "yaml", "sh", "texto"])
 
     def test_el_editor_no_usa_cdn_ni_html_inyectado(self):
-        for nombre in ("editor-codigo.js", "views/editor-archivos.js", "views/quitar-proyecto.js"):
+        for nombre in ("code-editor.js", "views/file-editor.js", "views/remove-project.js"):
             texto = (WEB / "js" / nombre).read_text(encoding="utf-8")
             self.assertNotIn("http://", texto.replace("https?:\\/\\/", ""))
             self.assertNotIn("cdn", texto.lower())
             self.assertNotIn("innerHTML", texto)
 
     def test_por_revisar_no_bloquea(self):
-        js = (WEB / "js" / "views" / "creador.sugerencias.js").read_text(encoding="utf-8")
+        js = (WEB / "js" / "views" / "creator.suggestions.js").read_text(encoding="utf-8")
         self.assertNotIn("antes de seguir", js)
         for texto in ("Aceptar todo", "Descartar todo", "Aceptar igualmente (sobrescribe)", "Abrir en el editor", "forzar: true"):
             self.assertIn(texto, js)
         taller = "\n".join((WEB / "js" / "views" / n).read_text(encoding="utf-8")
-                           for n in ("creador-sistemas.lista.js", "creador-sistemas.agente.js"))
+                           for n in ("creator-systems.list.js", "creator-systems.agent.js"))
         self.assertIn("Traer de la web para editar", taller)
         self.assertIn("Mostrar archivados", taller)
 

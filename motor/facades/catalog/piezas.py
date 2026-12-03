@@ -1,4 +1,4 @@
-"""Fachada: reexporta modules.catalog.application.piezas (API estable)."""
+"""Fachada: reexporta modules.catalog.application.pieces (API estable)."""
 import path_motor
-from modules.catalog.application import piezas as _mod
+from modules.catalog.application import pieces as _mod
 path_motor.enlazar(__name__, _mod)

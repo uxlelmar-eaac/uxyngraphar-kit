@@ -89,7 +89,7 @@ export function formularioGithub({ destino = GENERAL, cfg, estado, frecuencias, 
   const datos = () => ({ destino, repo: url.value.trim(), token: token.value.trim(), frecuencia: frecuencia.value });
   const comprobar = async (cuerpo) => {
     try {
-      pintarConexion(await enviar("/api/github/probar", cuerpo));
+      pintarConexion(await enviar("/api/github/test", cuerpo));
       return true;
     } catch (e) {
       pintarConexion(null, e.message);
@@ -99,7 +99,7 @@ export function formularioGithub({ destino = GENERAL, cfg, estado, frecuencias, 
   const guardar = async () => {
     if (!url.value.trim()) return avisar("Pega la URL de tu repositorio de GitHub", "mal");
     if (!cfg?.token_guardado && !token.value.trim()) return avisar("Pega el token de GitHub", "mal");
-    await enviar("/api/github/guardar", datos());
+    await enviar("/api/github/save", datos());
     token.value = "";
     const ok = await comprobar({ destino });   // con lo recién guardado
     avisar(ok ? "Respaldo guardado y conexión comprobada" : "Guardado, pero la conexión falla: mira el detalle", ok ? "bien" : "mal");
@@ -112,7 +112,7 @@ export function formularioGithub({ destino = GENERAL, cfg, estado, frecuencias, 
   };
   const respaldar = async () => {
     try {
-      const r = await enviar("/api/github/respaldar", { destino });
+      const r = await enviar("/api/github/backup", { destino });
       avisar(r.commit ? `Respaldo hecho: ${r.cambiados} cambio(s)` : "Sin cambios desde el último respaldo", "bien");
       if (r.omitidos?.length) avisar(`Omitidos por seguridad: ${r.omitidos.join(", ")}`);
     } catch (e) { avisar(e.message, "mal"); }
@@ -124,7 +124,7 @@ export function formularioGithub({ destino = GENERAL, cfg, estado, frecuencias, 
         : "Este sistema dejará de usar su propio repositorio y volverá a respaldarse con la configuración general. Lo ya subido sigue en GitHub.",
       si: esGeneral ? "Quitar" : "Usar la general", peligro: esGeneral });
     if (!ok) return;
-    await enviar("/api/github/quitar", { destino });
+    await enviar("/api/github/remove", { destino });
     avisar(esGeneral ? "Respaldo quitado" : "Vuelve a usar la configuración general");
     alCambiar?.();
   };

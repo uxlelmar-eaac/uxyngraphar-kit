@@ -313,14 +313,14 @@ class TestPanelErrores(ConServidor):
         self.assertEqual(rutas_panel.codigo_error(PermissionError("sin sesión")), ("sin_sesion_cuenta", "iniciar_sesion"))
 
     def test_inicio_no_pide_rutas_de_sesion_sin_sesion(self):
-        js = (WEB / "js" / "views" / "inicio.js").read_text(encoding="utf-8")
-        self.assertIn('obtener("/api/cuenta")', js)
+        js = (WEB / "js" / "views" / "home.js").read_text(encoding="utf-8")
+        self.assertIn('obtener("/api/account")', js)
         self.assertNotIn("/api/agente/propuestas", js)  # 1.7.0: sin uxyn en el kit
-        antes = js[:js.index("/api/creador/borradores")]
+        antes = js[:js.index("/api/creator/drafts")]
         self.assertIn("if (sesion)", antes[-200:])
 
     def test_movil_sin_desbordar(self):
-        css = (WEB / "estilos.css").read_text(encoding="utf-8")
+        css = (WEB / "styles.css").read_text(encoding="utf-8")
         movil = css[css.index("@media (max-width: 820px)"):]
         self.assertIn(".marco { grid-template-columns: minmax(0, 1fr); }", movil)
         self.assertIn("minmax(0, 1fr) minmax(0, 1fr)", movil)

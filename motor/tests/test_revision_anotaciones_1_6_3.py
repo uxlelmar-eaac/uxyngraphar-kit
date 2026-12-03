@@ -63,7 +63,7 @@ class TestPedidoYTramos(unittest.TestCase):
     def node(self, programa: str):
         if not shutil.which("node"):
             self.skipTest("sin node")
-        r = subprocess.run(["node", "--input-type=module", "-e", "const m = await import('./views/anotaciones-texto.js');\n" + programa],
+        r = subprocess.run(["node", "--input-type=module", "-e", "const m = await import('./views/text-annotations.js');\n" + programa],
                            capture_output=True, text=True, encoding="utf-8", cwd=WEB / "js", check=False)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
@@ -85,12 +85,12 @@ class TestPedidoYTramos(unittest.TestCase):
 class TestPantalla(unittest.TestCase):
     def test_vista_registrada_y_tres_herramientas(self):
         app = (WEB / "js" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('import * as revision from "./views/revision.js"', app)
-        js = (WEB / "js" / "views" / "revision.js").read_text(encoding="utf-8")
+        self.assertIn('import * as revision from "./views/review.js"', app)
+        js = (WEB / "js" / "views" / "review.js").read_text(encoding="utf-8")
         # 1.7.x: revisión embebida en Editor; «Mejorar» / pedir-a-uxyn salieron del kit (van a la web).
         for texto in ('"Añadir nota"', '"Resaltar"', '"Copiar para agente"', "montarRevision"):
             self.assertIn(texto, js)
-        taller = (WEB / "js" / "views" / "creador-sistemas.js").read_text(encoding="utf-8")
+        taller = (WEB / "js" / "views" / "creator-systems.js").read_text(encoding="utf-8")
         # 1.7.0: el chat de uxyn ya no monta «pedir notas» en el kit; el enlace abre la web.
         self.assertIn("uxyn está en la web", taller)
         self.assertIn("app.uxyngraphar.com", taller)

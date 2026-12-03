@@ -391,13 +391,13 @@ class FlujosPublicables(unittest.TestCase):
 
 class Panel(unittest.TestCase):
     def test_empezar_con_uxyn_importa_sin_perdidas(self):
-        js = (WEB / "js" / "views" / "creador-inicio.js").read_text(encoding="utf-8")
+        js = (WEB / "js" / "views" / "creator-home.js").read_text(encoding="utf-8")
         self.assertNotIn("archivos núcleo", js)
-        self.assertIn("/api/catalogo/importar", js)
+        self.assertIn("/api/catalog/import", js)
         self.assertIn("prefijoImportado", js)
 
     def test_insignia_implementado(self):
-        js = _rutas.texto_vista(WEB / "js" / "views" / "mis-sistemas.js")
+        js = _rutas.texto_vista(WEB / "js" / "views" / "my-systems.js")
         self.assertIn("Implementado ✓", js)
 
 

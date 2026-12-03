@@ -1,4 +1,4 @@
-"""Fachada: reexporta modules.catalog.application.completado (API estable)."""
+"""Fachada: reexporta modules.catalog.application.completion (API estable)."""
 import path_motor
-from modules.catalog.application import completado as _mod
+from modules.catalog.application import completion as _mod
 path_motor.enlazar(__name__, _mod)

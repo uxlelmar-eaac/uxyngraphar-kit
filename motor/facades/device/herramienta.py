@@ -1,4 +1,4 @@
-"""Fachada: reexporta modules.device.application.herramienta (API estable)."""
+"""Fachada: reexporta modules.device.application.tool (API estable)."""
 import path_motor
-from modules.device.application import herramienta as _mod
+from modules.device.application import tool as _mod
 path_motor.enlazar(__name__, _mod)

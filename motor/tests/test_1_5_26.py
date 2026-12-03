@@ -319,8 +319,8 @@ class TestMismosSistemasEnLosDosSitios(ConCatalogo):
         self.assertEqual({s["id"]: s["carpeta"] for s in v2["sistemas"]}["revision-de-codigo"], cid)
 
     def test_el_taller_lee_la_misma_fuente(self):
-        js = (WEB / "js" / "views" / "creador-sistemas.lista.js").read_text(encoding="utf-8")
-        self.assertIn('obtener("/api/mis-sistemas")', js)
+        js = (WEB / "js" / "views" / "creator-systems.list.js").read_text(encoding="utf-8")
+        self.assertIn('obtener("/api/my-systems")', js)
         self.assertIn("mios.sistemas", js)
 
 
@@ -346,7 +346,7 @@ globalThis.document = { getElementById: () => null, createElement: () => ({}), c
 globalThis.window = { addEventListener() {} };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { hash: '', pathname: '/' };
-const { arbolDeRutas, tamanoLegible } = await import('./views/editor-archivos.js');
+const { arbolDeRutas, tamanoLegible } = await import('./views/file-editor.js');
 const a = arbolDeRutas(['readme.uxyn.md', 'kits/datos/anidado/tabla.yaml', 'recursos/logo.png']);
 const kits = a.carpetas.get('kits').carpetas.get('datos').carpetas.get('anidado');
 console.log(JSON.stringify([a.archivos, kits.archivos, [...a.carpetas.keys()], tamanoLegible(2048)]));
@@ -357,7 +357,7 @@ console.log(JSON.stringify([a.archivos, kits.archivos, [...a.carpetas.keys()], t
     def test_iconos_con_tamano_propio_y_sin_tema_claro(self):
         ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")
         self.assertIn('svg.setAttribute("width", "18")', ui)
-        css = (WEB / "estilos.css").read_text(encoding="utf-8")
+        css = (WEB / "styles.css").read_text(encoding="utf-8")
         self.assertNotIn("prefers-color-scheme", css, "la app web es oscura siempre; el panel también")
         self.assertIn("--fondo: var(--color-ink);", css)
         self.assertIn("--foco: var(--color-tone);", css)

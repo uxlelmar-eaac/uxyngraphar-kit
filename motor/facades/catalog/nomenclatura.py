@@ -1,4 +1,4 @@
-"""Fachada: reexporta modules.catalog.application.nomenclatura (API estable)."""
+"""Fachada: reexporta modules.catalog.application.naming (API estable)."""
 import path_motor
-from modules.catalog.application import nomenclatura as _mod
+from modules.catalog.application import naming as _mod
 path_motor.enlazar(__name__, _mod)

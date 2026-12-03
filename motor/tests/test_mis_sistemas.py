@@ -282,28 +282,28 @@ class TestCli(Entorno):
 
 class TestApi(ConServidor):
     def test_rutas_de_mis_sistemas(self):
-        v = self.pedir("/api/mis-sistemas")
+        v = self.pedir("/api/my-systems")
         self.assertEqual([s["id"] for s in v["sistemas"]], ["pruebas-demo", "pruebas-otras"])
-        org = self.pedir("/api/mis-sistemas/carpeta", {"accion": "crear", "nombre": "Pruebas"})
+        org = self.pedir("/api/my-systems/folder", {"accion": "crear", "nombre": "Pruebas"})
         cid = org["carpetas"][0]["id"]
-        self.pedir("/api/mis-sistemas/mover", {"ids": ["pruebas-demo"], "carpeta": cid})
-        self.assertEqual(self.error("/api/mis-sistemas/carpeta", {"accion": "borrar", "id": cid})[0], 400)
+        self.pedir("/api/my-systems/move", {"ids": ["pruebas-demo"], "carpeta": cid})
+        self.assertEqual(self.error("/api/my-systems/folder", {"accion": "borrar", "id": cid})[0], 400)
         self.assertEqual(self.ultimo_error.get("codigo"), "falta_confirmacion")
-        self.error("/api/mis-sistemas/carpeta", {"accion": "crear", "nombre": "pruebas"})
+        self.error("/api/my-systems/folder", {"accion": "crear", "nombre": "pruebas"})
         self.assertEqual(self.ultimo_error.get("codigo"), "ya_existe")
-        r = self.pedir("/api/mis-sistemas/duplicar", {"id": "pruebas-demo", "nuevo_id": "copia-de-demo", "titulo": "Copia de demo"})
+        r = self.pedir("/api/my-systems/duplicate", {"id": "pruebas-demo", "nuevo_id": "copia-de-demo", "titulo": "Copia de demo"})
         self.assertEqual(r["id"], "copia-de-demo")
-        self.assertEqual(self.pedir("/api/mis-sistemas/avisos?id=pruebas-demo")["proyectos"], [])
-        (h,) = self.pedir("/api/mis-sistemas/eliminar", {"ids": ["copia-de-demo"]})
-        self.assertEqual(self.pedir("/api/mis-sistemas")["papelera"], 1)
-        self.assertEqual(self.pedir("/api/mis-sistemas/papelera")[0]["entrada"], h["entrada"])
-        self.pedir("/api/mis-sistemas/restaurar", {"entrada": h["entrada"]})
-        self.assertEqual(self.error("/api/mis-sistemas/restaurar", {"entrada": "../../x"})[0], 400)
-        self.assertEqual(self.error("/api/mis-sistemas/vaciar", {})[0], 400)
-        self.assertEqual(self.pedir("/api/mis-sistemas/vaciar", {"confirmar": True})["borradas"], 0)
-        r = self.pedir("/api/mis-sistemas/renombrar", {"id": "copia-de-demo", "titulo": "Copia de ensayo", "nuevo_id": "copia-de-ensayo"})
+        self.assertEqual(self.pedir("/api/my-systems/notices?id=pruebas-demo")["proyectos"], [])
+        (h,) = self.pedir("/api/my-systems/delete", {"ids": ["copia-de-demo"]})
+        self.assertEqual(self.pedir("/api/my-systems")["papelera"], 1)
+        self.assertEqual(self.pedir("/api/my-systems/trash")[0]["entrada"], h["entrada"])
+        self.pedir("/api/my-systems/restore", {"entrada": h["entrada"]})
+        self.assertEqual(self.error("/api/my-systems/restore", {"entrada": "../../x"})[0], 400)
+        self.assertEqual(self.error("/api/my-systems/empty-trash", {})[0], 400)
+        self.assertEqual(self.pedir("/api/my-systems/empty-trash", {"confirmar": True})["borradas"], 0)
+        r = self.pedir("/api/my-systems/rename", {"id": "copia-de-demo", "titulo": "Copia de ensayo", "nuevo_id": "copia-de-ensayo"})
         self.assertEqual(r["anterior"]["id"], "copia-de-demo")
-        self.pedir("/api/mis-sistemas/carpeta", {"accion": "borrar", "id": cid, "confirmar": True})
+        self.pedir("/api/my-systems/folder", {"accion": "borrar", "id": cid, "confirmar": True})
         self.assertTrue((self.cat / "pruebas-demo").is_dir())
         historial = self.pedir("/api/historial")
         self.assertTrue(any("papelera" in json.dumps(x, ensure_ascii=False) for x in historial))
@@ -313,17 +313,17 @@ class TestWeb(unittest.TestCase):
     def test_seccion_en_la_navegacion_y_en_las_vistas(self):
         self.assertIn('href="#/mis-sistemas" data-seccion="mis-sistemas"', (WEB / "index.html").read_text(encoding="utf-8"))
         app = (WEB / "js" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('import * as misSistemas from "./views/mis-sistemas.js"', app)
+        self.assertIn('import * as misSistemas from "./views/my-systems.js"', app)
         self.assertIn('"mis-sistemas": misSistemas', app)
-        js = _rutas.texto_vista(WEB / "js" / "views" / "mis-sistemas.js")
-        for ruta in ("/api/mis-sistemas/mover", "/api/mis-sistemas/eliminar", "/api/mis-sistemas/restaurar", "/api/mis-sistemas/duplicar",
-                     "/api/mis-sistemas/renombrar", "/api/mis-sistemas/vaciar", "Deshacer", "Mover a…"):
+        js = _rutas.texto_vista(WEB / "js" / "views" / "my-systems.js")
+        for ruta in ("/api/my-systems/move", "/api/my-systems/delete", "/api/my-systems/restore", "/api/my-systems/duplicate",
+                     "/api/my-systems/rename", "/api/my-systems/empty-trash", "Deshacer", "Mover a…"):
             self.assertIn(ruta, js)
 
     def test_js_valido_y_slug_cumple_la_nomenclatura(self):
         if not shutil.which("node"):
             self.skipTest("sin node")
-        prefs = (WEB / "js" / "views" / "mis-sistemas.prefs.js").read_text(encoding="utf-8")
+        prefs = (WEB / "js" / "views" / "my-systems.prefs.js").read_text(encoding="utf-8")
         for archivo in sorted((WEB / "js" / "views").glob("mis-sistemas*.js")):
             subprocess.run(["node", "--check", str(archivo)], check=True, capture_output=True)
         subprocess.run(["node", "--check", str(WEB / "js" / "ui.js")], check=True, capture_output=True)

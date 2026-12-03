@@ -4,21 +4,21 @@
 import { canjearCodigo, VIENE_CON_CODIGO, BIENVENIDA_EN_URL, obtener, enviar, latir, cuandoSeDesconecte, cuandoPierdaSesion, esperarServidor } from "./api.js";
 import { h, vaciar, icono, cargando, avisar, confirmar } from "./ui.js";
 import { initI18n, setLocale, getLocale, t } from "./i18n/index.js";
-import * as inicio from "./views/inicio.js";
+import * as inicio from "./views/home.js";
 import * as editor from "./views/editor.js";
-import * as proyectos from "./views/proyectos.js";
-import * as proyecto from "./views/proyecto.js";
-import * as flujos from "./views/flujos.js";
-import * as herramienta from "./views/herramienta.js";
-import * as creador from "./views/creador-sistemas.js";
-import * as misSistemas from "./views/mis-sistemas.js";
-import * as conexiones from "./views/conexiones.js";
-import * as conectar from "./views/conectar.js";
+import * as proyectos from "./views/projects.js";
+import * as proyecto from "./views/project.js";
+import * as flujos from "./views/flows.js";
+import * as herramienta from "./views/tool.js";
+import * as creador from "./views/creator-systems.js";
+import * as misSistemas from "./views/my-systems.js";
+import * as conexiones from "./views/connections.js";
+import * as conectar from "./views/connect.js";
 import * as mcp from "./views/mcp.js";
 import * as logs from "./views/logs.js";
-import * as cuenta from "./views/cuenta.js";
-import * as bienvenida from "./views/bienvenida.js";
-import * as revision from "./views/revision.js";
+import * as cuenta from "./views/account.js";
+import * as bienvenida from "./views/welcome.js";
+import * as revision from "./views/review.js";
 
 const VISTAS = {
   // Canonical EN routes
@@ -153,7 +153,7 @@ async function arrancar() {
   try { localStorage.removeItem("uxyn-avanzado"); } catch { /* sin almacenamiento */ }
   document.getElementById("cerrar-panel").addEventListener("click", async () => {
     const r = await confirmar({ titulo: t("app.close.title"), texto: t("app.close.text"), si: t("common.close") });
-    if (r) { await enviar("/api/cerrar").catch(() => {}); mostrarDesconectado("cerrado"); }
+    if (r) { await enviar("/api/close").catch(() => {}); mostrarDesconectado("cerrado"); }
   });
   cuandoSeDesconecte(() => mostrarDesconectado("caido"));
   cuandoPierdaSesion(() => mostrarDesconectado("sin_sesion"));
@@ -164,7 +164,7 @@ async function arrancar() {
   }
   let sesion;
   try {
-    sesion = await obtener("/api/sesion");
+    sesion = await obtener("/api/session");
   } catch (e) {
     vaciar(main, h("div", { class: "banda mal" }, e.message));
     return;
@@ -207,7 +207,7 @@ function avisarVersionNueva(activa, actual) {
     h("button", { type: "button", texto: `Reiniciar el panel con la ${activa}`, onclick: async (ev) => {
       ev.currentTarget.disabled = true;
       ev.currentTarget.textContent = "Reiniciando…";
-      await enviar("/api/reiniciar").catch(() => {});
+      await enviar("/api/restart").catch(() => {});
       if (await esperarServidor()) location.reload();
       else mostrarDesconectado("caido");
     } }));

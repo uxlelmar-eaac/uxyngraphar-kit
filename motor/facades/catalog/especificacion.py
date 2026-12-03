@@ -1,4 +1,4 @@
-"""Fachada: reexporta modules.catalog.application.especificacion (API estable)."""
+"""Fachada: reexporta modules.catalog.application.specification (API estable)."""
 import path_motor
-from modules.catalog.application import especificacion as _mod
+from modules.catalog.application import specification as _mod
 path_motor.enlazar(__name__, _mod)

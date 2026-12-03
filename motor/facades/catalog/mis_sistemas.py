@@ -1,4 +1,4 @@
-"""Fachada: reexporta modules.catalog.application.mis_sistemas (API estable)."""
+"""Fachada: reexporta modules.catalog.application.my_systems (API estable)."""
 import path_motor
-from modules.catalog.application import mis_sistemas as _mod
+from modules.catalog.application import my_systems as _mod
 path_motor.enlazar(__name__, _mod)

@@ -77,7 +77,7 @@ console.log(JSON.stringify({ pasos, sesion, version, activa }));
 globalThis.document = { getElementById: () => null, createElement: () => ({}), addEventListener() {} };
 globalThis.window = { addEventListener() {} };
 globalThis.location = { hash: '', pathname: '/' };
-const { RE_SIN_IA } = await import('./views/agente-chat.js');
+const { RE_SIN_IA } = await import('./views/agent-chat.js');
 console.log(JSON.stringify([
   RE_SIN_IA.test('Añade una clave de IA en «Cuenta → IA y conexiones» para usar el agente.'),
   RE_SIN_IA.test('HTTP 500'),
@@ -92,11 +92,11 @@ console.log(JSON.stringify([
             self.assertIn(texto, app)
         for texto in ("permiso viejo", "se reconecta sola"):
             self.assertIn(texto, panel_es)
-        taller = (WEB / "js" / "views" / "creador-sistemas.js").read_text(encoding="utf-8")
+        taller = (WEB / "js" / "views" / "creator-systems.js").read_text(encoding="utf-8")
         self.assertIn('"data-cargando": "1", texto: "Cargando sistemas…"', taller)
         self.assertIn("No se pudo cargar:", taller)
         self.assertIn("Reintentar", taller)
-        for nombre in ("creador.chat.js", "creador-inicio.js"):
+        for nombre in ("creator.chat.js", "creator-home.js"):
             self.assertIn("ayudaSinIA(", (WEB / "js" / "views" / nombre).read_text(encoding="utf-8"))
 
 

@@ -175,7 +175,7 @@ globalThis.document = { getElementById: () => null, createElement: () => ({}), c
 globalThis.window = { addEventListener() {} };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { hash: '', pathname: '/' };
-const m = await import('./views/agente-chat.js');
+const m = await import('./views/agent-chat.js');
 const acciones = __ACCIONES__;
 const doble = [...acciones, { cambios: [{ ruta: 'prompts/agente.uxyn.md', tipo: 'cambiado', mas: 1, menos: 1 }, { ruta: 7 }] }];
 console.log(JSON.stringify([m.resumenCambios(acciones), m.resumenCambios(doble).mas, m.resumenCambios([]).archivos.length,
@@ -188,18 +188,18 @@ console.log(JSON.stringify([m.resumenCambios(acciones), m.resumenCambios(doble).
         self.assertEqual(r[1:], [12, 0, True, True])
 
     def test_chat_del_panel_pinta_cambios_capacidades_y_aviso_sin_ia(self):
-        chat = (WEB / "js" / "views" / "agente-chat.js").read_text(encoding="utf-8")
-        creador = (WEB / "js" / "views" / "creador.chat.js").read_text(encoding="utf-8")
-        inicio = (WEB / "js" / "views" / "creador-inicio.js").read_text(encoding="utf-8")
+        chat = (WEB / "js" / "views" / "agent-chat.js").read_text(encoding="utf-8")
+        creador = (WEB / "js" / "views" / "creator.chat.js").read_text(encoding="utf-8")
+        inicio = (WEB / "js" / "views" / "creator-home.js").read_text(encoding="utf-8")
         self.assertIn('codigo !== "uxyn_sin_ia"', chat)
         self.assertIn("cambiosAgente(acciones, alRevisar)", chat)
-        self.assertIn('obtener("/api/agente/info")', creador)
-        self.assertIn('obtener("/api/agente/info")', inicio)
+        self.assertIn('obtener("/api/agent/info")', creador)
+        self.assertIn('obtener("/api/agent/info")', inicio)
         self.assertIn("alRevisar: irARevisar", creador)
         self.assertIn('"Completar el sistema"', creador)
         self.assertIn("ayudaSinIA(e.message, e.codigo)", inicio)
         self.assertIn('ayudaSinIA("", "uxyn_sin_ia", { breve: true })', inicio, "al crear solo cabe la clave de la cuenta")
-        css = (WEB / "estilos.css").read_text(encoding="utf-8")
+        css = (WEB / "styles.css").read_text(encoding="utf-8")
         for clase in (".tarjeta-cambios", ".lista-cambios", ".capacidades-agente", ".cambio-mas", ".cambio-menos"):
             self.assertIn(clase, css)
         self.assertIn("overflow-wrap: anywhere", css[css.index(".lista-cambios code"):], "rutas enteras en la columna estrecha")

@@ -223,7 +223,7 @@ class ConGitHubFalso(unittest.TestCase):
         parche.start()
         self.addCleanup(parche.stop)
         (base / "casa" / "flujos").mkdir(parents=True)
-        (base / "casa" / "flujos" / "mi-flujo.json").write_text('{"nombre": "Mi flujo", "sistemas": ["demo"]}', encoding="utf-8")
+        (base / "casa" / "flujos" / "mi-flow.json").write_text('{"nombre": "Mi flujo", "sistemas": ["demo"]}', encoding="utf-8")
         self.gh = GitHubFalso()
         self.servir(self.gh)
 
@@ -404,7 +404,7 @@ class PruebasRespaldo(ConGitHubFalso):
         archivos = self.gh.archivos()
         self.assertIn("sistemas/demo/sistema.uxyn.md", archivos)
         self.assertIn("sistemas/otro/sistema.uxyn.json", archivos)
-        self.assertIn("flujos/mi-flujo.json", archivos)
+        self.assertIn("flujos/mi-flow.json", archivos)
         self.assertIn(rg.MANIFIESTO, archivos)
         self.assertNotIn("sistemas/demo/.env", archivos)
         self.assertNotIn("sistemas/demo/notas.md", archivos)
@@ -453,12 +453,12 @@ class PruebasRespaldo(ConGitHubFalso):
         self.assertIn("token", estado["error"])
 
     def test_rutas_del_panel(self):
-        rutas_panel.POST["/api/github/guardar"]({"repo": "https://github.com/yo/respaldo", "token": TOKEN, "frecuencia": "manual"})
-        r = rutas_panel.POST["/api/github/respaldar"]({})
+        rutas_panel.POST["/api/github/save"]({"repo": "https://github.com/yo/respaldo", "token": TOKEN, "frecuencia": "manual"})
+        r = rutas_panel.POST["/api/github/backup"]({})
         self.assertTrue(r["commit"])
-        self.assertTrue(rutas_panel.POST["/api/github/probar"]({})["ok"])
-        self.assertIsNone(rutas_panel.POST["/api/github/quitar"]({})["general"])
-        for ruta in ("/api/github/guardar", "/api/github/quitar", "/api/github/respaldar", "/api/repo/git"):
+        self.assertTrue(rutas_panel.POST["/api/github/test"]({})["ok"])
+        self.assertIsNone(rutas_panel.POST["/api/github/remove"]({})["general"])
+        for ruta in ("/api/github/save", "/api/github/remove", "/api/github/backup", "/api/repo/git"):
             self.assertIn(ruta, rutas_panel.AUDITADAS)
 
 
@@ -530,14 +530,14 @@ class PruebasPanelWeb(unittest.TestCase):
     def test_vistas(self):
         github = (WEB / "js" / "views" / "github.js").read_text(encoding="utf-8")
         for texto in ("Probar conexión", "Respaldar ahora", "Usar la configuración general", "Subir uxyngraphar a git",
-                      "/api/github/guardar", "/api/repo/git", 'type: "password"', "personal-access-tokens/new",
+                      "/api/github/save", "/api/repo/git", 'type: "password"', "personal-access-tokens/new",
                       'contents: "write"', "target_name", "Only select repositories", "SOLO al repositorio", 'target: "_blank"'):
             self.assertIn(texto, github)
-        # 1.7.x: conexiones.js es solo agentes locales; GitHub vive en github.js / Mis sistemas.
-        self.assertIn("agentes-pagina", (WEB / "js" / "views" / "conexiones.js").read_text(encoding="utf-8"))
-        self.assertIn("Respaldo en GitHub…", _rutas.texto_vista(WEB / "js" / "views" / "mis-sistemas.js"))
-        self.assertIn("interruptorGit", (WEB / "js" / "views" / "proyecto.js").read_text(encoding="utf-8"))
-        self.assertIn("role=switch", (WEB / "estilos.css").read_text(encoding="utf-8"))
+        # 1.7.x: connections.js es solo agentes locales; GitHub vive en github.js / Mis sistemas.
+        self.assertIn("agentes-pagina", (WEB / "js" / "views" / "connections.js").read_text(encoding="utf-8"))
+        self.assertIn("Respaldo en GitHub…", _rutas.texto_vista(WEB / "js" / "views" / "my-systems.js"))
+        self.assertIn("interruptorGit", (WEB / "js" / "views" / "project.js").read_text(encoding="utf-8"))
+        self.assertIn("role=switch", (WEB / "styles.css").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

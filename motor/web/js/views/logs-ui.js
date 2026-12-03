@@ -4,7 +4,7 @@ import { h, vaciar, boton, avisar } from "../ui.js";
 import {
   listar, vaciar as vaciarRegistro, suscribir, exportarTexto, contadorErrores,
   incorporarServidor,
-} from "../registro.js";
+} from "../log.js";
 import { obtener } from "../api.js";
 
 function hora(iso) {
@@ -66,7 +66,7 @@ export function panelLogs({ colapsable = false, titulo = "Logs", conOrigen = fal
 
   async function traerServidor() {
     try {
-      const r = await obtener("/api/registros", {});
+      const r = await obtener("/api/logs", {});
       incorporarServidor(Array.isArray(r) ? r : []);
     } catch { /* sin endpoint o sin sesión */ }
   }

@@ -59,7 +59,7 @@ class TestDocumentacion(unittest.TestCase):
 
     def test_lineas_de_instalacion_del_readme(self):   # C-24
         readme = lineas_instalacion((KIT / "readme.uxyn.md").read_text(encoding="utf-8"))
-        instalador = lineas_instalacion((MOTOR / "modules" / "distribution" / "application" / "arranque_descarga_carpeta.py").read_text(encoding="utf-8"))
+        instalador = lineas_instalacion((MOTOR / "modules" / "distribution" / "application" / "bootstrap_download_dir.py").read_text(encoding="utf-8"))
         self.assertEqual(len(instalador), 2, "Linux/macOS y Windows")
         self.assertEqual(readme, instalador)
 
