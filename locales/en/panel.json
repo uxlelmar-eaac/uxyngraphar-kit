@@ -69,5 +69,22 @@
   "mcp.manual_title": "Manual setup",
   "mcp.manual_copy": "Copy JSON",
   "mcp.open_connect": "Open Connect",
-  "mcp.no_agents_linked": "No linked agents yet. Use Connect or Agents."
+  "mcp.no_agents_linked": "No linked agents yet. Use Connect or Agents.",
+  "home.title": "Home",
+  "home.subtitle": "Core status, systems in progress, and your local agents. uxyn (AI chat) lives on the web.",
+  "home.section.in_progress": "Systems in progress",
+  "home.section.shortcuts": "Shortcuts",
+  "home.section.attention": "Projects needing attention",
+  "home.section.empty": "Start by adding your projects",
+  "tool.title": "Tool & settings",
+  "tool.subtitle": "Keep uxyngraphar up to date and choose how it opens on this machine.",
+  "projects.title": "Projects",
+  "projects.subtitle": "Projects you manage from the panel.",
+  "connect.title": "Connect",
+  "connect.subtitle": "Human-friendly prompt so your agent wires up the project.",
+  "agents.title": "Agents",
+  "welcome.path_title": "Use uxyngraphar from the terminal too?",
+  "welcome.first_steps": "First steps",
+  "review.notes_title": "Notes & highlights",
+  "my_systems.trash": "Trash"
 }

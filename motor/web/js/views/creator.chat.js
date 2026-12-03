@@ -1,4 +1,5 @@
 import { obtener, enviar } from "../api.js";
+import { getLocale } from "../i18n/index.js";
 import { h, vaciar, boton, avisar, insignia } from "../ui.js";
 import { anotar } from "../log.js";
 import { cajaAgente } from "./creator-home.js";
@@ -277,7 +278,7 @@ export async function chatAgente(contexto, {
     for (const c of lista) {
       selConversacion.append(h("option", {
         value: String(c.id),
-        texto: `${c.titulo || ("#" + c.id)}${c.actualizada ? " · " + new Date(c.actualizada).toLocaleString("es", { dateStyle: "short", timeStyle: "short" }) : ""}`,
+        texto: `${c.titulo || ("#" + c.id)}${c.actualizada ? " · " + new Date(c.actualizada).toLocaleString(getLocale(), { dateStyle: "short", timeStyle: "short" }) : ""}`,
         selected: conversacion === c.id,
       }));
     }

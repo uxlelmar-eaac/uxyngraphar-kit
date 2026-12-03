@@ -121,11 +121,11 @@ export async function vista(_params, { ir }) {
   }
 
   return h("div", {},
-    cabecera("Inicio", "Estado del núcleo, sistemas en curso y tus agentes locales. uxyn (chat con IA) está en la web."),
+    cabecera(t("home.title"), t("home.subtitle")),
     nueva,
     h("div", { class: "seccion" },
       h("div", { class: "fila separada" },
-        h("h2", { texto: "Sistemas en curso" }),
+        h("h2", { texto: t("home.section.in_progress") }),
         boton("Nuevo sistema", () => ir("creador"), { clase: "pequeno", icono: "mas" })),
       enCurso.length
         ? rejillaSistemas
@@ -133,16 +133,16 @@ export async function vista(_params, { ir }) {
           h("p", { texto: "Aún no hay sistemas en este equipo." }),
           h("p", { class: "tenue", texto: "Crea el esqueleto aquí, impórtalo, o usa tu agente local / uxyn en la web." }),
           boton("Crear sistema", () => ir("creador"), { clase: "primario", icono: "mas" }))),
-    h("div", { class: "seccion" }, h("h2", { texto: "Atajos" }),
+    h("div", { class: "seccion" }, h("h2", { texto: t("home.section.shortcuts") }),
       h("div", { class: "rejilla" },
         boton("Editor", () => ir("editor"), { clase: "grande", icono: "editar" }),
         boton("Agentes", () => ir("agentes"), { clase: "grande", icono: "conexiones" }),
         boton("Sistemas", () => ir("mis-sistemas"), { clase: "grande", icono: "carpeta" }),
         boton("Añadir un proyecto", async () => { if ((await agregarProyectos()).length) ir("proyectos"); }, { clase: "grande", icono: "mas" }),
       )),
-    atencion.length ? h("div", { class: "seccion" }, h("h2", { texto: "Proyectos que necesitan atención" }),
+    atencion.length ? h("div", { class: "seccion" }, h("h2", { texto: t("home.section.attention") }),
       h("div", { class: "rejilla" }, atencion.map((p) => tarjetaProyecto(p, ir)))) : null,
-    !lista.length ? h("div", { class: "seccion tarjeta" }, h("h2", { texto: "Empieza por añadir tus proyectos" }),
+    !lista.length ? h("div", { class: "seccion tarjeta" }, h("h2", { texto: t("home.section.empty") }),
       h("p", { class: "tenue", texto: "Elige la carpeta de un proyecto (o una carpeta que contenga varios) y el panel los encontrará." }),
       boton("Añadir proyectos", async () => { if ((await agregarProyectos()).length) ir("proyectos"); }, { clase: "primario", icono: "mas" })) : null,
     h("p", { class: "tenue", style: "margin-top:28px", texto: `uxyngraphar ${herramienta.version}` + (herramienta.instalada ? "" : " · copia del repositorio") }),

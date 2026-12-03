@@ -1,6 +1,7 @@
 // Preferencias e identificadores de la vista Mis sistemas.
 
 import { h, icono } from "../ui.js";
+import { getLocale } from "../i18n/index.js";
 
 export const PREFERENCIAS = "uxyn-mis-sistemas";
 export const RAIZ = "_raiz";
@@ -9,7 +10,7 @@ export const PAPELERA = "_papelera";
 
 const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 export const slugDe = (titulo) => sinTildes(titulo).toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
-export const porTitulo = (a, b) => a.titulo.localeCompare(b.titulo, "es", { sensitivity: "base" });
+export const porTitulo = (a, b) => a.titulo.localeCompare(b.titulo, getLocale(), { sensitivity: "base" });
 export { sinTildes };
 
 export function leerPreferencias() {

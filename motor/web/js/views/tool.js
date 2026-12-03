@@ -2,6 +2,7 @@
 // accesos directos y desinstalar.
 
 import { obtener, enviar, esperarServidor, nombreDe } from "../api.js";
+import { t } from "../i18n/index.js";
 import { h, vaciar, cabecera, boton, insignia, avisar, confirmar, dialogo } from "../ui.js";
 
 const TRAS_ACTUALIZAR = "uxyn-tras-actualizar";
@@ -56,7 +57,7 @@ export async function vista() {
   else vaciar(estadoVersion, h("div", { class: "banda aviso" }, "Estás usando la copia del repositorio: se actualiza con git, no desde aquí."));
 
   return h("div", {},
-    cabecera("Herramienta y ajustes", "Mantén uxyngraphar al día y decide cómo se abre en este equipo."),
+    cabecera(t("tool.title"), t("tool.subtitle")),
     recienActualizado ? h("div", { class: "banda bien", style: "margin-bottom:16px" }, h("b", { texto: `uxyngraphar se actualizó a ${recienActualizado}.` }),
       " Los sistemas de tus proyectos pueden tener mejoras.", h("span", { class: "espacio" }), boton("Actualizar todos mis proyectos", actualizarProyectos, { clase: "primario" })) : null,
     h("div", { class: "tarjeta pila" }, h("div", { class: "fila separada" }, h("h2", { texto: "Versión" }), insignia(info.version, "acento")), estadoVersion, registro),

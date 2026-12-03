@@ -1,6 +1,7 @@
 // Conectar: texto humano copy-paste para que el agente local cablee proyecto + MCP.
 
 import { obtener, nombreDe } from "../api.js";
+import { t } from "../i18n/index.js";
 import { h, cabecera, boton, insignia, avisar, vaciar } from "../ui.js";
 
 export async function vista(params, { ir }) {
@@ -87,7 +88,7 @@ export async function vista(params, { ir }) {
   refrescar();
 
   return h("div", { class: "conectar-pagina" },
-    cabecera("Conectar", "Texto humano para que el agente cablee el proyecto.",
+    cabecera(t("connect.title"), t("connect.subtitle"),
       boton("Agentes", () => ir("agentes"), { clase: "pequeno", icono: "conexiones" })),
     h("p", { class: "tenue mcp-intro",
       texto: "Elige agente y proyecto, copia el prompt y pégalo en el chat. El agente conecta uxyngraphar (instrucciones + MCP) sin que edites JSON a mano." }),

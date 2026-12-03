@@ -2,9 +2,10 @@
 // proyecto. El token nunca vuelve del servidor: solo sus 4 últimos caracteres. Sin token nuevo se conserva el guardado.
 
 import { obtener, enviar } from "../api.js";
+import { getLocale } from "../i18n/index.js";
 import { h, boton, insignia, avisar, confirmar, dialogo, vaciar } from "../ui.js";
 
-const fecha = (iso) => (iso ? new Date(iso).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" }) : "");
+const fecha = (iso) => (iso ? new Date(iso).toLocaleString(getLocale(), { dateStyle: "medium", timeStyle: "short" }) : "");
 export const GENERAL = "general";
 
 // Insignia y frase del último respaldo.

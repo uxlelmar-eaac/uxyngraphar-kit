@@ -1,5 +1,6 @@
 /** creador-sistemas.lista */
 import { catalogo, obtener, enviar } from "../api.js";
+import { getLocale } from "../i18n/index.js";
 import { h, vaciar, boton, insignia, icono, avisar, avisarConAccion, dialogo, menu } from "../ui.js";
 import { eliminarSistemas } from "./my-systems.js";
 import { visorBorradorWeb } from "./file-editor.js";
@@ -144,7 +145,7 @@ function pintarCabecera(donde) {
       ev.stopPropagation();
       const mios = s.cache.mios || await obtener("/api/my-systems").catch(() => ({ sistemas: [] }));
       const otros = (mios.sistemas || []).filter((sis) => sis.local && !sis.archivado && sis.estado !== "papelera" && sis.id !== s.idAbierto)
-        .sort((a, b) => (a.titulo || "").localeCompare(b.titulo || "", "es")).slice(0, 12);
+        .sort((a, b) => (a.titulo || "").localeCompare(b.titulo || "", getLocale())).slice(0, 12);
       menu(cambiar, [
         { texto: "Nuevo sistema", icono: "mas", accion: () => s.abrir("") },
         otros.length ? "-" : null,
@@ -188,7 +189,7 @@ async function pintarLista() {
     s.cache.mios = mios;
     if (s.idAbierto) return;
     const items = (mios.sistemas || []).map((s) => ({ ...s, instalado: s.instalado || [], errores: s.errores || [] }))
-      .sort((a, b) => (a.titulo || "").localeCompare(b.titulo || "", "es"));
+      .sort((a, b) => (a.titulo || "").localeCompare(b.titulo || "", getLocale()));
     const oculto = (m) => m.archivado || m.estado === "papelera";
     let mostrarArchivados = false;
     try { mostrarArchivados = localStorage.getItem(CLAVE_ARCHIVADOS) === "1"; } catch { /* */ }

@@ -1,6 +1,7 @@
 // Panel izquierdo (master): lista de flujos guardados.
 
 import { obtener, enviar } from "../api.js";
+import { getLocale } from "../i18n/index.js";
 import { h, vaciar, boton, confirmar, avisar, descargarJSON, icono, menu } from "../ui.js";
 import { MODOS } from "../flow.js";
 import { estado, sistemasTexto } from "./flows.preferences.js";
@@ -72,7 +73,7 @@ export function crearListaFlujos(ctx) {
     const t = estado.texto.trim().toLowerCase();
     const visibles = guardados.filter((g) => (!estado.modo || (g.flujo?.modo || "manual") === estado.modo) && (!t || textoDe(g).includes(t)));
     const cmp = {
-      nombre: (a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }),
+      nombre: (a, b) => a.nombre.localeCompare(b.nombre, getLocale(), { sensitivity: "base" }),
       recientes: (a, b) => String(b.actualizado || "").localeCompare(String(a.actualizado || "")),
       sistemas: (a, b) => b.sistemas.length - a.sistemas.length,
     }[estado.orden] || (() => 0);

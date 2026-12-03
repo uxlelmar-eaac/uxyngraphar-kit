@@ -1,6 +1,7 @@
 // Mis proyectos: lista organizada en carpetas.
 
 import { obtener, enviar, catalogo } from "../api.js";
+import { getLocale } from "../i18n/index.js";
 import { h, vaciar, cabecera, boton, vacio, confirmar, avisar, dialogo, icono } from "../ui.js";
 import { agregarProyectos } from "../explorer.js";
 import { quitarProyecto } from "./remove-project.js";
@@ -12,7 +13,7 @@ const ORG_VACIA = { carpetas: [], proyectos: {}, orden: [] };
 
 const atencion = (p) => !p.existe || p.alterados > 0 || p.actualizables > 0;
 const gravedad = (p) => (!p.existe || p.alterados ? 0 : p.actualizables ? 1 : !p.sistemas.length ? 2 : 3);
-const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
+const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, getLocale(), { sensitivity: "base" });
 
 function leerPreferencias() {
   try { return JSON.parse(localStorage.getItem(PREFERENCIAS)) || {}; } catch { return {}; }
@@ -43,7 +44,7 @@ export async function vista(_params, { ir, recargar }) {
 
   const agregar = async () => { if ((await agregarProyectos()).length) recargar(); };
   if (!lista.length) {
-    return h("div", {}, cabecera("Proyectos", "Los proyectos que gestionas desde el panel."),
+    return h("div", {}, cabecera(t("projects.title"), t("projects.subtitle")),
       vacio("Aún no hay proyectos", "Añade la carpeta de un proyecto, o una carpeta que contenga varios, y aparecerán aquí.",
         boton("Añadir proyectos", agregar, { clase: "primario", icono: "mas" })));
   }

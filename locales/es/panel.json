@@ -69,5 +69,22 @@
   "mcp.manual_title": "Configurar a mano",
   "mcp.manual_copy": "Copiar JSON",
   "mcp.open_connect": "Abrir Conectar",
-  "mcp.no_agents_linked": "Ningún agente vinculado. Usa Conectar o Agentes."
+  "mcp.no_agents_linked": "Ningún agente vinculado. Usa Conectar o Agentes.",
+  "home.title": "Inicio",
+  "home.subtitle": "Estado del núcleo, sistemas en curso y tus agentes locales. uxyn (chat con IA) está en la web.",
+  "home.section.in_progress": "Sistemas en curso",
+  "home.section.shortcuts": "Atajos",
+  "home.section.attention": "Proyectos que necesitan atención",
+  "home.section.empty": "Empieza por añadir tus proyectos",
+  "tool.title": "Herramienta y ajustes",
+  "tool.subtitle": "Mantén uxyngraphar al día y decide cómo se abre en este equipo.",
+  "projects.title": "Proyectos",
+  "projects.subtitle": "Los proyectos que gestionas desde el panel.",
+  "connect.title": "Conectar",
+  "connect.subtitle": "Texto humano para que el agente cablee el proyecto.",
+  "agents.title": "Agentes",
+  "welcome.path_title": "¿Usar uxyngraphar también desde la terminal?",
+  "welcome.first_steps": "Primeros pasos",
+  "review.notes_title": "Notas y resaltados",
+  "my_systems.trash": "Papelera"
 }

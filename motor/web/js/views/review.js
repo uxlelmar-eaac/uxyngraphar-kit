@@ -2,6 +2,7 @@
 // lector anotable (Añadir nota / Resaltar) y panel de Notas y resaltados con copia de prompt para agentes locales.
 
 import { obtener, enviar } from "../api.js";
+import { t } from "../i18n/index.js";
 import { h, vaciar, boton, avisar, icono } from "../ui.js";
 import { arbolDeRutas } from "./file-editor.js";
 import { CAPAS, QUE_ES, capaDe, contarCapas } from "./system-structure.js";
@@ -258,7 +259,7 @@ export async function montarRevision({ sistemaId, archivo }) {
       h("section", { class: "revision-centro", "aria-label": "Archivo" }, cabezaDoc, doc,
         h("p", { class: "tenue revision-pista", texto: "Selecciona texto para Añadir nota o Resaltar." })),
       h("aside", { class: "revision-notas", "aria-label": "Notas y resaltados" },
-        h("div", { class: "fila separada" }, h("h2", { texto: "Notas y resaltados" }), contador),
+        h("div", { class: "fila separada" }, h("h2", { texto: t("review.notes_title") }), contador),
         botonCopiar,
         pestanas, lado)),
     menuSel, panelFlotante);

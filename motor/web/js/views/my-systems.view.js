@@ -1,6 +1,7 @@
 // Sistemas: catálogo (local, web, papelera, archivados).
 
 import { obtener, enviar } from "../api.js";
+import { t } from "../i18n/index.js";
 import { h, vaciar, boton, vacio, avisar, icono } from "../ui.js";
 import { FAMILIAS } from "./creator-editor.js";
 import {
@@ -216,7 +217,7 @@ export async function vista(params, { ir }) {
       const cuerpo = h("div", { class: "pila" });
       vaciar(contenido,
         h("div", { class: "fila separada sistemas-subtitulo-fila" },
-          h("h2", {}, icono("basura"), " Papelera")),
+          h("h2", {}, icono("basura"), " ", t("my_systems.trash"))),
         cuerpo);
       pintarPapelera(cuerpo, recargar).catch((e) => vaciar(cuerpo, h("div", { class: "banda mal", texto: e.message })));
       return;

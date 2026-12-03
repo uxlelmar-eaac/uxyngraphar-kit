@@ -1,6 +1,7 @@
 // Agentes: vínculos con agentes locales (Claude Code, Cursor, Codex, Gemini CLI, OpenCode…).
 
 import { obtener, enviar, nombreDe } from "../api.js";
+import { t } from "../i18n/index.js";
 import { h, cabecera, boton, avisar, dialogo, elegirVarios } from "../ui.js";
 
 const CLAVE_AUSENTES = "uxyn-agentes-ausentes-abiertos";
@@ -135,7 +136,7 @@ export async function vista(_params, { recargar }) {
   });
 
   return h("div", { class: "agentes-pagina" },
-    cabecera("Agentes", resumen),
+    cabecera(t("agents.title"), resumen),
     h("div", { class: "agentes-pagina-cuerpo" },
       grupo("Vinculados", vinculados, { vacio: "Todavía no hay ninguno. Conecta uno de abajo." }),
       grupo("En este equipo", disponibles),
