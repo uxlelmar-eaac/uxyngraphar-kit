@@ -11,9 +11,15 @@ import especificacion as esp  # noqa: E402
 import repo  # noqa: E402
 
 def analizador() -> argparse.ArgumentParser:
-    casa.ar.traducir_argparse()
+    import i18n
+    i18n.apply_argparse()
     p = argparse.ArgumentParser(prog="uxyngraphar", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = p.add_subparsers(dest="cmd", required=True, metavar="COMANDO", title="comandos")
+    sub = p.add_subparsers(
+        dest="cmd",
+        required=True,
+        metavar=i18n.t("cli.commands.metavar", domain="cli"),
+        title=i18n.t("cli.commands.title", domain="cli"),
+    )
     sub.add_parser("catalogo")
     sub.add_parser("sincronizar-comun")
     c = sub.add_parser("crear")

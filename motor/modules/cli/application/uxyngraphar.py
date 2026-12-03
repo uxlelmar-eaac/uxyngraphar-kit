@@ -41,17 +41,14 @@ MODULOS = ("andamiaje", "artefacto", "auditoria", "casa", "catalogo", "cli", "co
            "rutas_panel", "transaccion", "memorias_repo", "git_ignorar", "respaldo_github", "accesos", "arranque",
            "i18n", "env_aliases", "api_aliases", "cli_aliases", "mcp_aliases")
 ALCANCES = ("todo", "herramienta", "proyectos", "accesos")   # los de desinstalacion.ALCANCES
-DESCRIPCIONES = {
-    "version": "Versión activa de la herramienta y versiones guardadas. (Con <id> mayor|menor|parche sube la versión de "
-               "un sistema del catálogo: uxyngraphar version <id> parche --help.)",
-    "autoactualizar": "Descarga, comprueba e instala la última versión publicada (o la pedida). Tus proyectos y los "
-                      "sistemas que escribiste no se tocan.",
-    "usar": "Activa una versión guardada (la descarga si falta). «anterior» vuelve a la previa.",
-    "reparar": "Arregla la herramienta sin cambiar de versión (y, con --proyectos, los proyectos registrados).",
-    "desinstalar": "Quita uxyngraphar de este equipo por alcance. Sin --alcance pregunta qué quitar. Antes de borrar "
-                   "sistemas que escribiste, avisa y pide confirmación.",
-    "_autocomprobar": "Uso interno del instalador: comprueba que esta versión arranca.",
-    "_casa": "Uso interno del instalador: adapta los datos de la casa a esta versión.",
+_DESC_KEYS = {
+    "version": "cli.tool.version.desc",
+    "autoactualizar": "cli.tool.self_update.desc",
+    "usar": "cli.tool.use.desc",
+    "reparar": "cli.tool.repair.desc",
+    "desinstalar": "cli.tool.uninstall.desc",
+    "_autocomprobar": "cli.tool.self_check.desc",
+    "_casa": "cli.tool.home.desc",
 }
 
 
@@ -64,10 +61,11 @@ def home() -> Path:
 
 
 def analizador(cmd: str) -> argparse.ArgumentParser:
-    """Opciones de cada comando de la herramienta (argparse en español): --help nunca ejecuta nada y una opción mal
-    escrita se rechaza en vez de ignorarse."""
-    ar.traducir_argparse()
-    p = argparse.ArgumentParser(prog=f"uxyngraphar {cmd}", description=DESCRIPCIONES[cmd])
+    """Localized ArgumentParser for tool-level commands."""
+    import i18n
+    i18n.apply_argparse()
+    desc = i18n.t(_DESC_KEYS[cmd], domain="cli") if cmd in _DESC_KEYS else ""
+    p = argparse.ArgumentParser(prog=f"uxyngraphar {cmd}", description=desc)
     if cmd == "autoactualizar":
         p.add_argument("--version", default="", metavar="X.Y.Z", help="esa versión en vez de la última publicada")
         p.add_argument("--reparar", action="store_true", help="la descarga y comprueba de nuevo aunque ya esté instalada")

@@ -112,6 +112,33 @@ class TestI18nPacks(unittest.TestCase):
                     srv.shutdown()
                     srv.server_close()
 
+    def test_installer_bilingual_build_and_cli_help_en(self):
+        import subprocess
+        import sys
+        import uxyngraphar
+        from modules.distribution.application import publish
+        with tempfile.TemporaryDirectory() as tmp:
+            inst = publish.construir_instalador(uxyngraphar.version(), Path(tmp))
+            r_en = subprocess.run(
+                [sys.executable, str(inst), "--help"],
+                capture_output=True, text=True,
+                env={**os.environ, "UXYNGRAPHAR_LANG": "en"},
+            )
+            self.assertEqual(r_en.returncode, 0)
+            self.assertIn("Installs or updates the uxyngraphar tool", r_en.stdout)
+            r_es = subprocess.run(
+                [sys.executable, str(inst), "--help"],
+                capture_output=True, text=True,
+                env={**os.environ, "UXYNGRAPHAR_LANG": "es"},
+            )
+            self.assertEqual(r_es.returncode, 0)
+            self.assertIn("Instala o actualiza la herramienta uxyngraphar", r_es.stdout)
+        # CLI --lang en help
+        i18n.set_lang("en")
+        help_en = uxyngraphar.analizador("reparar").format_help()
+        self.assertIn("Repairs the tool", help_en)
+        self.assertIn("usage:", help_en)
+
 
 if __name__ == "__main__":
     unittest.main()

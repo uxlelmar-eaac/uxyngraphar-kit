@@ -137,6 +137,18 @@ def construir_instalador(version: str, destino: Path) -> Path:
         raise ErrorPublicacion("arranque.py debe tener exactamente un bloque <solo-repositorio>")
     codigo = (parte1.replace('VERSION = "__VERSION__"', f'VERSION = "{version}"') + "\n\n" + BLOQUE_REPO.sub("", accesos) + "\n\n"
               + parte2)
+    import json
+    inst_strings = {}
+    for lc in ("es", "en"):
+        lp = KIT_ROOT / "locales" / lc / "installer.json"
+        if lp.is_file():
+            inst_strings[lc] = json.loads(lp.read_text(encoding="utf-8"))
+    if inst_strings and "INSTALLER_STRINGS = {}  # __INSTALLER_STRINGS__" in codigo:
+        codigo = codigo.replace(
+            "INSTALLER_STRINGS = {}  # __INSTALLER_STRINGS__",
+            "INSTALLER_STRINGS = " + json.dumps(inst_strings, ensure_ascii=True, sort_keys=True),
+            1,
+        )
     codigo = a_ascii(codigo)
     ast.parse(codigo, feature_version=(3, 6))   # que un Python viejo pueda leerlo y avisar con claridad
     if not codigo.rstrip().endswith("sys.exit(main())"):

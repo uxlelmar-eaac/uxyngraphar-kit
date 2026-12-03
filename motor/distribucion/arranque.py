@@ -54,9 +54,27 @@ def _traducir_plural(uno, varios, n):
     return TRADUCCIONES_ARGPARSE_PLURAL.get(texto, texto)
 
 
+INSTALLER_STRINGS = {}  # __INSTALLER_STRINGS__
+
+
+def _installer_lang():
+    raw = os.environ.get("UXYNGRAPHAR_LANG") or ""
+    if not raw:
+        raw = os.environ.get("LC_ALL") or os.environ.get("LANG") or ""
+    code = raw.strip().lower().replace("_", "-").split(".", 1)[0].split("-", 1)[0]
+    return code if code in ("es", "en") else "es"
+
+
+def _tr(key, fallback):
+    lang = _installer_lang()
+    table = INSTALLER_STRINGS.get(lang) or {}
+    return table.get(key) or (INSTALLER_STRINGS.get("es") or {}).get(key) or fallback
+
+
 def traducir_argparse():
-    """Pone en español los textos de argparse (uso, ayuda y errores) en todo el proceso: argparse los pide a gettext en
-    el momento de mostrarlos, así que basta con cambiar sus funciones de traducción."""
+    """Localizes argparse texts according to UXYNGRAPHAR_LANG (ES by default, native EN when en)."""
+    if os.environ.get("UXYNGRAPHAR_LANG", "").strip().lower().startswith("en"):
+        return
     argparse._ = _traducir
     argparse.ngettext = _traducir_plural
     # Python 3.10 y 3.11 escriben «argument --x: …» sin pasar por gettext.
@@ -74,16 +92,18 @@ def traducir_argparse():
 def main(argv=None):
     preparar_consola()
     traducir_argparse()
-    ap = argparse.ArgumentParser(prog="instalar-uxyngraphar", description="Instala o actualiza la herramienta uxyngraphar en este equipo.")
-    ap.add_argument("--version", default="", help="versión concreta (X.Y.Z); por defecto la de este instalador")
-    ap.add_argument("--no-path", "--sin-path", dest="sin_path", action="store_true", help="no tocar el PATH ni los archivos de inicio de la terminal")
-    ap.add_argument("--console", "--consola", dest="consola", action="store_true", help="todo en la terminal: no abrir el panel del navegador al terminar")
+    ap = argparse.ArgumentParser(
+        prog="instalar-uxyngraphar",
+        description=_tr("installer.desc", "Instala o actualiza la herramienta uxyngraphar en este equipo."),
+    )
+    ap.add_argument("--version", default="", help=_tr("installer.opt.version", "versión concreta (X.Y.Z); por defecto la de este instalador"))
+    ap.add_argument("--no-path", "--sin-path", dest="sin_path", action="store_true", help=_tr("installer.opt.no_path", "no tocar el PATH ni los archivos de inicio de la terminal"))
+    ap.add_argument("--console", "--consola", dest="consola", action="store_true", help=_tr("installer.opt.console", "todo en la terminal: no abrir el panel del navegador al terminar"))
     ap.add_argument("--no-signature", "--sin-firma", dest="sin_firma", action="store_true",
-                    help="no comprobar la procedencia de la descarga con gh attestation verify (solo la huella SHA256)")
-    ap.add_argument("--shortcuts", "--accesos", dest="accesos", default=None, help="accesos directos sin preguntar, separados por comas: menu,desktop,taskbar")
-    ap.add_argument("--no-shortcuts", "--sin-accesos", dest="sin_accesos", action="store_true", help="no crear accesos directos ni preguntar por ellos")
-    ap.add_argument("--repair", "--reparar", dest="reparar", action="store_true", help="vuelve a descargar y comprobar la versión aunque ya esté instalada "
-                                                                                       "y rehace el comando (arregla una instalación dañada)")
+                    help=_tr("installer.opt.no_signature", "no comprobar la procedencia de la descarga con gh attestation verify (solo la huella SHA256)"))
+    ap.add_argument("--shortcuts", "--accesos", dest="accesos", default=None, help=_tr("installer.opt.shortcuts", "accesos directos sin preguntar, separados por comas: menu,desktop,taskbar"))
+    ap.add_argument("--no-shortcuts", "--sin-accesos", dest="sin_accesos", action="store_true", help=_tr("installer.opt.no_shortcuts", "no crear accesos directos ni preguntar por ellos"))
+    ap.add_argument("--repair", "--reparar", dest="reparar", action="store_true", help=_tr("installer.opt.repair", "vuelve a descargar y comprobar la versión aunque ya esté instalada y rehace el comando"))
     a = ap.parse_args(argv)
     OPCIONES["sin_firma"] = a.sin_firma
     accesos = None
