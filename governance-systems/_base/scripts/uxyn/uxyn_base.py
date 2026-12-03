@@ -80,6 +80,7 @@ CARPETA_ESTADO = re.compile(r"^[a-z]+(?:-[a-z]+)*$")
 CARPETA_FICHAS = re.compile(r"^(?:\.|[a-z0-9]+(?:-[a-z0-9]+)*)$")
 IGNORAR = re.compile(r"(?:^|/)__pycache__(?:/|$)|\.pyc$|(?:^|/)\.DS_Store$")
 VARIABLE_HUMANO = "UXYNGRAPHAR_HUMANO"
+VARIABLE_HUMAN = "UXYNGRAPHAR_HUMAN"
 
 
 # ---------- salida ----------
@@ -114,8 +115,8 @@ def terminal_interactiva() -> bool:
 
 
 def es_humano() -> bool:
-    """Una persona: `UXYNGRAPHAR_HUMANO=1` o terminal interactiva fuera de CI. Los agentes ejecutan sin terminal."""
-    if os.environ.get(VARIABLE_HUMANO) == "1":
+    """Una persona: `UXYNGRAPHAR_HUMANO=1` / `UXYNGRAPHAR_HUMAN=1` o terminal interactiva fuera de CI."""
+    if os.environ.get(VARIABLE_HUMANO) == "1" or os.environ.get(VARIABLE_HUMAN) == "1":
         return True
     if os.environ.get("CI", "").lower() in ("1", "true", "yes"):
         return False
@@ -124,8 +125,10 @@ def es_humano() -> bool:
 
 def exigir_humano(accion: str) -> None:
     if not es_humano():
-        raise PermissionError(f"{accion}: solo una persona (terminal interactiva o {VARIABLE_HUMANO}=1). "
-                              "Si eres un agente, pide a la persona que lo ejecute")
+        raise PermissionError(
+            f"{accion}: solo una persona (terminal interactiva o {VARIABLE_HUMANO}=1 / {VARIABLE_HUMAN}=1). "
+            "Si eres un agente, pide a la persona que lo ejecute"
+        )
 
 
 # ---------- rutas ----------

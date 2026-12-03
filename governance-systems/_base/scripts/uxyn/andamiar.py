@@ -81,8 +81,8 @@ def aplicar(sistema: Path, variante: str, nombre: str, raiz: Path) -> tuple[list
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="andamiar.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("variante", nargs="?")
-    p.add_argument("--nombre")
-    p.add_argument("--aplicar", action="store_true")
+    p.add_argument("--nombre", "--name", dest="nombre")
+    p.add_argument("--aplicar", "--apply", dest="aplicar", action="store_true")
     a = p.parse_args(argv)
     sistema = base.carpeta_sistema(Path(__file__).resolve().parent)
     if not a.variante:

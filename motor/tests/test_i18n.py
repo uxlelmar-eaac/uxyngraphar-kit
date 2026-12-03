@@ -139,6 +139,21 @@ class TestI18nPacks(unittest.TestCase):
         self.assertIn("Repairs the tool", help_en)
         self.assertIn("usage:", help_en)
 
+    def test_base_scripts_accept_en_human_env_and_flags(self):
+        import importlib.util
+        base_dir = Path(__file__).resolve().parents[2] / "governance-systems" / "_base" / "scripts" / "uxyn"
+        spec = importlib.util.spec_from_file_location("_test_uxyn_base", base_dir / "uxyn_base.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertEqual(mod.VARIABLE_HUMAN, "UXYNGRAPHAR_HUMAN")
+        with mock.patch.dict(os.environ, {"UXYNGRAPHAR_HUMAN": "1", "CI": "1"}, clear=False):
+            os.environ.pop("UXYNGRAPHAR_HUMANO", None)
+            self.assertTrue(mod.es_humano())
+        with mock.patch.dict(os.environ, {"CI": "1"}, clear=False):
+            os.environ.pop("UXYNGRAPHAR_HUMANO", None)
+            os.environ.pop("UXYNGRAPHAR_HUMAN", None)
+            self.assertFalse(mod.es_humano())
+
 
 if __name__ == "__main__":
     unittest.main()

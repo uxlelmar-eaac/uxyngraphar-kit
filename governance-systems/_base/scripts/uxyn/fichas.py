@@ -32,10 +32,10 @@ def main(argv: list[str] | None = None) -> int:
     n = sub.add_parser("nueva")
     n.add_argument("tipo")
     n.add_argument("--slug", required=True)
-    n.add_argument("--titulo", default="")
-    n.add_argument("--variante", default="", help="plantilla alternativa del tipo (ver «tipos»)")
-    n.add_argument("--en", default="", help="subcarpeta (solo tipos planos)")
-    n.add_argument("--humano", action="store_true", help="lo ejecuta una persona (tipos que nacen con status «solo_humano»)")
+    n.add_argument("--titulo", "--title", dest="titulo", default="")
+    n.add_argument("--variante", "--variant", dest="variante", default="", help="plantilla alternativa del tipo (ver «tipos»)")
+    n.add_argument("--en", "--in", dest="en", default="", help="subcarpeta (solo tipos planos)")
+    n.add_argument("--humano", "--human", dest="humano", action="store_true", help="lo ejecuta una persona (tipos que nacen con status «solo_humano»)")
     ls = sub.add_parser("listar")
     ls.add_argument("tipo", nargs="?")
     ls.add_argument("--status")
@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     e = sub.add_parser("estado")
     e.add_argument("id")
     e.add_argument("status")
-    e.add_argument("--humano", action="store_true", help="lo ejecuta una persona (habilita status «solo_humano»)")
+    e.add_argument("--humano", "--human", dest="humano", action="store_true", help="lo ejecuta una persona (habilita status «solo_humano»)")
     a = p.parse_args(argv)
     try:
         if a.cmd == "tipos":
