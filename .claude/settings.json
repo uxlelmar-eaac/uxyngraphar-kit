@@ -11,6 +11,8 @@
       "Write(.uxyngraphar/indice.uxyn.md)",
       "Bash(UXYNGRAPHAR_HUMANO=1:*)",
       "Bash(export UXYNGRAPHAR_HUMANO:*)",
+      "Bash(UXYNGRAPHAR_HUMAN=1:*)",
+      "Bash(export UXYNGRAPHAR_HUMAN:*)",
       "Bash(rm .uxyngraphar/sistemas-de-gobernanza:*)",
       "Bash(rm -r .uxyngraphar/sistemas-de-gobernanza:*)",
       "Bash(rm -rf .uxyngraphar/sistemas-de-gobernanza:*)",
