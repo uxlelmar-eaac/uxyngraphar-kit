@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.9.5
+
+- **CI / publicar**: el test de `--familia` inválida acepta el texto de argparse de Python 3.10 (`argument --familia`) y el de 3.13+ (`--familia`), que bloqueaba la release de 1.9.4.
+
 ## 1.9.4
 
 - **CI / publicar**: `i18n._saved_home_lang` usa `kit_home` tras el renombre de `casa` (ruff F821), que bloqueaba la release de 1.9.3.

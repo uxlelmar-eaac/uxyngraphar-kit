@@ -76,7 +76,8 @@ class TestOpcionesDeSubcomandos(unittest.TestCase):
         codigo, out, err = salida(cli.main, ["buscar", "--familia", "nada"])
         self.assertEqual(codigo, 2)
         self.assertEqual(out, "")
-        self.assertIn("uxyngraphar buscar: error: --familia", err)
+        # argparse wording differs by Python (3.10: "argument --familia"; 3.13+: "--familia").
+        self.assertRegex(err, r"uxyngraphar buscar: error: (argument )?--familia")
         for familia in nomenclatura.NORMA["familias"]:
             self.assertIn(familia, err)
 
