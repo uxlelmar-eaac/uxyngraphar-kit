@@ -8,5 +8,19 @@
   "cli.tool.uninstall.desc": "Removes uxyngraphar from this machine by scope. Prompts if --scope is omitted.",
   "cli.tool.self_check.desc": "Internal installer check: verifies this version boots cleanly.",
   "cli.tool.home.desc": "Internal installer hook: migrates home data to this version.",
-  "cli.panel.closed_idle": "Panel closed: no active tabs."
+  "cli.panel.closed_idle": "Panel closed: no active tabs.",
+  "cli.err.unknown_cmd": "error: unknown command «{cmd}»",
+  "cli.err.did_you_mean": "; did you mean {choices}?",
+  "cli.out.installed": "installed: {items}",
+  "cli.out.updated": "updated: {items}",
+  "cli.out.nothing_to_update": "(nothing to update)",
+  "cli.out.removed": "removed: {id}",
+  "cli.out.removed_with_work": " (with its work)",
+  "cli.out.removed_keep_work": " (its work remains in .uxyngraphar/trabajo/)",
+  "cli.out.detached": "uxyngraphar detached from project",
+  "cli.out.work_kept": "Project work was kept (.uxyngraphar/trabajo/).",
+  "cli.out.no_undo": "No changes to undo in {root}.",
+  "cli.out.sync_shared_done": "scripts/uxyn updated in: {items}",
+  "cli.out.sync_shared_clean": "all scripts/uxyn copies were already up to date",
+  "cli.out.naming_clean": "Nothing pending: all local catalog systems follow current naming."
 }

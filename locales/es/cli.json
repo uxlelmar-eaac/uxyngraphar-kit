@@ -8,5 +8,19 @@
   "cli.tool.uninstall.desc": "Quita uxyngraphar de este equipo por alcance. Sin --scope/--alcance pregunta qué quitar.",
   "cli.tool.self_check.desc": "Uso interno del instalador: comprueba que esta versión arranca.",
   "cli.tool.home.desc": "Uso interno del instalador: adapta los datos de la casa a esta versión.",
-  "cli.panel.closed_idle": "Panel cerrado: ninguna pestaña lo usa."
+  "cli.panel.closed_idle": "Panel cerrado: ninguna pestaña lo usa.",
+  "cli.err.unknown_cmd": "error: comando desconocido «{cmd}»",
+  "cli.err.did_you_mean": "; ¿quisiste decir {choices}?",
+  "cli.out.installed": "instalados: {items}",
+  "cli.out.updated": "actualizados: {items}",
+  "cli.out.nothing_to_update": "(nada que actualizar)",
+  "cli.out.removed": "quitado: {id}",
+  "cli.out.removed_with_work": " (con su trabajo)",
+  "cli.out.removed_keep_work": " (su trabajo sigue en .uxyngraphar/trabajo/)",
+  "cli.out.detached": "uxyngraphar quitado del proyecto",
+  "cli.out.work_kept": "El trabajo propio se conserva (.uxyngraphar/trabajo/).",
+  "cli.out.no_undo": "No hay cambios que deshacer en {root}.",
+  "cli.out.sync_shared_done": "scripts/uxyn al día en: {items}",
+  "cli.out.sync_shared_clean": "todas las copias de scripts/uxyn estaban al día",
+  "cli.out.naming_clean": "Nada pendiente: todos los sistemas del catálogo local siguen la nomenclatura actual."
 }

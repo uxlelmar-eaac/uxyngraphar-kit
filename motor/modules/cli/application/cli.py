@@ -196,10 +196,13 @@ def _main(a) -> int:
             for pid, h in heredados:
                 print(f"{pid}: {h}")
             if not heredados:
-                print("Nada pendiente: todos los sistemas del catálogo local siguen la nomenclatura actual.")
+                import i18n
+                print(i18n.t("cli.out.naming_clean", domain="cli"))
         elif a.cmd == "sincronizar-comun":
+            import i18n
             cambiados = catalogo.sincronizar_comun()
-            print(("scripts/uxyn al día en: " + ", ".join(cambiados)) if cambiados else "todas las copias de scripts/uxyn estaban al día")
+            print(i18n.t("cli.out.sync_shared_done", domain="cli", items=", ".join(cambiados)) if cambiados
+                  else i18n.t("cli.out.sync_shared_clean", domain="cli"))
         elif a.cmd == "version":
             print(catalogo.versionar(a.id, a.nivel, nota=a.nota))
         elif a.cmd in ("mis-sistemas", "eliminar", "papelera", "restaurar", "duplicar", "renombrar", "archivar", "desarchivar"):
@@ -211,19 +214,23 @@ def _main(a) -> int:
                        "sincronizar"):
             return cmd_servidor(a)
         elif a.cmd == "instalar":
-            print("instalados: " + ", ".join(repo.instalar(Path(a.repo), a.ids, sistema_base=a.base))
+            import i18n
+            print(i18n.t("cli.out.installed", domain="cli", items=", ".join(repo.instalar(Path(a.repo), a.ids, sistema_base=a.base)))
                   + (f" · sistema base: {a.base}" if a.base else ""))
         elif a.cmd == "actualizar":
+            import i18n
             hechos = repo.actualizar(Path(a.repo), a.ids or None, forzar=a.forzar)
-            print("actualizados: " + (", ".join(hechos) or "(nada que actualizar)"))
+            print(i18n.t("cli.out.updated", domain="cli", items=", ".join(hechos) or i18n.t("cli.out.nothing_to_update", domain="cli")))
             import vocabulario
             pendientes = vocabulario.pendientes(Path(a.repo).resolve())
             if pendientes:
                 print(f"aviso: {pendientes} fichas usan status que los sistemas ya no tienen; para pasarlas al vocabulario nuevo:\n"
                       f"  uxyngraphar nomenclatura migrar --repo {Path(a.repo).resolve()}   (simula; añade --aplicar)")
         elif a.cmd == "quitar":
+            import i18n
             repo.quitar(Path(a.repo), a.id, a.con_trabajo)
-            print(f"quitado: {a.id}" + (" (con su trabajo)" if a.con_trabajo else " (su trabajo sigue en .uxyngraphar/trabajo/)"))
+            suffix = i18n.t("cli.out.removed_with_work" if a.con_trabajo else "cli.out.removed_keep_work", domain="cli")
+            print(i18n.t("cli.out.removed", domain="cli", id=a.id) + suffix)
         elif a.cmd == "indice":
             generar.regenerar(Path(a.repo).resolve())
             print(generar.indice(Path(a.repo).resolve()))
@@ -256,18 +263,20 @@ def _main(a) -> int:
                 for r in respaldos:
                     print(f"{r['nombre']}\t{r['fecha']}\tantes de: {r['motivo']}")
                 if not respaldos:
-                    print(f"No hay cambios que deshacer en {raiz}.")
+                    import i18n
+                    print(i18n.t("cli.out.no_undo", domain="cli", root=raiz))
                 return 0
             r = transaccion.deshacer(raiz, a.respaldo)
             print(f"deshecho: {r['motivo']} ({r['fecha']}); para volver a como estaba: uxyngraphar deshacer --repo {raiz}")
         elif a.cmd == "retirar":
             import desinstalacion
+            import i18n
             r = desinstalacion.retirar_de_proyecto(a.repo, a.con_trabajo)
-            print("uxyngraphar quitado del proyecto")
+            print(i18n.t("cli.out.detached", domain="cli"))
             for h in r["hechos"]:
                 print(f"  {h}")
             if not a.con_trabajo:
-                print("El trabajo propio se conserva (.uxyngraphar/trabajo/).")
+                print(i18n.t("cli.out.work_kept", domain="cli"))
         else:
             return {"generar": cmd_generar, "creador": cmd_creador, "reportar": cmd_reportar, "estado": cmd_estado, "verificar": cmd_verificar, "flujo": cmd_flujo, "andamiar": cmd_andamiar,
                     "panel": cmd_panel, "proyectos": cmd_proyectos, "mcp": cmd_mcp, "conexiones": cmd_conexiones,
