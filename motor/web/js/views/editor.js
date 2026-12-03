@@ -2,6 +2,7 @@
 
 import { obtener, nombreDe, catalogo } from "../api.js";
 import { h, vaciar } from "../ui.js";
+import { t } from "../i18n/index.js";
 import {
   montarWorkspace, leerContexto, guardarContexto, opcionesSistemas, parseValorSistema,
 } from "./agents-live.js";
@@ -31,16 +32,16 @@ export async function vista(params, { ir }) {
 
   let workspaceActivo = null;
   const zonaIde = h("div", { class: "agentes-ide" });
-  const selProyecto = h("select", { "aria-label": "Proyecto", class: "agentes-sel" });
-  const selSistema = h("select", { "aria-label": "Sistema", class: "agentes-sel" });
+  const selProyecto = h("select", { "aria-label": t("editor.project_aria"), class: "agentes-sel" });
+  const selSistema = h("select", { "aria-label": t("editor.system_aria"), class: "agentes-sel" });
   const metaSistema = h("span", { class: "agentes-contexto-meta", texto: "" });
-  const switchModo = h("div", { class: "segmentado editor-modo-switch", role: "group", "aria-label": "Modo del editor", hidden: true });
+  const switchModo = h("div", { class: "segmentado editor-modo-switch", role: "group", "aria-label": t("editor.mode_aria"), hidden: true });
 
   function pintarSwitch(mostrar) {
     switchModo.hidden = !mostrar;
     if (!mostrar) return;
     vaciar(switchModo,
-      ...[["editar", "Editar"], ["revisar", "Revisar"]].map(([m, label]) => h("button", {
+      ...[["editar", t("editor.mode.edit")], ["revisar", t("editor.mode.review")]].map(([m, label]) => h("button", {
         type: "button",
         class: "segmento",
         "aria-pressed": String(modoVista === m),
@@ -54,7 +55,7 @@ export async function vista(params, { ir }) {
   }
 
   vaciar(selProyecto,
-    h("option", { value: "", texto: "Solo equipo (catálogo local)" }),
+    h("option", { value: "", texto: t("editor.local_only") }),
     ...existentes.map((p) => h("option", {
       value: p.ruta,
       texto: p.nombre || nombreDe(p.ruta),

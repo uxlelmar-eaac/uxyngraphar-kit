@@ -2,6 +2,7 @@
 
 import { obtener, enviar, catalogo } from "../api.js";
 import { h, vaciar, boton, avisar, icono } from "../ui.js";
+import { t } from "../i18n/index.js";
 import { MODOS } from "../flow.js";
 import { estado, guardarPreferencia } from "./flows.preferences.js";
 import { aplicar, desdeProyecto } from "./flows.apply.js";
@@ -39,10 +40,10 @@ export async function vista(_params, { ir, recargar }) {
         const datos = JSON.parse(await entrada.files[0].text());
         const id = await enviar("/api/flows/import", { datos });
         if (id) estado.seleccionado = id;
-        avisar("Flujo importado");
+        avisar(t("flows.imported"));
         recargar();
       } catch (e) {
-        avisar(e instanceof SyntaxError ? "Ese archivo no es un flujo guardado válido." : e.message, "mal");
+        avisar(e instanceof SyntaxError ? t("flows.invalid_file") : e.message, "mal");
       }
       entrada.remove();
       resolver();
@@ -51,7 +52,7 @@ export async function vista(_params, { ir, recargar }) {
     entrada.click();
   });
 
-  const derechaNodo = h("section", { class: "flujos-detalle-panel", "aria-label": "Detalle y editor de flujo" });
+  const derechaNodo = h("section", { class: "flujos-detalle-panel", "aria-label": t("flows.detail_aria") });
 
   let pintarLista = () => {};
   let pintarDetalle = () => {};

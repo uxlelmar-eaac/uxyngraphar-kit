@@ -86,5 +86,21 @@
   "welcome.path_title": "Use uxyngraphar from the terminal too?",
   "welcome.first_steps": "First steps",
   "review.notes_title": "Notes & highlights",
-  "my_systems.trash": "Trash"
+  "my_systems.trash": "Trash",
+  "account.tab.tool": "Tool & session",
+  "account.tab.github": "GitHub",
+  "account.tab.sync": "Web sync",
+  "account.tab.logs": "Logs",
+  "account.aria": "Account settings",
+  "account.logs_title": "Panel logs",
+  "logs.redirect": "Opening logs in Account…",
+  "editor.project_aria": "Project",
+  "editor.system_aria": "System",
+  "editor.mode_aria": "Editor mode",
+  "editor.mode.edit": "Edit",
+  "editor.mode.review": "Review",
+  "editor.local_only": "Device only (local catalog)",
+  "flows.imported": "Flow imported",
+  "flows.invalid_file": "That file is not a valid saved flow.",
+  "flows.detail_aria": "Flow details and editor"
 }

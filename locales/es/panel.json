@@ -86,5 +86,21 @@
   "welcome.path_title": "¿Usar uxyngraphar también desde la terminal?",
   "welcome.first_steps": "Primeros pasos",
   "review.notes_title": "Notas y resaltados",
-  "my_systems.trash": "Papelera"
+  "my_systems.trash": "Papelera",
+  "account.tab.tool": "Herramienta y sesión",
+  "account.tab.github": "GitHub",
+  "account.tab.sync": "Sincronización web",
+  "account.tab.logs": "Logs",
+  "account.aria": "Ajustes de cuenta",
+  "account.logs_title": "Logs del panel",
+  "logs.redirect": "Abriendo logs en Cuenta…",
+  "editor.project_aria": "Proyecto",
+  "editor.system_aria": "Sistema",
+  "editor.mode_aria": "Modo del editor",
+  "editor.mode.edit": "Editar",
+  "editor.mode.review": "Revisar",
+  "editor.local_only": "Solo equipo (catálogo local)",
+  "flows.imported": "Flujo importado",
+  "flows.invalid_file": "Ese archivo no es un flujo guardado válido.",
+  "flows.detail_aria": "Detalle y editor de flujo"
 }
