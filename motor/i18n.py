@@ -57,7 +57,8 @@ def normalize_lang(raw: str | None) -> str:
 
 def _saved_home_lang() -> str:
     try:
-        import casa
+        # Import the application module (not the flat facade) so static checkers see attributes.
+        from modules.device.application import casa
         datos = casa.leer_json(casa.ARCHIVO_FORMATO, {})
         if isinstance(datos, dict):
             return normalize_lang(datos.get("lang") or datos.get("idioma"))

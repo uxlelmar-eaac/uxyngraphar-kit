@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.9.2
+
+- **CI / publicar**: mypy sobre `i18n.py` importa `modules.device.application.casa` (la fachada plana no expone atributos al checker), que bloqueaba la release de 1.9.1.
+
 ## 1.9.1
 
 - **CI / publicar**: arregla ruff PLW2901 en `mcp_aliases.normalize_arguments` y enlaces relativos del plan a repos hermanos (en CI el checkout aislado no los tiene), que bloqueaban la release de 1.9.0.
