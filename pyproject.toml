@@ -4,7 +4,7 @@
 [tool.ruff]
 target-version = "py310"
 line-length = 140
-extend-exclude = ["spanish/sistemas-de-gobernanza/*/andamiaje", "dist"]
+extend-exclude = ["governance-systems/*/andamiaje", "dist"]
 
 [tool.ruff.lint]
 select = ["E", "F", "B", "S", "PL", "UP"]
@@ -22,20 +22,20 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"spanish/motor/pruebas/*" = ["S", "PLW", "PLR", "B", "E741"]
-"spanish/sistemas-de-gobernanza/*/pruebas/*" = ["S", "PLW", "PLR", "B", "E741"]
-"spanish/motor/distribucion/arranque*.py" = ["UP", "F403", "F405"]   # sintaxis de Python 3.6; el instalador se publica concatenado (import *)
-"spanish/motor/distribucion/accesos.py" = ["UP"]
-"spanish/motor/distribucion/publicar.py" = ["E402", "F401", "F403", "F405"]  # shim con path bootstrap
-# Split modules/fachadas: imports tardíos anti-ciclo y reexportes; copias 3.6 del instalador
+"motor/tests/*" = ["S", "PLW", "PLR", "B", "E741"]
+"governance-systems/*/pruebas/*" = ["S", "PLW", "PLR", "B", "E741"]
+"motor/distribucion/arranque*.py" = ["UP", "F403", "F405"]   # sintaxis de Python 3.6; el instalador se publica concatenado (import *)
+"motor/distribucion/accesos.py" = ["UP"]
+"motor/distribucion/publicar.py" = ["E402", "F401", "F403", "F405"]  # shim con path bootstrap
+# Split modules/facades: imports tardíos anti-ciclo y reexportes; copias 3.6 del instalador
 # F821/F811: piezas partidas rellenan símbolos con globals().update / imports tardíos (ruff no lo ve)
-"spanish/motor/modules/**" = ["E402", "F401", "F403", "F405", "F811", "F821", "UP"]
-"spanish/motor/fachadas/**" = ["E402", "F401", "F403", "F405"]
-"spanish/motor/*.py" = ["E402", "F401", "F403", "F405"]  # shims de API plana en la raíz del motor
+"motor/modules/**" = ["E402", "F401", "F403", "F405", "F811", "F821", "UP"]
+"motor/facades/**" = ["E402", "F401", "F403", "F405"]
+"motor/*.py" = ["E402", "F401", "F403", "F405"]  # shims de API plana en la raíz del motor
 
 [tool.mypy]
 python_version = "3.10"
-mypy_path = ["spanish/motor", "spanish/motor/distribucion", "spanish/sistemas-de-gobernanza/_base/scripts/comun"]
+mypy_path = ["motor", "motor/distribucion", "governance-systems/_base/scripts/uxyn"]
 explicit_package_bases = true
 ignore_missing_imports = true
 follow_imports = "silent"   # los módulos que aún no están en la lista de CI no dan errores
@@ -45,8 +45,8 @@ check_untyped_defs = true
 
 [tool.coverage.run]
 branch = true
-source = ["motor"]   # relativo a spanish/, desde donde se ejecutan las pruebas
-omit = ["motor/pruebas/*"]
+source = ["motor"]
+omit = ["motor/tests/*", "motor/pruebas/*"]
 
 [tool.coverage.report]
 skip_covered = true

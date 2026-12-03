@@ -2,11 +2,11 @@
 
 Catálogo de **sistemas especializados** humano–IA (portátiles e inmutables) y la herramienta que los instala en tus repos. Por ahora solo en español.
 
-Cada sistema es un entorno de trabajo completo para un conjunto acotado de problemas: qué resuelve y qué no, límites, proceso por fases, skills, herramientas, andamiaje y ejemplos, todo en su carpeta. Una base común (`sistemas-de-gobernanza/_base/`) es el protocolo que rige la estructura de todos sin limitar su contenido. Las **skills** viven solo dentro del sistema (no hay catálogo global ni install a `~/.agents`); su calidad de autoría está en [`CALIDAD-DE-SKILLS.md`](./spanish/motor/docs/CALIDAD-DE-SKILLS.md).
+Cada sistema es un entorno de trabajo completo para un conjunto acotado de problemas: qué resuelve y qué no, límites, proceso por fases, skills, herramientas, andamiaje y ejemplos, todo en su carpeta. Una base común (`sistemas-de-gobernanza/_base/`) es el protocolo que rige la estructura de todos sin limitar su contenido. Las **skills** viven solo dentro del sistema (no hay catálogo global ni install a `~/.agents`); su calidad de autoría está en [`CALIDAD-DE-SKILLS.md`](./motor/docs/CALIDAD-DE-SKILLS.md).
 
-Dos numeraciones: la **herramienta** sigue semver (`spanish/motor/VERSION`, la de las releases) y el **protocolo de sistemas** va por su versión 1 ([`ESPECIFICACION.md`](./spanish/motor/docs/ESPECIFICACION.md)), que solo cambia si un sistema válido deja de serlo.
+Dos numeraciones: la **herramienta** sigue semver (`motor/VERSION`, la de las releases) y el **protocolo de sistemas** va por su versión 1 ([`ESPECIFICACION.md`](./motor/docs/ESPECIFICACION.md)), que solo cambia si un sistema válido deja de serlo.
 
-Todo está en **`spanish/`**: el catálogo en `sistemas-de-gobernanza/` (cada sistema independiente) y todo lo demás en [`motor/`](./spanish/motor/readme.uxyn.md), con el contrato en [`ESPECIFICACION.md`](./spanish/motor/docs/ESPECIFICACION.md) y el criterio de diseño en [`GUIA-DE-SISTEMAS.md`](./spanish/motor/docs/GUIA-DE-SISTEMAS.md).
+Todo está en **`spanish/`**: el catálogo en `sistemas-de-gobernanza/` (cada sistema independiente) y todo lo demás en [`motor/`](./motor/readme.uxyn.md), con el contrato en [`ESPECIFICACION.md`](./motor/docs/ESPECIFICACION.md) y el criterio de diseño en [`GUIA-DE-SISTEMAS.md`](./motor/docs/GUIA-DE-SISTEMAS.md).
 
 ```bash
 # Linux / macOS
@@ -66,9 +66,9 @@ Al desinstalar, el trabajo de cada proyecto (`.uxyngraphar/trabajo/`) se conserv
 ## Para quien contribuye
 
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): pruebas, estilo, versiones y cómo se publica.
-- [`spanish/motor/ARQUITECTURA.md`](./spanish/motor/ARQUITECTURA.md): módulos del motor y ciclo de vida de una transacción.
-- [`spanish/motor/docs/SOLUCION-DE-PROBLEMAS.md`](./spanish/motor/docs/SOLUCION-DE-PROBLEMAS.md): certificados, proxy, Windows, candados, `reparar`, `deshacer` y `diagnostico`.
-- [`spanish/motor/docs/CALIDAD-DE-SKILLS.md`](./spanish/motor/docs/CALIDAD-DE-SKILLS.md): contrato y checklist de skills dentro de un sistema.
+- [`motor/ARQUITECTURA.md`](./motor/ARQUITECTURA.md): módulos del motor y ciclo de vida de una transacción.
+- [`motor/docs/SOLUCION-DE-PROBLEMAS.md`](./motor/docs/SOLUCION-DE-PROBLEMAS.md): certificados, proxy, Windows, candados, `reparar`, `deshacer` y `diagnostico`.
+- [`motor/docs/CALIDAD-DE-SKILLS.md`](./motor/docs/CALIDAD-DE-SKILLS.md): contrato y checklist de skills dentro de un sistema.
 
 ## Licencia
 

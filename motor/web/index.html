@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="panel.title">uxyngraphar · panel</title>
+<link rel="icon" href="icono.png" type="image/png">
+<link rel="stylesheet" href="estilos.css">
+<link rel="stylesheet" href="flujos.css">
+</head>
+<body>
+<a class="saltar" href="#contenido" data-i18n="nav.skip">Saltar al contenido</a>
+<div class="marco">
+  <aside class="lateral" aria-label="Secciones del panel" data-i18n-aria="nav.aria">
+    <div class="marca">
+      <img class="marca-logo" src="icono.png" alt="" width="32" height="32">
+      <b class="marca-nombre">uxyngraphar</b>
+      <button type="button" id="plegar-lateral" class="boton fantasma solo-icono plegar-lateral"
+        aria-controls="navegacion" aria-expanded="true" title="Contraer el menú" aria-label="Contraer el menú" data-i18n-title="nav.collapse" data-i18n-aria="nav.collapse"></button>
+    </div>
+    <nav id="navegacion">
+      <a href="#/inicio" data-seccion="inicio" data-icono="inicio" title="Inicio" data-i18n-title="nav.home"><span class="nav-texto" data-i18n="nav.home">Inicio</span></a>
+      <a href="#/editor" data-seccion="editor" data-icono="editar" title="Editor" data-i18n-title="nav.editor"><span class="nav-texto" data-i18n="nav.editor">Editor</span></a>
+      <a href="#/agentes" data-seccion="agentes" data-icono="conexiones" title="Agentes" data-i18n-title="nav.agents"><span class="nav-texto" data-i18n="nav.agents">Agentes</span></a>
+      <a href="#/conectar" data-seccion="conectar" data-icono="conectar" title="Conectar" data-i18n-title="nav.connect"><span class="nav-texto" data-i18n="nav.connect">Conectar</span></a>
+      <a href="#/mcp" data-seccion="mcp" data-icono="mcp" title="MCP" data-i18n-title="nav.mcp"><span data-i18n="nav.mcp" class="nav-texto">MCP</span></a>
+      <a href="#/proyectos" data-seccion="proyectos" data-icono="proyectos" title="Proyectos" data-i18n-title="nav.projects"><span data-i18n="nav.projects" class="nav-texto">Proyectos</span></a>
+      <a href="#/mis-sistemas" data-seccion="mis-sistemas" data-icono="carpeta" title="Catálogo de sistemas" data-i18n-title="nav.systems.title"><span data-i18n="nav.systems" class="nav-texto">Sistemas</span></a>
+      <a href="#/flujos" data-seccion="flujos" data-icono="flujos" title="Flujos" data-i18n-title="nav.flows"><span data-i18n="nav.flows" class="nav-texto">Flujos</span></a>
+      <a href="#/cuenta" data-seccion="cuenta" data-icono="herramienta" title="Cuenta" data-i18n-title="nav.account"><span class="nav-texto" data-i18n="nav.account">Cuenta</span></a>
+    </nav>
+    <div class="pie-lateral">
+      <span id="version-lateral" class="marca-version"></span>
+      <select id="panel-lang" class="panel-lang" aria-label="Idioma del panel" data-i18n-aria="nav.lang.label">
+        <option value="es">ES</option>
+        <option value="en">EN</option>
+      </select>
+      <button type="button" id="cerrar-panel" class="boton cerrar-panel" title="Apagar el panel y liberar el puerto" data-i18n-title="nav.close.title">
+        <span class="nav-texto" data-i18n="nav.close">Cerrar el panel</span>
+      </button>
+    </div>
+  </aside>
+  <main id="contenido" tabindex="-1" aria-live="polite"></main>
+</div>
+<div id="avisos" class="avisos" role="status" aria-live="polite"></div>
+<dialog id="dialogo" aria-modal="true"></dialog>
+<div id="desconectado" class="desconectado" hidden>
+  <div class="tarjeta">
+    <h2 data-i18n="app.disconnect.closed.title">El panel se cerró</h2>
+    <p data-i18n="app.disconnect.closed.text">Para volver a abrirlo, usa el acceso directo de uxyngraphar o escribe <code>uxyngraphar</code> en una terminal.</p>
+  </div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -20,9 +20,9 @@ El panel incluye las fuentes de marca en `spanish/motor/web/fuentes/` (subconjun
 
 | Fuente | Copyright | Licencia |
 |---|---|---|
-| Inter | The Inter Project Authors | [`OFL-inter.txt`](./spanish/motor/web/fuentes/OFL-inter.txt) |
-| Poppins | The Poppins Project Authors | [`OFL-poppins.txt`](./spanish/motor/web/fuentes/OFL-poppins.txt) |
-| Montserrat | The Montserrat Project Authors | [`OFL-montserrat.txt`](./spanish/motor/web/fuentes/OFL-montserrat.txt) |
+| Inter | The Inter Project Authors | [`OFL-inter.txt`](./motor/web/fonts/OFL-inter.txt) |
+| Poppins | The Poppins Project Authors | [`OFL-poppins.txt`](./motor/web/fonts/OFL-poppins.txt) |
+| Montserrat | The Montserrat Project Authors | [`OFL-montserrat.txt`](./motor/web/fonts/OFL-montserrat.txt) |
 
 ## Software hermano (código de producto)
 

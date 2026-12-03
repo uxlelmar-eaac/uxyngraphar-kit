@@ -1,0 +1,11 @@
+{
+  "installer.desc": "Instala o actualiza la herramienta uxyngraphar en este equipo.",
+  "installer.opt.version": "versión concreta (X.Y.Z); por defecto la de este instalador",
+  "installer.opt.no_path": "no tocar el PATH ni los archivos de inicio de la terminal",
+  "installer.opt.console": "todo en la terminal: no abrir el panel del navegador al terminar",
+  "installer.opt.no_signature": "no comprobar la procedencia de la descarga con gh attestation verify (solo la huella SHA256)",
+  "installer.opt.shortcuts": "accesos directos sin preguntar, separados por comas: menu,desktop,taskbar (o menu,escritorio,barra)",
+  "installer.opt.no_shortcuts": "no crear accesos directos ni preguntar por ellos",
+  "installer.opt.repair": "vuelve a descargar y comprobar la versión aunque ya esté instalada y rehace el comando",
+  "installer.cancelled": "Cancelado. No quedó nada a medias: la versión anterior (si había) sigue activa."
+}

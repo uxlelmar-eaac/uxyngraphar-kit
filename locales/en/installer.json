@@ -1,0 +1,11 @@
+{
+  "installer.desc": "Installs or updates the uxyngraphar tool on this machine.",
+  "installer.opt.version": "specific version (X.Y.Z); defaults to this installer's version",
+  "installer.opt.no_path": "do not modify PATH or shell startup files",
+  "installer.opt.console": "console only: do not open the browser panel when finished",
+  "installer.opt.no_signature": "skip download provenance verification with gh attestation verify (SHA256 only)",
+  "installer.opt.shortcuts": "shortcuts without prompting, comma-separated: menu,desktop,taskbar",
+  "installer.opt.no_shortcuts": "do not create shortcuts or prompt for them",
+  "installer.opt.repair": "re-download and verify the version even if already installed and rebuild the launcher",
+  "installer.cancelled": "Cancelled. Nothing was left half-done: the previous version (if any) remains active."
+}

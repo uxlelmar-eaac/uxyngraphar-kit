@@ -1,0 +1,12 @@
+{
+  "cli.commands.title": "commands",
+  "cli.commands.metavar": "COMMAND",
+  "cli.tool.version.desc": "Active tool version and installed versions. (With <id> major|minor|patch bumps a catalog system version.)",
+  "cli.tool.self_update.desc": "Downloads, verifies, and installs the latest (or requested) release. Your projects and authored systems are untouched.",
+  "cli.tool.use.desc": "Activates a saved version (downloads if missing). «previous» switches back to the prior version.",
+  "cli.tool.repair.desc": "Repairs the tool without changing version (and registered projects with --projects).",
+  "cli.tool.uninstall.desc": "Removes uxyngraphar from this machine by scope. Prompts if --scope is omitted.",
+  "cli.tool.self_check.desc": "Internal installer check: verifies this version boots cleanly.",
+  "cli.tool.home.desc": "Internal installer hook: migrates home data to this version.",
+  "cli.panel.closed_idle": "Panel closed: no active tabs."
+}

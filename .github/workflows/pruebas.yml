@@ -19,6 +19,7 @@ concurrency:
 env:
   PYTHONUTF8: "1"
   PYTHONIOENCODING: utf-8
+  UXYNGRAPHAR_LANG: es
   GIT_AUTHOR_NAME: ci
   GIT_AUTHOR_EMAIL: ci@example.com
   GIT_COMMITTER_NAME: ci
@@ -38,16 +39,15 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: spanish
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
       - name: Catálogo de sistemas válido
-        run: python motor/uxyngraphar.py validar
+        run: python motor/uxyngraphar.py validate
       - name: Pruebas del kit (motor, sistemas, migración, instalador); un ResourceWarning hace fallar
-        run: python -W error::ResourceWarning -m unittest discover -s motor/pruebas -t motor/pruebas
+        run: python -W error::ResourceWarning -m unittest discover -s motor/tests -t motor/tests
 
   calidad:
     name: lint y tipos
@@ -61,11 +61,12 @@ jobs:
       - name: Herramientas (solo en CI; el kit no tiene dependencias)
         run: python -m pip install --disable-pip-version-check "ruff==0.17.4" "mypy==2.4.1"
       - name: ruff
-        run: ruff check spanish/motor spanish/sistemas-de-gobernanza/_base
+        run: ruff check motor governance-systems/_base
       - name: mypy (módulos incorporados; la lista crece de forma gradual)
-        working-directory: spanish/motor
+        working-directory: motor
         run: >-
-          mypy --config-file ../../pyproject.toml
+          mypy --config-file ../pyproject.toml
+          i18n.py env_aliases.py api_aliases.py cli_aliases.py mcp_aliases.py
           transaccion.py repo.py panel.py rutas_panel.py procesos.py casa.py vocabulario.py
           distribucion/publicar.py distribucion/arranque_descarga.py conexiones.py mcp_servidor.py agente.py mis_sistemas.py quitar_proyecto.py importar.py implementado.py
           git_ignorar.py respaldo_github.py
@@ -74,9 +75,6 @@ jobs:
     name: cobertura
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: spanish
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -84,17 +82,17 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install --disable-pip-version-check "coverage==7.17.2"
       - name: Pruebas con cobertura
-        run: coverage run --rcfile=../pyproject.toml -m unittest discover -s motor/pruebas -t motor/pruebas
-      - name: Informe y suelo (motor/pruebas/cobertura.py)
+        run: coverage run --rcfile=pyproject.toml -m unittest discover -s motor/tests -t motor/tests
+      - name: Informe y suelo (motor/tests/cobertura.py)
         run: |
-          coverage report --rcfile=../pyproject.toml > cobertura.txt || true
-          coverage html --rcfile=../pyproject.toml -d cobertura-html
+          coverage report --rcfile=pyproject.toml > cobertura.txt || true
+          coverage html --rcfile=pyproject.toml -d cobertura-html
           cat cobertura.txt
-          python motor/pruebas/cobertura.py cobertura.txt
+          python motor/tests/cobertura.py cobertura.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: cobertura
           path: |
-            spanish/cobertura.txt
-            spanish/cobertura-html
+            cobertura.txt
+            cobertura-html

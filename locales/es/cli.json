@@ -1,0 +1,12 @@
+{
+  "cli.commands.title": "comandos",
+  "cli.commands.metavar": "COMANDO",
+  "cli.tool.version.desc": "Versión activa de la herramienta y versiones guardadas. (Con <id> mayor|menor|parche sube la versión de un sistema del catálogo.)",
+  "cli.tool.self_update.desc": "Descarga, comprueba e instala la última versión publicada (o la pedida). Tus proyectos y los sistemas que escribiste no se tocan.",
+  "cli.tool.use.desc": "Activa una versión guardada (la descarga si falta). «previous» / «anterior» vuelve a la previa.",
+  "cli.tool.repair.desc": "Arregla la herramienta sin cambiar de versión (y, con --projects/--proyectos, los proyectos registrados).",
+  "cli.tool.uninstall.desc": "Quita uxyngraphar de este equipo por alcance. Sin --scope/--alcance pregunta qué quitar.",
+  "cli.tool.self_check.desc": "Uso interno del instalador: comprueba que esta versión arranca.",
+  "cli.tool.home.desc": "Uso interno del instalador: adapta los datos de la casa a esta versión.",
+  "cli.panel.closed_idle": "Panel cerrado: ninguna pestaña lo usa."
+}
