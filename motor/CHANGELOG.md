@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.9.4
+
+- **CI / publicar**: `i18n._saved_home_lang` usa `kit_home` tras el renombre de `casa` (ruff F821), que bloqueaba la release de 1.9.3.
+
 ## 1.9.3
 
 - **i18n / panel / CLI:** localiza cabeceras de vistas (cuenta, logs, editor, flujos, home, MCP, UI), ayuda/argparse del CLI, salida de comandos núcleo y el instalador standalone (Python 3.6 / ASCII) vía `locales/*/`.

@@ -59,7 +59,7 @@ def _saved_home_lang() -> str:
     try:
         # Import the application module (not the flat facade) so static checkers see attributes.
         from modules.device.application import kit_home
-        datos = casa.leer_json(casa.ARCHIVO_FORMATO, {})
+        datos = kit_home.leer_json(kit_home.ARCHIVO_FORMATO, {})
         if isinstance(datos, dict):
             return normalize_lang(datos.get("lang") or datos.get("idioma"))
     except Exception:  # noqa: BLE001
