@@ -1,4 +1,5 @@
 // Piezas de interfaz: crear elementos sin inyectar HTML, avisos, diálogos, estados de carga y vacío, iconos.
+import { t } from "./i18n/index.js";
 
 export function h(etiqueta, props, ...hijos) {
   const el = document.createElement(etiqueta);
@@ -154,21 +155,21 @@ export function dialogo({ titulo, contenido, acciones = [], cancelar = "Cancelar
   });
 }
 
-export async function confirmar({ titulo, texto, si = "Sí, continuar", peligro = false, casilla }) {
+export async function confirmar({ titulo, texto, si = t("ui.confirm.yes"), peligro = false, casilla }) {
   const marca = casilla ? h("input", { type: "checkbox" }) : null;
   const contenido = h("div", { class: "pila" }, h("p", { texto }), casilla ? h("label", { class: "casilla" }, marca, h("span", { texto: casilla })) : null);
   const r = await dialogo({ titulo, contenido, acciones: [{ texto: si, clase: peligro ? "peligro lleno" : "primario", accion: () => ({ casilla: !!marca?.checked }) }] });
   return r || null;
 }
 
-export async function pedirDatos({ titulo, explicacion, campos, si = "Guardar" }) {
+export async function pedirDatos({ titulo, explicacion, campos, si = t("common.save") }) {
   const entradas = campos.map((c) => h("input", { type: "text", value: c.valor || "", placeholder: c.ayuda || "", "aria-label": c.etiqueta }));
   const contenido = h("div", { class: "pila" }, explicacion ? h("p", { class: "tenue", texto: explicacion }) : null,
     campos.map((c, i) => h("label", { class: "campo" }, c.etiqueta, entradas[i])));
   return dialogo({ titulo, contenido, acciones: [{ texto: si, clase: "primario", accion: () => {
     const valores = Object.fromEntries(campos.map((c, i) => [c.nombre, entradas[i].value.trim()]));
     const falta = campos.find((c) => c.obligatorio && !valores[c.nombre]);
-    if (falta) { avisar(`Falta: ${falta.etiqueta}`, "mal"); return false; }
+    if (falta) { avisar(t("ui.prompt.missing", { label: falta.etiqueta }), "mal"); return false; }
     return valores;
   } }] });
 }

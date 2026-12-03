@@ -2,6 +2,7 @@
 
 import { obtener, enviar, catalogo } from "../api.js";
 import { h, cabecera, boton, insignia, avisar } from "../ui.js";
+import { t } from "../i18n/index.js";
 import { agregarProyectos } from "../explorer.js";
 import { tarjetaProyecto } from "./projects.js";
 import { resolverEstado, leerOrigen, desdePendientes } from "./creator-state.js";
@@ -37,11 +38,11 @@ async function tarjetaSistemaEnCurso(m, ir, proyectos, publicado = false) {
     h("p", { class: "tenue", texto: estado.detalle }),
     estado.ciclo.siguienteCiclo ? h("p", { class: "tenue", texto: estado.ciclo.siguienteCiclo }) : null,
     h("div", { class: "fila" },
-      enProyecto.length ? insignia("instalado", "bien") : insignia("equipo", "bien"),
-      publicado ? insignia("mercado", "acento") : null,
-      (m.errores || []).length ? insignia("le falta algo", "nota") : null),
+      enProyecto.length ? insignia(t("home.badge.installed"), "bien") : insignia(t("home.badge.device"), "bien"),
+      publicado ? insignia(t("home.badge.market"), "acento") : null,
+      (m.errores || []).length ? insignia(t("home.badge.missing"), "nota") : null),
     h("div", { class: "acciones" },
-      boton("Abrir en Editor", () => ir("editor", { sistema: m.id }), { clase: "primario pequeno", icono: "editar" })));
+      boton(t("home.open_editor"), () => ir("editor", { sistema: m.id }), { clase: "primario pequeno", icono: "editar" })));
 }
 
 export async function vista(_params, { ir }) {
@@ -63,9 +64,9 @@ export async function vista(_params, { ir }) {
 
   const nueva = h("div", { class: "pila" });
   const BOTON = {
-    actualizar: ["Ver cómo actualizar", () => ir("cuenta")],
-    reparar: ["Reparar", async () => { await enviar("/api/tool/repair", { proyectos: true }); avisar("Reparación hecha"); ir("inicio"); }],
-    abrir: [(a) => a?.ruta ? "Abrir proyecto" : "Abrir", (a) => (a?.ruta ? ir("proyecto", { ruta: a.ruta }) : ir("conexiones"))],
+    actualizar: [t("home.notice.update"), () => ir("account")],
+    reparar: [t("home.notice.repair"), async () => { await enviar("/api/tool/repair", { proyectos: true }); avisar(t("home.notice.repaired")); ir("home"); }],
+    abrir: [(a) => a?.ruta ? t("home.notice.open_project") : t("home.notice.open"), (a) => (a?.ruta ? ir("project", { ruta: a.ruta }) : ir("connections"))],
   };
   obtener("/api/notices").then((avisos) => {
     nueva.replaceChildren(...avisos.map((a) => {
