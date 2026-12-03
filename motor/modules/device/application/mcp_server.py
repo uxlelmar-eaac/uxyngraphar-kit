@@ -57,14 +57,15 @@ def responder(mensaje: dict) -> dict | None:
         except (ValueError, OSError, remoto.SinServidor, LookupError, FileNotFoundError) as e:
             resultado = {"content": [{"type": "text", "text": str(e)}], "isError": True}
     elif metodo == "prompts/list":
-        resultado = {"prompts": catalogo.PROMPTS_MCP}
+        resultado = {"prompts": catalogo.prompts_para_list()}
     elif metodo == "prompts/get":
         params = mensaje.get("params") or {}
         nombre = str(params.get("name") or "")
         try:
             texto = catalogo.texto_prompt(nombre, params.get("arguments") or {})
+            todos_prompts = [*catalogo.PROMPTS_MCP, *catalogo._PROMPTS_LEGACY]
             resultado = {
-                "description": next((p["description"] for p in catalogo.PROMPTS_MCP if p["name"] == nombre), nombre),
+                "description": next((p["description"] for p in todos_prompts if p["name"] == nombre), nombre),
                 "messages": [{"role": "user", "content": {"type": "text", "text": texto}}],
             }
         except ValueError as e:

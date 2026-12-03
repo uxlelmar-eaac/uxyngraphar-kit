@@ -145,17 +145,22 @@ _POR_NOMBRE = {t["name"]: t for t in HERRAMIENTAS}
 
 
 def herramientas_para_list() -> list[dict]:
-    """Esquema MCP tools/list (sin campos internos _capa)."""
-    salida = []
-    for t in HERRAMIENTAS:
-        item = {k: v for k, v in t.items() if not k.startswith("_")}
-        salida.append(item)
+    """MCP tools/list schema: canonical English tools by default (+ ES aliases if UXYNGRAPHAR_MCP_LEGACY_TOOLS=1)."""
+    import env_aliases
+    import mcp_aliases
+    salida = [mcp_aliases.tool_schema_to_en(t) for t in HERRAMIENTAS]
+    if env_aliases.env_bool("UXYNGRAPHAR_MCP_LEGACY_TOOLS"):
+        for t in HERRAMIENTAS:
+            item = {k: v for k, v in t.items() if not k.startswith("_")}
+            if item["name"] not in {x["name"] for x in salida}:
+                salida.append(item)
     return salida
 
 
 def raiz_proyecto(desde: Path | None = None) -> Path | None:
     """La carpeta más cercana (hacia arriba) que tiene `.uxyngraphar/`."""
-    actual = (desde or Path(os.environ.get("UXYNGRAPHAR_PROYECTO") or os.getcwd())).resolve()
+    import env_aliases
+    actual = (desde or Path(env_aliases.env_get("UXYNGRAPHAR_PROJECT") or os.getcwd())).resolve()
     for carpeta in (actual, *actual.parents):
         if (carpeta / base.CARPETA_RAIZ).is_dir():
             return carpeta

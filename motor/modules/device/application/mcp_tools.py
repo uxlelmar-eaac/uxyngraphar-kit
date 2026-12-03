@@ -57,6 +57,22 @@ def llamar(nombre: str, argumentos: dict | None = None) -> str:
 
 PROMPTS_MCP = [
     {
+        "name": "connect_project",
+        "description": "Steps to connect a local AI agent to uxyngraphar (CLI + MCP).",
+        "arguments": [
+            {"name": "agent", "description": "cursor|claude|codex|gemini|opencode|copilot|grok", "required": True},
+            {"name": "project", "description": "Absolute project path", "required": True},
+        ],
+    },
+    {
+        "name": "review_integrity",
+        "description": "Protocol to review project governance integrity using MCP tools.",
+        "arguments": [],
+    },
+]
+
+_PROMPTS_LEGACY = [
+    {
         "name": "conectar_proyecto",
         "description": "Pasos para conectar el agente local a uxyngraphar (CLI + MCP).",
         "arguments": [
@@ -72,6 +88,13 @@ PROMPTS_MCP = [
 ]
 
 
+def prompts_para_list() -> list[dict]:
+    import env_aliases
+    if env_aliases.env_bool("UXYNGRAPHAR_MCP_LEGACY_TOOLS"):
+        return [*PROMPTS_MCP, *_PROMPTS_LEGACY]
+    return list(PROMPTS_MCP)
+
+
 def texto_prompt(nombre: str, argumentos: dict | None = None) -> str:
     import mcp_aliases
     resolved = mcp_aliases.resolve_prompt_name(nombre)
@@ -84,10 +107,10 @@ def texto_prompt(nombre: str, argumentos: dict | None = None) -> str:
         ).get("prompt") or ""
     if resolved == "revisar_integridad":
         return (
-            "Revisa la gobernanza de este proyecto con uxyngraphar MCP:\n"
-            "1) Llama estado_proyecto y diagnostico.\n"
-            "2) Si hay alterados, verificar_integridad y avisa a la persona.\n"
-            "3) No edites sistemas a mano; si hay que restaurar, reparar_proyecto tras su confirmación.\n"
-            "4) Lee flujo y leer_indice antes de tocar código.\n"
+            "Review this project's governance with uxyngraphar MCP:\n"
+            "1) Call project_status and diagnostics.\n"
+            "2) If any system is altered, call verify_integrity and alert the human.\n"
+            "3) Never edit systems manually; restore via repair_project after confirmation.\n"
+            "4) Read flow and read_index before editing code.\n"
         )
     raise ValueError(f"Prompt desconocido: {nombre}")

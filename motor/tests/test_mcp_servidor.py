@@ -60,18 +60,27 @@ class TestMcpServidor(unittest.TestCase):
         self.assertEqual(r["result"]["serverInfo"]["name"], "uxyngraphar")
         self.assertIn("prompts", r["result"]["capabilities"])
         tools = {t["name"] for t in _rpc("tools/list")["result"]["tools"]}
-        self.assertIn("verificar_integridad", tools)
-        self.assertIn("leer_sistema", tools)
-        self.assertIn("alertas", tools)
-        self.assertIn("guia_mcp", tools)
-        self.assertIn("reparar_proyecto", tools)
-        self.assertIn("leer_pieza", tools)
+        self.assertEqual(len(tools), 21)
+        self.assertIn("verify_integrity", tools)
+        self.assertIn("read_system", tools)
+        self.assertIn("alerts", tools)
+        self.assertIn("mcp_guide", tools)
+        self.assertIn("repair_project", tools)
+        self.assertIn("read_piece", tools)
+        # Opt-in legacy ES tools
+        with mock.patch.dict(os.environ, {"UXYNGRAPHAR_MCP_LEGACY_TOOLS": "1"}):
+            legacy_tools = {t["name"] for t in _rpc("tools/list")["result"]["tools"]}
+            self.assertIn("verificar_integridad", legacy_tools)
+            self.assertIn("read_system", legacy_tools)
 
     def test_prompts_list_y_get(self):
         lista = _rpc("prompts/list")["result"]["prompts"]
-        self.assertTrue(any(p["name"] == "revisar_integridad" for p in lista))
-        g = _rpc("prompts/get", {"name": "revisar_integridad"})
-        self.assertIn("estado_proyecto", g["result"]["messages"][0]["content"]["text"])
+        self.assertTrue(any(p["name"] == "review_integrity" for p in lista))
+        g = _rpc("prompts/get", {"name": "review_integrity"})
+        self.assertIn("project_status", g["result"]["messages"][0]["content"]["text"])
+        # Legacy ES prompt alias still works
+        g_es = _rpc("prompts/get", {"name": "revisar_integridad"})
+        self.assertIn("project_status", g_es["result"]["messages"][0]["content"]["text"])
 
     def test_leer_sistema_ok_e_integro(self):
         r = _call("leer_sistema", {"id": "mcp-demo"})
