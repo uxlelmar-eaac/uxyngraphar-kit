@@ -367,7 +367,7 @@ class Mejoras(unittest.TestCase):
 
     def test_agentes_md_dice_como_proponer(self):
         self.assertIn("mejoras.py nueva", generar.bloque([]))
-        self.assertIn("--mejora", generar.bloque([]))
+        self.assertIn("--improvement", generar.bloque([]))
 
     def test_script_comun_mejoras(self):
         self.assertTrue((esp.COMUN / "mejoras.py").is_file())
