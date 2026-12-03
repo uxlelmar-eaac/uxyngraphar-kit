@@ -1,6 +1,11 @@
 # Cambios
 
+## 1.9.1
+
+- **CI / publicar**: arregla ruff PLW2901 en `mcp_aliases.normalize_arguments` y enlaces relativos del plan a repos hermanos (en CI el checkout aislado no los tiene), que bloqueaban la release de 1.9.0.
+
 ## 1.9.0
+
 
 - **Code in English + runtime i18n (`ADR-0017`):**
   - Relocated single shared engine from `spanish/motor/` to `motor/`, protocol base to `governance-systems/_base/`, tests to `motor/tests/`, and fonts to `motor/web/fonts/`.

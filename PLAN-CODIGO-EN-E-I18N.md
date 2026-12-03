@@ -3,7 +3,7 @@
 **Estado:** plan técnico cerrado y auditado contra el monorepo (listo para aprobar ADR-0017 e instrucción `INS-*` antes de ejecutar).  
 **Versión base auditada:** motor `1.8.3` (último ADR: `ADR-0016`).  
 **Alcance principal:** [`uxyngraphar-kit`](.).  
-**Alcance colateral coordinado (PRs mínimos de compatibilidad):** [`uxyngraphar-backend`](../uxyngraphar-backend), [`uxyngraphar-landing`](../uxyngraphar-landing) y docs de [`uxyngraphar-frontend`](../uxyngraphar-frontend) **solo** en los puntos de acoplamiento directo demostrados en §3.  
+**Alcance colateral coordinado (PRs mínimos de compatibilidad):** [`uxyngraphar-backend`](https://github.com/uxlelmar-eaac/uxyngraphar-backend-), [`uxyngraphar-landing`](https://github.com/uxlelmar-eaac/uxyngraphar-landing) y docs de [`uxyngraphar-frontend`](https://github.com/uxlelmar-eaac/uxyngraphar-frontend) **solo** en los puntos de acoplamiento directo demostrados en §3.  
 **Origen del error:** al inicio se mezcló (1) ruta de locale no ASCII (`español/` → ya corregido a `spanish/` en `1.8.2`) y (2) **código e identificadores en español** para facilitar pantallas; la intención correcta es **código siempre en inglés ASCII** y **pantallas/contenido por locale**.
 
 ---

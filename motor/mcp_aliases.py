@@ -99,9 +99,10 @@ def normalize_arguments(args: dict | None) -> dict:
     out: dict = {}
     for k, v in args.items():
         key = ARG_EN_TO_ES.get(k, k)
-        if key == "frase_confirmacion" and isinstance(v, str):
-            v = normalize_confirmation_phrase(v)
-        out[key] = v
+        value = v
+        if key == "frase_confirmacion" and isinstance(value, str):
+            value = normalize_confirmation_phrase(value)
+        out[key] = value
     return out
 
 
