@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.9.3
+
+- **i18n / panel / CLI:** localiza cabeceras de vistas (cuenta, logs, editor, flujos, home, MCP, UI), ayuda/argparse del CLI, salida de comandos núcleo y el instalador standalone (Python 3.6 / ASCII) vía `locales/*/`.
+- **MCP:** `tools/list` expone tools/prompts canónicos en inglés; legado ES con opt-in.
+- **Motor:** renombra módulos Python internos y vistas web a inglés; `_base` acepta `UXYNGRAPHAR_HUMAN` y alias de flags EN.
+
 ## 1.9.2
 
 - **CI / publicar**: mypy sobre `i18n.py` importa `modules.device.application.casa` (la fachada plana no expone atributos al checker), que bloqueaba la release de 1.9.1.
