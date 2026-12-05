@@ -1,156 +1,157 @@
-// Filas de proyecto y secciones por carpeta.
+// Project rows and folder sections.
 
-import { h, boton, icono, menu } from "../ui.js";
+import { h, button, icon, menu } from "../ui.js";
 import { MODOS } from "../flow.js";
-import { estadoProyecto, monograma } from "./projects.card.js";
-import { claseColor, estiloColor } from "./projects.colors.js";
+import { projectStatus, monogram } from "./projects.card.js";
+import { colorClass, colorStyle } from "./projects.colors.js";
+import { t } from "../i18n/index.js";
 
-const SIN_CARPETA = "_sin";
+const NO_FOLDER = "_sin";
 
-export function crearOrganizadorProyectos(ctx) {
+export function createProjectsOrganizer(ctx) {
   const {
-    ir, org, pref, filtrando, carpetaDe, mover, cambiar,
-    arrastrable, soltable, agentesDe, tituloSistema,
-    opcionesProyecto, opcionesCarpeta, botonIcono, quitar,
+    ir: go, org, pref, filtering, folderOf, move, change,
+    draggable, droppable, agentsOf, systemTitle,
+    projectMenu, folderMenu, iconButton, remove,
   } = ctx;
 
-  function estadoClase(p) {
+  function stateClass(p) {
     if (!p.existe || p.alterados) return "mal";
     if (p.actualizables) return "aviso";
     if (!p.sistemas.length) return "vacio";
     return "bien";
   }
 
-  function estadoTexto(p) {
-    if (!p.existe) return "Carpeta no encontrada";
-    if (p.alterados) return `${p.alterados} alterado(s)`;
-    if (p.actualizables) return `${p.actualizables} actualización(es)`;
-    if (!p.sistemas.length) return "Sin sistemas instalados";
-    return "Al día";
+  function stateText(p) {
+    if (!p.existe) return t("projects.state.folder_missing");
+    if (p.alterados) return t("projects.badge.altered", { count: p.alterados });
+    if (p.actualizables) return t("projects.badge.updates", { count: p.actualizables });
+    if (!p.sistemas.length) return t("projects.no_systems");
+    return t("projects.state.up_to_date");
   }
 
-  function bloqueSistemas(p) {
-    if (!p.sistemas.length) return h("span", { class: "proyecto-meta-vacio", texto: "Sin sistemas" });
-    const visibles = p.sistemas.slice(0, 3);
-    const resto = p.sistemas.length - visibles.length;
-    return h("span", { class: "proyecto-sistemas-linea", "aria-label": "Sistemas instalados" },
-      ...visibles.map((id, idx) => {
-        const nombre = tituloSistema.get(id) || id;
+  function systemsBlock(p) {
+    if (!p.sistemas.length) return h("span", { class: "proyecto-meta-vacio", text: t("projects.state.no_systems_short") });
+    const shown = p.sistemas.slice(0, 3);
+    const rest = p.sistemas.length - shown.length;
+    return h("span", { class: "proyecto-sistemas-linea", "aria-label": t("projects.state.systems_aria") },
+      ...shown.map((id, idx) => {
+        const name = systemTitle.get(id) || id;
         return [
-          idx > 0 ? h("span", { class: "proyecto-meta-sep", "aria-hidden": "true", texto: "·" }) : null,
+          idx > 0 ? h("span", { class: "proyecto-meta-sep", "aria-hidden": "true", text: "\u00B7" }) : null,
           h("button", {
             type: "button",
             class: "proyecto-sistema-enlace",
-            title: `Ver «${nombre}» en Editor`,
+            title: t("projects.state.view_in_editor", { name: name }),
             onclick: (e) => {
               e.stopPropagation();
-              ir("editor", { repo: p.ruta, sistema: `inst:${p.ruta}:${id}` });
+              go("editor", { repo: p.ruta, sistema: `inst:${p.ruta}:${id}` });
             },
-          }, nombre),
+          }, name),
         ];
       }),
-      resto > 0 ? h("span", { class: "proyecto-sistema-mas", texto: `+${resto}` }) : null);
+      rest > 0 ? h("span", { class: "proyecto-sistema-mas", text: `+${rest}` }) : null);
   }
 
-  function bloqueAgentes(p) {
-    const suyos = agentesDe(p);
-    if (!suyos.length) return null;
-    return h("div", { class: "proyecto-agentes", title: `Agentes vinculados: ${suyos.map((a) => a.nombre).join(", ")}` },
-      ...suyos.map((a) => h("span", { class: "proyecto-agente-mono", title: a.nombre, texto: monograma(a.nombre) })));
+  function agentsBlock(p) {
+    const own = agentsOf(p);
+    if (!own.length) return null;
+    return h("div", { class: "proyecto-agentes", title: t("projects.state.linked_agents", { list: own.map((a) => a.nombre).join(", ") }) },
+      ...own.map((a) => h("span", { class: "proyecto-agente-mono", title: a.nombre, text: monogram(a.nombre) })));
   }
 
-  function tarjeta(p, nombreCarpeta) {
-    const abrir = () => ir("proyecto", { ruta: p.ruta });
-    const abrirEditor = (e) => { e.stopPropagation(); ir("editor", { repo: p.ruta }); };
-    const agentesNodo = bloqueAgentes(p);
-    const est = estadoClase(p);
-    const estTxt = estadoTexto(p);
-    const mostrarGrupoDisco = p.grupo && (!nombreCarpeta || p.grupo.toLowerCase() !== nombreCarpeta.toLowerCase());
-    const necesitaAlerta = !p.existe || p.alterados > 0 || p.actualizables > 0;
+  function card(p, folderName) {
+    const open = () => go("proyecto", { ruta: p.ruta });
+    const openEditor = (e) => { e.stopPropagation(); go("editor", { repo: p.ruta }); };
+    const agentsNode = agentsBlock(p);
+    const state = stateClass(p);
+    const stateLabel = stateText(p);
+    const showDiskGroup = p.grupo && (!folderName || p.grupo.toLowerCase() !== folderName.toLowerCase());
+    const needsAlert = !p.existe || p.alterados > 0 || p.actualizables > 0;
 
-    const btnEditor = p.existe ? h("button", {
+    const editBtn = p.existe ? h("button", {
       type: "button",
       class: "boton fantasma pequeno solo-icono proyecto-accion-sutil",
-      title: "Abrir en Editor",
-      "aria-label": `Abrir ${p.nombre} en Editor`,
-      onclick: abrirEditor,
-    }, icono("editar")) : null;
+      title: t("home.open_editor"),
+      "aria-label": t("projects.state.open_in_editor_aria", { name: p.nombre }),
+      onclick: openEditor,
+    }, icon("editar")) : null;
 
-    const btnMenu = h("button", {
+    const menuBtn = h("button", {
       type: "button",
       class: "boton fantasma pequeno solo-icono proyecto-accion-sutil",
-      title: `Opciones de ${p.nombre}`,
-      "aria-label": `Opciones de ${p.nombre}`,
+      title: t("projects.state.options_of", { name: p.nombre }),
+      "aria-label": t("projects.state.options_of", { name: p.nombre }),
       "aria-haspopup": "menu",
-      onclick: (e) => { e.stopPropagation(); menu(e.currentTarget, opcionesProyecto(p)); },
-    }, icono("puntos"));
+      onclick: (e) => { e.stopPropagation(); menu(e.currentTarget, projectMenu(p)); },
+    }, icon("puntos"));
 
     const el = h("article", {
-      class: `proyecto proyecto-fila estado-${est}${p.existe ? " clicable" : ""}`,
+      class: `proyecto proyecto-fila estado-${state}${p.existe ? " clicable" : ""}`,
       "aria-label": p.nombre,
-      title: `${p.nombre} · ${estTxt}${p.modo ? ` · ${MODOS[p.modo]?.titulo || p.modo}` : ""}\n${p.ruta}`,
+      title: `${p.nombre} \u00B7 ${stateLabel}${p.modo ? ` \u00B7 ${MODOS[p.modo]?.titulo || p.modo}` : ""}\n${p.ruta}`,
     },
-      h("span", { class: "asa", title: "Arrastra para moverlo", "aria-hidden": "true" }, icono("asa")),
-      h("span", { class: `proyecto-punto estado-${est}`, title: estTxt, "aria-hidden": "true" }),
+      h("span", { class: "asa", title: t("flow.editor.drag_hint"), "aria-hidden": "true" }, icon("asa")),
+      h("span", { class: `proyecto-punto estado-${state}`, title: stateLabel, "aria-hidden": "true" }),
       h("div", { class: "proyecto-fila-centro" },
         h("div", { class: "proyecto-fila-linea1" },
-          h("strong", { class: "proyecto-fila-nombre", texto: p.nombre }),
-          mostrarGrupoDisco ? h("span", { class: "proyecto-fila-disco", texto: p.grupo }) : null),
+          h("strong", { class: "proyecto-fila-nombre", text: p.nombre }),
+          showDiskGroup ? h("span", { class: "proyecto-fila-disco", text: p.grupo }) : null),
         h("div", { class: "proyecto-fila-linea2" },
-          bloqueSistemas(p),
-          p.error ? h("span", { class: "proyecto-meta-error", texto: `· ${p.error}` }) : null)),
+          systemsBlock(p),
+          p.error ? h("span", { class: "proyecto-meta-error", text: `\u00B7 ${p.error}` }) : null)),
       h("div", { class: "proyecto-fila-der" },
-        necesitaAlerta ? estadoProyecto(p) : null,
-        agentesNodo,
+        needsAlert ? projectStatus(p) : null,
+        agentsNode,
         p.existe
-          ? h("div", { class: "proyecto-fila-acciones" }, btnEditor, btnMenu)
+          ? h("div", { class: "proyecto-fila-acciones" }, editBtn, menuBtn)
           : h("div", { class: "proyecto-fila-acciones" },
-            boton("Quitar", (e) => { e?.stopPropagation?.(); quitar(p); }, { clase: "fantasma pequeno" }),
-            btnMenu)));
+            button(t("agents.remove"), (e) => { e?.stopPropagation?.(); remove(p); }, { class: "fantasma pequeno" }),
+            menuBtn)));
 
     if (p.existe) {
       el.addEventListener("click", (e) => {
         if (e.target.closest("button")) return;
-        abrir();
+        open();
       });
     }
-    arrastrable(el, "proyecto", p.ruta);
-    soltable(el, (a) => a.tipo === "proyecto" && a.valor !== p.ruta,
-      (a) => mover([a.valor], carpetaDe(p), pref.orden === "manual" ? p.ruta : null));
+    draggable(el, "proyecto", p.ruta);
+    droppable(el, (a) => a.tipo === "proyecto" && a.valor !== p.ruta,
+      (a) => move([a.valor], folderOf(p), pref.orden === "manual" ? p.ruta : null));
     return el;
   }
 
-  function seccion(c, ps) {
-    const clave = c?.id || SIN_CARPETA;
-    const plegada = pref.plegadas.includes(clave) && !filtrando();
-    const plegar = () => {
-      pref.plegadas = plegada ? pref.plegadas.filter((x) => x !== clave) : [...pref.plegadas, clave];
-      ctx.guardarPreferencias(pref);
-      ctx.pintar();
+  function section(c, ps) {
+    const key = c?.id || NO_FOLDER;
+    const collapsed = pref.plegadas.includes(key) && !filtering();
+    const toggle = () => {
+      pref.plegadas = collapsed ? pref.plegadas.filter((x) => x !== key) : [...pref.plegadas, key];
+      ctx.savePrefs(pref);
+      ctx.render();
     };
-    const nombreCarpeta = c ? c.nombre : "";
-    const cuerpo = ps.length ? h("div", { class: "carpeta-lista" }, ps.map((p) => tarjeta(p, nombreCarpeta)))
-      : h("div", { class: "soltar-aqui", texto: filtrando() ? "Ningún proyecto de esta carpeta coincide." : "Carpeta vacía: arrastra proyectos aquí." });
-    const col = c?.color || "gris";
-    const cab = h("div", { class: "carpeta-cabeza" },
-      c ? h("span", { class: "asa", title: "Arrastra para ordenar las carpetas", "aria-hidden": "true" }, icono("asa")) : null,
-      h("button", { type: "button", class: "carpeta-plegar", "aria-expanded": String(!plegada), onclick: plegar },
-        h("span", { class: `chevron ${plegada ? "plegado" : ""}` }, icono("abajo")),
-        h("span", { class: `punto grande ${claseColor(col)}`, style: estiloColor(col) }),
-        h("span", { class: "carpeta-nombre", texto: c ? c.nombre : "Sin carpeta" }),
-        h("span", { class: "contador", texto: String(ps.length) })),
-      c ? botonIcono("puntos", `Opciones de la carpeta ${c.nombre}`, (b) => menu(b, opcionesCarpeta(c, ps))) : null);
-    const el = h("section", { class: `carpeta ${claseColor(col)} ${c ? "" : "sin-carpeta"}`, style: c ? estiloColor(col) : null, "aria-label": c ? `Carpeta ${c.nombre}` : "Sin carpeta" },
-      cab, plegada ? null : cuerpo);
-    if (c) arrastrable(cab, "carpeta", c.id);
-    soltable(el, (a) => a.tipo === "proyecto" || (a.tipo === "carpeta" && c && a.valor !== c.id), (a) => {
-      if (a.tipo === "proyecto") return mover([a.valor], c?.id || null);
+    const folderName = c ? c.nombre : "";
+    const body = ps.length ? h("div", { class: "carpeta-lista" }, ps.map((p) => card(p, folderName)))
+      : h("div", { class: "soltar-aqui", text: filtering() ? t("projects.folder.no_match") : t("projects.folder.empty_drop") });
+    const color = c?.color || "gris";
+    const head = h("div", { class: "carpeta-cabeza" },
+      c ? h("span", { class: "asa", title: t("projects.folder.drag_sort"), "aria-hidden": "true" }, icon("asa")) : null,
+      h("button", { type: "button", class: "carpeta-plegar", "aria-expanded": String(!collapsed), onclick: toggle },
+        h("span", { class: `chevron ${collapsed ? "plegado" : ""}` }, icon("abajo")),
+        h("span", { class: `punto grande ${colorClass(color)}`, style: colorStyle(color) }),
+        h("span", { class: "carpeta-nombre", text: c ? c.nombre : t("projects.folder.none") }),
+        h("span", { class: "contador", text: String(ps.length) })),
+      c ? iconButton("puntos", t("projects.folder.options_of", { name: c.nombre }), (b) => menu(b, folderMenu(c, ps))) : null);
+    const el = h("section", { class: `carpeta ${colorClass(color)} ${c ? "" : "sin-carpeta"}`, style: c ? colorStyle(color) : null, "aria-label": c ? t("projects.folder.aria", { name: c.nombre }) : t("projects.folder.none") },
+      head, collapsed ? null : body);
+    if (c) draggable(head, "carpeta", c.id);
+    droppable(el, (a) => a.tipo === "proyecto" || (a.tipo === "carpeta" && c && a.valor !== c.id), (a) => {
+      if (a.tipo === "proyecto") return move([a.valor], c?.id || null);
       const ids = org.carpetas.map((x) => x.id).filter((x) => x !== a.valor);
       ids.splice(ids.indexOf(c.id), 0, a.valor);
-      return cambiar("/api/organization/folders/reorder", { ids });
+      return change("/api/organization/folders/reorder", { ids });
     });
     return el;
   }
 
-  return { tarjeta, seccion };
+  return { card, section };
 }

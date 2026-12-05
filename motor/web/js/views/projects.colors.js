@@ -1,120 +1,125 @@
-// Paleta de colores para carpetas de proyectos.
+// Color palette for project folders.
 
 import { h } from "../ui.js";
+import { t } from "../i18n/index.js";
 
-export const COLORES = [
-  ["oro", "Oro", "#c9a800"],
-  ["ambar", "Ámbar", "#f59e0b"],
-  ["naranja", "Naranja", "#ea580c"],
-  ["coral", "Coral", "#fb7185"],
-  ["rojo", "Rojo", "#dc2626"],
-  ["rosa", "Rosa", "#ec4899"],
-  ["magenta", "Magenta", "#d946ef"],
-  ["morado", "Morado", "#9333ea"],
-  ["violeta", "Violeta", "#6366f1"],
-  ["azul", "Azul", "#3b82f6"],
-  ["celeste", "Celeste", "#0ea5e9"],
-  ["cian", "Cian", "#06b6d4"],
-  ["turquesa", "Turquesa", "#14b8a6"],
-  ["verde", "Verde", "#10b981"],
-  ["lima", "Lima", "#84cc16"],
-  ["oliva", "Oliva", "#a3a322"],
-  ["arena", "Arena", "#b8aa83"],
-  ["gris", "Gris", "#78766e"],
+// Color ids are the CSS class vocabulary (`color-<id>`) and stored data; only the labels translate.
+export const COLORS = [
+  ["oro", "projects.color.oro", "#c9a800"],
+  ["ambar", "projects.color.ambar", "#f59e0b"],
+  ["naranja", "projects.color.naranja", "#ea580c"],
+  ["coral", "projects.color.coral", "#fb7185"],
+  ["rojo", "projects.color.rojo", "#dc2626"],
+  ["rosa", "projects.color.rosa", "#ec4899"],
+  ["magenta", "projects.color.magenta", "#d946ef"],
+  ["morado", "projects.color.morado", "#9333ea"],
+  ["violeta", "projects.color.violeta", "#6366f1"],
+  ["azul", "projects.color.azul", "#3b82f6"],
+  ["celeste", "projects.color.celeste", "#0ea5e9"],
+  ["cian", "projects.color.cian", "#06b6d4"],
+  ["turquesa", "projects.color.turquesa", "#14b8a6"],
+  ["verde", "projects.color.verde", "#10b981"],
+  ["lima", "projects.color.lima", "#84cc16"],
+  ["oliva", "projects.color.oliva", "#a3a322"],
+  ["arena", "projects.color.arena", "#b8aa83"],
+  ["gris", "projects.color.gris", "#78766e"],
 ];
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
-const MAPA_COLORES = new Map(COLORES.map(([id, , hex]) => [id, hex]));
+const COLOR_MAP = new Map(COLORS.map(([id, , hex]) => [id, hex]));
 
-export const hexDeColor = (c) => (HEX_RE.test(String(c || "")) ? String(c).toLowerCase() : (MAPA_COLORES.get(c) || "#78766e"));
-export const estiloColor = (c) => `--etq:${hexDeColor(c)}`;
-export const claseColor = (c) => (MAPA_COLORES.has(c) ? `color-${c}` : "");
+export const colorHex = (c) => (HEX_RE.test(String(c || "")) ? String(c).toLowerCase() : (COLOR_MAP.get(c) || "#78766e"));
+export const colorStyle = (c) => `--etq:${colorHex(c)}`;
+export const colorClass = (c) => (COLOR_MAP.has(c) ? `color-${c}` : "");
 
-export function selectorColor(actual) {
-  let elegido = String(actual || "oro").toLowerCase();
-  const esPersonalizadoInicial = HEX_RE.test(elegido);
-  const hexInicial = hexDeColor(elegido);
+export function colorPicker(current) {
+  let picked = String(current || "oro").toLowerCase();
+  const startsCustom = HEX_RE.test(picked);
+  const initialHex = colorHex(picked);
 
-  const radios = COLORES.map(([valor, texto]) => h("input", {
+  const radios = COLORS.map(([value, labelKey]) => h("input", {
     type: "radio",
     name: "color",
-    value: valor,
-    checked: !esPersonalizadoInicial && valor === elegido,
-    "aria-label": texto,
+    value: value,
+    checked: !startsCustom && value === picked,
+    "aria-label": t(labelKey),
   }));
 
-  const radioCustom = h("input", {
+  const customRadio = h("input", {
     type: "radio",
     name: "color",
     value: "__custom__",
-    checked: esPersonalizadoInicial,
-    "aria-label": "Color personalizado",
+    checked: startsCustom,
+    "aria-label": t("projects.color.custom_aria"),
   });
   const picker = h("input", {
     type: "color",
     class: "color-picker-nativo",
-    value: hexInicial,
-    "aria-label": "Elegir color personalizado",
+    value: initialHex,
+    "aria-label": t("projects.color.pick_aria"),
   });
   const hexInput = h("input", {
     type: "text",
     class: "color-hex-input",
-    value: hexInicial,
+    value: initialHex,
     maxlength: "7",
     placeholder: "#3b82f6",
-    "aria-label": "Código hexadecimal",
+    "aria-label": t("projects.color.hex_aria"),
   });
-  const muestraCustom = h("label", {
-    class: `muestra muestra-custom${esPersonalizadoInicial ? " activo" : ""}`,
-    style: `--etq:${hexInicial}`,
-    title: "Color personalizado",
-  }, radioCustom, picker);
+  const customSwatch = h("label", {
+    class: `muestra muestra-custom${startsCustom ? " activo" : ""}`,
+    style: `--etq:${initialHex}`,
+    title: t("projects.color.custom_title"),
+  }, customRadio, picker);
 
-  function seleccionarCustom(hex) {
-    const limpio = hex.toLowerCase();
-    elegido = limpio;
-    radioCustom.checked = true;
-    picker.value = limpio;
-    hexInput.value = limpio;
-    muestraCustom.style.cssText = `--etq:${limpio}`;
-    muestraCustom.classList.add("activo");
+  function selectCustom(hex) {
+    const clean = hex.toLowerCase();
+    picked = clean;
+    customRadio.checked = true;
+    picker.value = clean;
+    hexInput.value = clean;
+    customSwatch.style.cssText = `--etq:${clean}`;
+    customSwatch.classList.add("activo");
   }
 
   for (let i = 0; i < radios.length; i++) {
-    const [valor, , hex] = COLORES[i];
+    const [value, , hex] = COLORS[i];
     radios[i].addEventListener("change", () => {
       if (!radios[i].checked) return;
-      elegido = valor;
+      picked = value;
       picker.value = hex;
       hexInput.value = hex;
-      muestraCustom.style.cssText = `--etq:${hex}`;
-      muestraCustom.classList.remove("activo");
+      customSwatch.style.cssText = `--etq:${hex}`;
+      customSwatch.classList.remove("activo");
     });
   }
-  picker.addEventListener("input", () => seleccionarCustom(picker.value));
+  picker.addEventListener("input", () => selectCustom(picker.value));
   hexInput.addEventListener("input", () => {
     const v = hexInput.value.trim();
-    const conNumeral = v.startsWith("#") ? v : `#${v}`;
-    if (HEX_RE.test(conNumeral)) seleccionarCustom(conNumeral);
+    const withHash = v.startsWith("#") ? v : `#${v}`;
+    if (HEX_RE.test(withHash)) selectCustom(withHash);
   });
 
   return {
-    nodo: h("div", { class: "selector-color-bloque" },
-      h("div", { class: "colores", role: "radiogroup", "aria-label": "Color" },
-        ...COLORES.map(([valor, texto, hex], i) => h("label", {
-          class: `muestra color-${valor}`,
+    node: h("div", { class: "selector-color-bloque" },
+      h("div", { class: "colores", role: "radiogroup", "aria-label": t("projects.color.group_aria") },
+        ...COLORS.map(([value, labelKey, hex], i) => h("label", {
+          class: `muestra color-${value}`,
           style: `--etq:${hex}`,
-          title: texto,
+          title: t(labelKey),
         }, radios[i]))),
       h("div", { class: "color-personalizado-fila" },
-        muestraCustom,
-        h("span", { class: "tenue", texto: "Personalizado:" }),
+        customSwatch,
+        h("span", { class: "tenue", text: t("projects.color.custom_label") }),
         hexInput)),
-    valor: () => {
+    value: () => {
       const v = hexInput.value.trim();
-      const conNumeral = v.startsWith("#") ? v : `#${v}`;
-      if (radioCustom.checked && HEX_RE.test(conNumeral)) return conNumeral.toLowerCase();
-      return elegido;
+      const withHash = v.startsWith("#") ? v : `#${v}`;
+      if (customRadio.checked && HEX_RE.test(withHash)) return withHash.toLowerCase();
+      return picked;
     },
   };
 }
+
+// Spanish aliases (1.x compatibility): still imported by unmigrated views.
+export { COLORS as COLORES, colorHex as hexDeColor, colorStyle as estiloColor, colorClass as claseColor };

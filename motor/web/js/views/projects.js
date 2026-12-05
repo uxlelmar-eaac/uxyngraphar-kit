@@ -1,5 +1,5 @@
-// Mis proyectos: fachada de la vista con carpetas y tarjetas.
+// My projects: facade of the view with folders and cards.
 
-export { COLORES } from "./projects.colors.js";
-export { estadoProyecto, tarjetaProyecto } from "./projects.card.js";
+export { COLORS } from "./projects.colors.js";
+export { projectStatus as estadoProyecto, projectCard as tarjetaProyecto } from "./projects.card.js";
 export { vista } from "./projects.view.js";
