@@ -529,10 +529,13 @@ class PruebasProgramado(ConGitHubFalso):
 class PruebasPanelWeb(unittest.TestCase):
     def test_vistas(self):
         github = (WEB / "js" / "views" / "github.js").read_text(encoding="utf-8")
-        for texto in ("Probar conexión", "Respaldar ahora", "Usar la configuración general", "Subir uxyngraphar a git",
+        panel_es = (WEB.parents[1] / "locales" / "es" / "panel.json").read_text(encoding="utf-8")
+        for texto in ("github.test_connection", "github.backup_now", "github.use_general_cfg", "github.git_switch_label",
                       "/api/github/save", "/api/repo/git", 'type: "password"', "personal-access-tokens/new",
-                      'contents: "write"', "target_name", "Only select repositories", "SOLO al repositorio", 'target: "_blank"'):
+                      'contents: "write"', "target_name", 'target: "_blank"'):
             self.assertIn(texto, github)
+        for texto in ("Only select repositories", "SOLO al repositorio"):
+            self.assertIn(texto, panel_es)
         # 1.7.x: connections.js es solo agentes locales; GitHub vive en github.js / Mis sistemas.
         self.assertIn("agentes-pagina", (WEB / "js" / "views" / "connections.js").read_text(encoding="utf-8"))
         self.assertIn("Respaldo en GitHub…", _rutas.texto_vista(WEB / "js" / "views" / "my-systems.js"))

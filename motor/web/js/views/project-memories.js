@@ -1,55 +1,59 @@
-// Pestaña «Memorias» de un proyecto: lo que el asistente y la persona acuerdan recordar, por sistema.
-// El asistente solo propone; aquí la persona aprueba, archiva o crea memorias vigentes.
+// "Memories" tab of a project: what the assistant and the person agree to remember, per system.
+// The assistant only proposes; here the person approves, archives or creates active memories.
 
-import { obtener, enviar } from "../api.js";
-import { h, boton, insignia, avisar, pedirDatos, vacio } from "../ui.js";
+import { get, post } from "../api.js";
+import { h, button, badge, notify, askFor, empty } from "../ui.js";
 
-const ESTADOS = { propuesta: ["propuesta", "aviso"], vigente: ["vigente", "bien"], archivada: ["archivada", ""] };
+const STATUS_LABELS = { propuesta: ["memories.status.propuesta", "aviso"], vigente: ["memories.status.vigente", "bien"], archivada: ["memories.status.archivada", ""] };
 
-function slug(texto) {
-  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "memoria";
+function slug(text) {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "memoria";
 }
 
-export async function pestanaMemorias({ ruta, estado, recargar }) {
-  const sistemas = await obtener("/api/repo/memories", { repo: ruta });
-  if (!sistemas.length) return vacio("Sin sistemas instalados", "Instala sistemas para que el asistente y tú podáis guardar memorias del proyecto.");
-  const pendientes = sistemas.reduce((n, s) => n + s.propuestas, 0);
+// `pestanaMemorias`: legacy Spanish name still imported by project.js until its batch.
+export async function memoriesTab({ ruta: path, estado: state, recargar: reload }) {
+  const systems = await get("/api/repo/memories", { repo: path });
+  if (!systems.length) return empty(t("memories.empty_title"), t("memories.empty_text"));
+  const pending = systems.reduce((n, s) => n + s.propuestas, 0);
 
-  const accion = (rutaApi, s, m, texto) => async () => {
-    await enviar(rutaApi, { repo: ruta, sistema: s.id, id: m.id });
-    avisar(texto);
-    recargar();
+  const act = (apiPath, s, m, message) => async () => {
+    await post(apiPath, { repo: path, sistema: s.id, id: m.id });
+    notify(message);
+    reload();
   };
-  const nueva = (s) => async () => {
-    const datos = await pedirDatos({ titulo: `Nueva memoria · ${s.titulo}`,
-      explicacion: "Nace vigente: el asistente la aplicará cada vez que use este sistema.",
-      campos: [{ nombre: "titulo", etiqueta: "Qué hay que recordar (título)", obligatorio: true },
-        { nombre: "texto", etiqueta: "Detalle (opcional)" }, { nombre: "motivo", etiqueta: "Por qué importa (opcional)" },
-        { nombre: "valida_hasta", etiqueta: "Válida hasta (AAAA-MM-DD, opcional)" }], si: "Guardar memoria" });
-    if (!datos) return;
-    await enviar("/api/repo/memories/new", { repo: ruta, sistema: s.id, slug: slug(datos.titulo), ...datos });
-    avisar("Memoria guardada");
-    recargar();
+  const create = (s) => async () => {
+    const data = await askFor({ title: t("memories.new_title", { system: s.titulo }),
+      description: t("memories.new_exp"),
+      fields: [{ name: "titulo", label: t("memories.field.title"), required: true },
+        { name: "texto", label: t("memories.field.text") }, { name: "motivo", label: t("memories.field.reason") },
+        { name: "valida_hasta", label: t("memories.field.valid") }], yes: t("memories.save") });
+    if (!data) return;
+    await post("/api/repo/memories/new", { repo: path, sistema: s.id, slug: slug(data.titulo), ...data });
+    notify(t("memories.saved"));
+    reload();
   };
 
-  const fila = (s, m) => {
-    const [texto, tono] = ESTADOS[m.status] || [m.status || "sin status", "mal"];
+  const row = (s, m) => {
+    const [textKey, tone] = STATUS_LABELS[m.status] || ["memories.status.no_status", "mal"];
     return h("li", { style: "flex-direction:column;align-items:stretch" },
-      h("div", { class: "fila separada" }, h("span", {}, h("b", { texto: m.titulo }),
-        h("div", { class: "tenue", texto: `${m.id} · ${m.autor === "agente" ? "propuesta por el asistente" : "de la persona"}${m.fecha ? ` · ${m.fecha}` : ""}` })),
-      h("span", { class: "fila" }, m.caducada ? insignia("caducada", "mal") : null, insignia(texto, tono))),
-      h("details", {}, h("summary", { texto: "Ver" }), h("pre", { texto: m.contenido })),
-      estado.registrado && m.status !== "archivada" ? h("div", { class: "acciones" },
-        m.status === "propuesta" ? boton("Aprobar", accion("/api/repo/memories/approve", s, m, "Memoria aprobada"), { clase: "primario pequeno" }) : null,
-        boton("Archivar", accion("/api/repo/memories/archive", s, m, "Memoria archivada"), { clase: "pequeno" })) : null);
+      h("div", { class: "fila separada" }, h("span", {}, h("b", { text: m.titulo }),
+        h("div", { class: "tenue", text: `${m.id} \u00B7 ${m.autor === "agente" ? t("memories.by_agent") : t("memories.by_person")}${m.fecha ? ` \u00B7 ${m.fecha}` : ""}` })),
+      h("span", { class: "fila" }, m.caducada ? badge(t("memories.expired"), "mal") : null, badge(t(textKey), tone))),
+      h("details", {}, h("summary", { text: t("memories.view") }), h("pre", { text: m.contenido })),
+      state.registrado && m.status !== "archivada" ? h("div", { class: "acciones" },
+        m.status === "propuesta" ? button(t("memories.approve"), act("/api/repo/memories/approve", s, m, t("memories.approved")), { class: "primario pequeno" }) : null,
+        button(t("memories.archive"), act("/api/repo/memories/archive", s, m, t("memories.archived")), { class: "pequeno" })) : null);
   };
 
   return h("div", { class: "pila" },
-    h("p", { class: "tenue", texto: "Lo que el asistente y tú acordáis recordar de este proyecto. El asistente lee las vigentes al usar cada sistema y solo puede proponer nuevas; tú decides." }),
-    pendientes ? h("div", { class: "banda aviso" }, `${pendientes} memoria(s) propuesta(s) por el asistente esperan tu decisión.`) : null,
-    sistemas.map((s) => h("div", { class: "tarjeta pila" },
-      h("div", { class: "fila separada" }, h("h3", { texto: s.titulo }),
-        estado.registrado ? boton("Nueva memoria", nueva(s), { clase: "pequeno" }) : null),
-      s.memorias.length ? h("ul", { class: "lista" }, s.memorias.map((m) => fila(s, m)))
-        : h("p", { class: "tenue", texto: "Sin memorias todavía." }))));
+    h("p", { class: "tenue", text: t("memories.intro") }),
+    pending ? h("div", { class: "banda aviso" }, t("memories.pending_banner", { count: pending })) : null,
+    systems.map((s) => h("div", { class: "tarjeta pila" },
+      h("div", { class: "fila separada" }, h("h3", { text: s.titulo }),
+        state.registrado ? button(t("memories.new_button"), create(s), { class: "pequeno" }) : null),
+      s.memorias.length ? h("ul", { class: "lista" }, s.memorias.map((m) => row(s, m)))
+        : h("p", { class: "tenue", text: t("memories.none_yet") }))));
 }
+
+// Spanish alias (1.x compatibility): still imported by project.js.
+export { memoriesTab as pestanaMemorias };

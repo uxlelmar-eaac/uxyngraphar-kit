@@ -1,20 +1,21 @@
-// Editor: barra de contexto (proyecto / sistema) + modo Editar | Revisar.
+// Editor: context bar (project / system) + Edit | Review mode.
 
-import { obtener, nombreDe, catalogo } from "../api.js";
-import { h, vaciar } from "../ui.js";
+import { get, baseName, catalog } from "../api.js";
+import { h, clear } from "../ui.js";
 import { t } from "../i18n/index.js";
 import {
-  montarWorkspace, leerContexto, guardarContexto, opcionesSistemas, parseValorSistema,
-} from "./agents-live.js";
-import { montarRevision } from "./review.js";
+  montarWorkspace as mountWorkspace, leerContexto as readContext, guardarContexto as saveContext,
+  opcionesSistemas as systemOptions, parseValorSistema as parseSystemValue,
+} from "./agents-live.js";                                        // agents-live.js: migrated in a later batch
+import { montarRevision as mountReview } from "./review.js";     // review.js: migrated in a later batch
 
-export async function vista(params, { ir }) {
-  const [lista, cat] = await Promise.all([
-    obtener("/api/projects"),
-    catalogo(true).catch(() => []),
+export async function vista(params, { ir: go }) {
+  const [projects, cat] = await Promise.all([
+    get("/api/projects"),
+    catalog(true).catch(() => []),
   ]);
-  const existentes = lista.filter((p) => p.existe);
-  const ctx = leerContexto();
+  const existing = projects.filter((p) => p.existe);
+  const ctx = readContext();
   if (params.sistema || params.repo) {
     if (params.repo !== undefined) ctx.repo = params.repo;
     if (params.sistema) {
@@ -22,141 +23,141 @@ export async function vista(params, { ir }) {
         ? params.sistema
         : `local:${params.sistema}`;
     } else if (params.repo) {
-      const proy = existentes.find((p) => p.ruta === params.repo);
-      ctx.sistema = proy?.sistemas?.length ? `inst:${params.repo}:${proy.sistemas[0]}` : "";
+      const project = existing.find((p) => p.ruta === params.repo);
+      ctx.sistema = project?.sistemas?.length ? `inst:${params.repo}:${project.sistemas[0]}` : "";
     }
-    guardarContexto(ctx);
+    saveContext(ctx);
   }
-  let modoVista = params.vista === "revisar" ? "revisar" : "editar";
-  let archivoInicial = params.archivo || "";
+  let viewMode = params.vista === "revisar" ? "revisar" : "editar";
+  let initialFile = params.archivo || "";
 
-  let workspaceActivo = null;
-  const zonaIde = h("div", { class: "agentes-ide" });
-  const selProyecto = h("select", { "aria-label": t("editor.project_aria"), class: "agentes-sel" });
-  const selSistema = h("select", { "aria-label": t("editor.system_aria"), class: "agentes-sel" });
-  const metaSistema = h("span", { class: "agentes-contexto-meta", texto: "" });
-  const switchModo = h("div", { class: "segmentado editor-modo-switch", role: "group", "aria-label": t("editor.mode_aria"), hidden: true });
+  let activeWorkspace = null;
+  const ideZone = h("div", { class: "agentes-ide" });
+  const projectSelect = h("select", { "aria-label": t("editor.project_aria"), class: "agentes-sel" });
+  const systemSelect = h("select", { "aria-label": t("editor.system_aria"), class: "agentes-sel" });
+  const systemMeta = h("span", { class: "agentes-contexto-meta", text: "" });
+  const modeSwitch = h("div", { class: "segmentado editor-modo-switch", role: "group", "aria-label": t("editor.mode_aria"), hidden: true });
 
-  function pintarSwitch(mostrar) {
-    switchModo.hidden = !mostrar;
-    if (!mostrar) return;
-    vaciar(switchModo,
+  function renderSwitch(show) {
+    modeSwitch.hidden = !show;
+    if (!show) return;
+    clear(modeSwitch,
       ...[["editar", t("editor.mode.edit")], ["revisar", t("editor.mode.review")]].map(([m, label]) => h("button", {
         type: "button",
         class: "segmento",
-        "aria-pressed": String(modoVista === m),
+        "aria-pressed": String(viewMode === m),
         onclick: () => {
-          if (modoVista === m) return;
-          modoVista = m;
-          pintarSwitch(true);
-          montarIde();
+          if (viewMode === m) return;
+          viewMode = m;
+          renderSwitch(true);
+          mountIde();
         },
       }, label)));
   }
 
-  vaciar(selProyecto,
-    h("option", { value: "", texto: t("editor.local_only") }),
-    ...existentes.map((p) => h("option", {
+  clear(projectSelect,
+    h("option", { value: "", text: t("editor.local_only") }),
+    ...existing.map((p) => h("option", {
       value: p.ruta,
-      texto: p.nombre || nombreDe(p.ruta),
+      text: p.nombre || baseName(p.ruta),
       selected: ctx.repo === p.ruta,
     })));
 
-  function actualizarMeta() {
-    const valor = selSistema.value || "";
-    if (!valor) {
-      metaSistema.textContent = "Elige un sistema para editarlo o revisarlo";
-      metaSistema.dataset.modo = "";
-      pintarSwitch(false);
+  function updateMeta() {
+    const value = systemSelect.value || "";
+    if (!value) {
+      systemMeta.textContent = t("editor.pick_hint");
+      systemMeta.dataset.modo = "";
+      renderSwitch(false);
       return;
     }
-    const { modo } = parseValorSistema(valor);
+    const { modo } = parseSystemValue(value);
     if (modo === "instalado") {
-      metaSistema.textContent = "Instalado · solo lectura";
-      metaSistema.dataset.modo = "instalado";
-      modoVista = "editar";
-      pintarSwitch(false);
+      systemMeta.textContent = t("editor.meta.installed");
+      systemMeta.dataset.modo = "instalado";
+      viewMode = "editar";
+      renderSwitch(false);
     } else {
-      metaSistema.textContent = modoVista === "revisar" ? "Revisión · notas y resaltados" : "Local · editable · espejo en vivo";
-      metaSistema.dataset.modo = "local";
-      pintarSwitch(true);
+      systemMeta.textContent = viewMode === "revisar" ? t("editor.meta.review") : t("editor.meta.local");
+      systemMeta.dataset.modo = "local";
+      renderSwitch(true);
     }
   }
 
-  async function refrescarSistemas() {
-    const repo = selProyecto.value || "";
-    const opts = await opcionesSistemas(repo, lista, cat);
-    const preferido = ctx.sistema;
-    vaciar(selSistema,
-      h("option", { value: "", texto: opts.length ? "Elegir sistema…" : "No hay sistemas" }),
-      ...opts.map((o) => h("option", {
+  async function refreshSystems() {
+    const repo = projectSelect.value || "";
+    const options = await systemOptions(repo, projects, cat);
+    const preferred = ctx.sistema;
+    clear(systemSelect,
+      h("option", { value: "", text: options.length ? t("editor.choose_system") : t("editor.no_systems") }),
+      ...options.map((o) => h("option", {
         value: o.valor,
-        texto: `${o.titulo} · ${o.detalle}`,
-        selected: o.valor === preferido || (!preferido && false),
+        text: `${o.titulo} \u00B7 ${o.detalle}`,
+        selected: o.valor === preferred || (!preferred && false),
       })));
-    if (preferido && ![...selSistema.options].some((o) => o.value === preferido)) {
-      selSistema.value = "";
-    } else if (preferido) {
-      selSistema.value = preferido;
+    if (preferred && ![...systemSelect.options].some((o) => o.value === preferred)) {
+      systemSelect.value = "";
+    } else if (preferred) {
+      systemSelect.value = preferred;
     }
-    actualizarMeta();
+    updateMeta();
   }
 
-  async function montarIde() {
-    workspaceActivo?.parar?.();
-    workspaceActivo = null;
-    const repo = selProyecto.value || "";
-    const valor = selSistema.value || "";
-    guardarContexto({ repo, sistema: valor });
-    actualizarMeta();
-    const { modo, id, repo: repoSis } = parseValorSistema(valor);
-    vaciar(zonaIde, h("p", { class: "tenue", texto: "Cargando…" }));
+  async function mountIde() {
+    activeWorkspace?.parar?.();
+    activeWorkspace = null;
+    const repo = projectSelect.value || "";
+    const value = systemSelect.value || "";
+    saveContext({ repo, sistema: value });
+    updateMeta();
+    const { modo, id, repo: systemRepo } = parseSystemValue(value);
+    clear(ideZone, h("p", { class: "tenue", text: t("common.loading") }));
     try {
       let ws;
-      if (id && modo !== "instalado" && modoVista === "revisar") {
-        ws = await montarRevision({ sistemaId: id, archivo: archivoInicial });
-        archivoInicial = "";
+      if (id && modo !== "instalado" && viewMode === "revisar") {
+        ws = await mountReview({ sistemaId: id, archivo: initialFile });
+        initialFile = "";
       } else {
-        ws = await montarWorkspace({
-          repo: modo === "instalado" ? (repoSis || repo) : "",
+        ws = await mountWorkspace({
+          repo: modo === "instalado" ? (systemRepo || repo) : "",
           sistemaId: id,
           modo: modo || (id ? "local" : ""),
-          ir,
+          ir: go,
         });
       }
-      workspaceActivo = ws;
-      vaciar(zonaIde, ws.nodo);
+      activeWorkspace = ws;
+      clear(ideZone, ws.nodo);
     } catch (e) {
-      vaciar(zonaIde, h("div", { class: "banda mal", texto: e.message || String(e) }));
+      clear(ideZone, h("div", { class: "banda mal", text: e.message || String(e) }));
     }
   }
 
-  selProyecto.addEventListener("change", async () => {
-    ctx.repo = selProyecto.value;
+  projectSelect.addEventListener("change", async () => {
+    ctx.repo = projectSelect.value;
     ctx.sistema = "";
-    guardarContexto(ctx);
-    await refrescarSistemas();
-    await montarIde();
+    saveContext(ctx);
+    await refreshSystems();
+    await mountIde();
   });
-  selSistema.addEventListener("change", () => montarIde());
+  systemSelect.addEventListener("change", () => mountIde());
 
-  await refrescarSistemas();
+  await refreshSystems();
 
-  const contexto = h("div", { class: "agentes-contexto" },
+  const contextBar = h("div", { class: "agentes-contexto" },
     h("div", { class: "agentes-contexto-campos" },
       h("label", { class: "agentes-label" },
-        h("span", { class: "agentes-label-txt", texto: "Proyecto" }),
-        selProyecto),
+        h("span", { class: "agentes-label-txt", text: t("editor.project_aria") }),
+        projectSelect),
       h("label", { class: "agentes-label" },
-        h("span", { class: "agentes-label-txt", texto: "Sistema" }),
-        selSistema)),
-    h("div", { class: "agentes-contexto-lado" }, switchModo, metaSistema));
+        h("span", { class: "agentes-label-txt", text: t("editor.system_aria") }),
+        systemSelect)),
+    h("div", { class: "agentes-contexto-lado" }, modeSwitch, systemMeta));
 
-  const principal = h("div", { class: "agentes-principal" }, contexto, zonaIde);
-  const raiz = h("div", { class: "agentes-workspace" }, principal);
+  const mainArea = h("div", { class: "agentes-principal" }, contextBar, ideZone);
+  const root = h("div", { class: "agentes-workspace" }, mainArea);
 
-  raiz.addEventListener("DOMNodeRemovedFromDocument", () => workspaceActivo?.parar?.(), { once: true });
+  root.addEventListener("DOMNodeRemovedFromDocument", () => activeWorkspace?.parar?.(), { once: true });
 
-  await montarIde();
-  return raiz;
+  await mountIde();
+  return root;
 }
