@@ -196,7 +196,7 @@ console.log(JSON.stringify([m.resumenCambios(acciones), m.resumenCambios(doble).
         self.assertIn('obtener("/api/agent/info")', creador)
         self.assertIn('obtener("/api/agent/info")', inicio)
         self.assertIn("alRevisar: irARevisar", creador)
-        self.assertIn('"Completar el sistema"', creador)
+        self.assertIn('t("cai.sug_complete")', creador)
         self.assertIn("ayudaSinIA(e.message, e.codigo)", inicio)
         self.assertIn('ayudaSinIA("", "uxyn_sin_ia", { breve: true })', inicio, "al crear solo cabe la clave de la cuenta")
         css = (WEB / "styles.css").read_text(encoding="utf-8")

@@ -1,26 +1,28 @@
-import { obtener, enviar } from "../api.js";
-import { h, vaciar, boton, avisar, insignia } from "../ui.js";
-import { anotar } from "../log.js";
-import { cajaAgente, PREFIJO_CREAR } from "./creator-home.js";
-import { pedidoParaUxyn } from "./text-annotations.js";
-import { PEDIDO_COMPLETAR, ayudaSinIA, capacidadesAgente, mensajeAgente, nuevoIdProgreso, trabajando } from "./agent-chat.js";
+// AI model picker and shared diff helpers for the Creator.
 
+import { obtener } from "../api.js";
+import { h } from "../ui.js";
+import { t } from "../i18n/index.js";
+import { PREFIJO_CREAR as PREFIJO } from "./creator-home.js"; // creator-home.js: migrated in a later batch
+
+// Beyond this many lines the LCS table is too big: fall back to a whole-file replace diff.
+const MAX_LCS_LINES = 800;
 
 export async function selectorIA() {
-  const sel = h("select", { "aria-label": "Qué IA usar" },
-    h("option", { value: "agente|", texto: "uxyn (tu cuenta)" }),
-    h("option", { value: "servidor|", texto: "Solo chat con mi clave o suscripción de la web (cuenta)" }));
+  const sel = h("select", { "aria-label": t("cai.pick_aria") },
+    h("option", { value: "agente|", text: t("cai.opt_agent") }),
+    h("option", { value: "servidor|", text: t("cai.opt_server") }));
   try {
     for (const m of await obtener("/api/creator/models")) {
       sel.append(h("option", m.suscripcion
-        ? { value: `${m.proveedor}|`, "data-suscripcion": "1", texto: `${m.nombre} (tu suscripción, en este equipo${m.riesgo === "bajo" ? "" : " · lee el aviso en Conexiones"})` }
-        : { value: `${m.proveedor}|${m.modelo}`, texto: `${m.modelo} (${m.proveedor === "ollama" ? "Ollama" : "LM Studio"}, en este equipo)` }));
+        ? { value: `${m.proveedor}|`, "data-suscripcion": "1", text: t("cai.opt_sub", { name: m.nombre, risk: m.riesgo === "bajo" ? "" : t("cai.risk_note") }) }
+        : { value: `${m.proveedor}|${m.modelo}`, text: t("cai.opt_local", { modelo: m.modelo, server: m.proveedor === "ollama" ? "Ollama" : "LM Studio" }) }));
     }
-  } catch { /* sin modelos locales: solo la cuenta */ }
+  } catch { /* no local models: account only */ }
   try {
     const cuenta = await obtener("/api/account");
     if (cuenta?.tipo !== "sesion" && sel.options.length > 2 && !sel.options[2].dataset.suscripcion) sel.selectedIndex = 2;
-  } catch { /* sin datos de cuenta */ }
+  } catch { /* no account data */ }
   const elegido = () => { const [proveedor, modelo] = sel.value.split("|"); return { proveedor, modelo }; };
   return { sel, elegido };
 }
@@ -35,37 +37,36 @@ export function filtrarPropuestasPendientes(todas) {
 
 export function textoMostrado(texto) {
   const limpio = String(texto || "").trim();
-  return limpio.startsWith(PREFIJO_CREAR) ? limpio.slice(PREFIJO_CREAR.length).trim() || limpio : limpio;
+  return limpio.startsWith(PREFIJO) ? limpio.slice(PREFIJO.length).trim() || limpio : limpio;
 }
 
 export function diferenciasLineas(antes, despues) {
   const a = String(antes || "").split("\n");
   const b = String(despues || "").split("\n");
-  if (a.length > MAX_LINEAS_LCS || b.length > MAX_LINEAS_LCS) {
+  if (a.length > MAX_LCS_LINES || b.length > MAX_LCS_LINES) {
     return [...a.map((texto) => ({ tipo: "quitada", texto })), ...b.map((texto) => ({ tipo: "nueva", texto }))];
   }
-  const t = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  const table = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
-      t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+      table[i][j] = a[i] === b[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
     }
   }
-  const salida = [];
+  const out = [];
   let i = 0;
   let j = 0;
   while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) { salida.push({ tipo: "igual", texto: a[i] }); i++; j++; }
-    else if (t[i + 1][j] >= t[i][j + 1]) salida.push({ tipo: "quitada", texto: a[i++] });
-    else salida.push({ tipo: "nueva", texto: b[j++] });
+    if (a[i] === b[j]) { out.push({ tipo: "igual", texto: a[i] }); i++; j++; }
+    else if (table[i + 1][j] >= table[i][j + 1]) out.push({ tipo: "quitada", texto: a[i++] });
+    else out.push({ tipo: "nueva", texto: b[j++] });
   }
-  while (i < a.length) salida.push({ tipo: "quitada", texto: a[i++] });
-  while (j < b.length) salida.push({ tipo: "nueva", texto: b[j++] });
-  return salida;
+  while (i < a.length) out.push({ tipo: "quitada", texto: a[i++] });
+  while (j < b.length) out.push({ tipo: "nueva", texto: b[j++] });
+  return out;
 }
 
 export function vistaDiferencias(antes, despues) {
   const lineas = diferenciasLineas(antes, despues);
-  return h("pre", { class: "diferencias", "aria-label": "Diferencias" },
-    lineas.map((l) => h("div", { class: `dif-${l.tipo}`, texto: `${l.tipo === "nueva" ? "+ " : l.tipo === "quitada" ? "− " : "  "}${l.texto}` })));
+  return h("pre", { class: "diferencias", "aria-label": t("ec.diff_aria") },
+    lineas.map((l) => h("div", { class: `dif-${l.tipo}`, text: `${l.tipo === "nueva" ? "+ " : l.tipo === "quitada" ? "\u2212 " : "  "}${l.texto}` })));
 }
-
