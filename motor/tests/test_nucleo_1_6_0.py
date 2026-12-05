@@ -398,7 +398,9 @@ class Panel(unittest.TestCase):
 
     def test_insignia_implementado(self):
         js = _rutas.texto_vista(WEB / "js" / "views" / "my-systems.js")
-        self.assertIn("Implementado ✓", js)
+        self.assertIn('t("my_systems.card.implemented")', js)
+        panel_es = (WEB.parents[1] / "locales" / "es" / "panel.json").read_text(encoding="utf-8")
+        self.assertIn("Implementado", panel_es)
 
 
 if __name__ == "__main__":

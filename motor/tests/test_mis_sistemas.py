@@ -328,10 +328,10 @@ class TestWeb(unittest.TestCase):
             subprocess.run(["node", "--check", str(archivo)], check=True, capture_output=True)
         subprocess.run(["node", "--check", str(WEB / "js" / "ui.js")], check=True, capture_output=True)
         subprocess.run(["node", "--check", str(WEB / "js" / "app.js")], check=True, capture_output=True)
-        inicio = prefs.index("const sinTildes = ")
-        fin = prefs.index("export const porTitulo")
+        inicio = prefs.index("const stripAccents = ")
+        fin = prefs.index("export const byTitle")
         programa = prefs[inicio:fin].replace("export const", "const") + (
-            'console.log(JSON.stringify(["Revisión de diseño", "Guía  de estilo 2", "Ñandú y pingüino"].map(slugDe)));')
+            'console.log(JSON.stringify(["Revisión de diseño", "Guía  de estilo 2", "Ñandú y pingüino"].map(slugOf)));')
         with tempfile.TemporaryDirectory() as t:
             guion = Path(t) / "slug.js"
             guion.write_text(programa, encoding="utf-8")

@@ -43,7 +43,7 @@ class TestEstructura(unittest.TestCase):
     def test_mis_sistemas_ofrece_revisar_archivos_y_el_taller_abre_el_archivo(self):
         mis = _rutas.texto_vista(VISTAS / "my-systems.js")
         # 1.7.x: «Revisar» abre Editor en modo revisar (notas); ya no es «Revisar archivos».
-        self.assertIn('"Revisar"', mis)
+        self.assertIn('t("my_systems.card.review")', mis)
         self.assertIn('vista: "revisar"', mis)
         taller = (VISTAS / "creator-systems.agent.js").read_text(encoding="utf-8")
         self.assertIn("params.archivo", taller)
