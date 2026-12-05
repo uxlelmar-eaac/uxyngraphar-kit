@@ -1,49 +1,47 @@
-// Piezas del chat de uxyn (agente del Creador), las mismas que en la web (inspiradas en Deo, el agente de uxconstructar):
-// texto con formato seguro, pasos con etiquetas humanas, «trabajando…» con el progreso en vivo y pie con hora y copiar.
+// uxyn chat pieces (the Creator's agent), the same as on the web: safely formatted text, steps with human
+// labels, a "working..." indicator with live progress and a footer with time and copy.
 
 import { obtener } from "../api.js";
-import { h, vaciar, icono, boton } from "../ui.js";
-import { anotar } from "../log.js";
+import { h, clear, icon, button } from "../ui.js";
+import { record } from "../log.js";
+import { getLocale, t } from "../i18n/index.js";
 
-/** El servidor (o el kit) dice que no hay ninguna IA con la que trabajar: sin clave en la cuenta ni plataforma. */
+/** The server (or kit) says there is no AI to work with: no key in the account nor platform. */
 export const RE_SIN_IA = /a[ñn]ade una clave de ia|sin (ninguna )?clave de ia|no hay ninguna ia/i;
 
 /**
- * Qué hacer cuando falta una IA, con opciones concretas (null si el error es otro). No compra ni guarda nada: solo
- * explica dónde añadir una clave y qué opciones locales admite el kit.
+ * What to do when an AI is missing, with concrete options (null if it is another error). It buys and stores
+ * nothing: it only explains where to add a key and which local options the kit supports.
  */
 export function ayudaSinIA(mensaje, codigo = "", { breve = false } = {}) {
   if (codigo !== "uxyn_sin_ia" && !RE_SIN_IA.test(String(mensaje || ""))) return null;
-  // Al crear, uxyn siempre usa la IA de la cuenta: solo cabe la clave (los modelos locales sirven en el chat del sistema).
+  // When creating, uxyn always uses the account AI: only the key fits (local models work in the system chat).
   if (breve) {
     return h("div", { class: "banda aviso", role: "note", "data-ayuda": "sin-ia" },
-      h("b", { texto: "uxyn necesita una IA para crear sistemas." }), " ",
-      "Añade la clave de tu proveedor en la web de uxyngraphar: Cuenta → IA y conexiones (se guarda cifrada en el servidor). ",
-      "Mientras tanto puedes «Crear desde cero» o subir tu material.");
+      h("b", { text: t("ac.need_ai_create") }), " ",
+      t("ac.need_ai_create_text"));
   }
-  const item = (titulo, texto) => h("li", {}, h("b", { texto: titulo }), " ", texto);
+  const item = (titulo, texto) => h("li", {}, h("b", { text: titulo }), " ", texto);
   return h("div", { class: "pila banda aviso", role: "note", "data-ayuda": "sin-ia" },
-    h("b", { texto: "uxyn necesita una IA para proponer cambios. Elige una de estas opciones:" }),
+    h("b", { text: t("ac.need_ai_title") }),
     h("ul", {},
-      item("Clave de IA en tu cuenta (para «uxyn (tu cuenta)»):",
-        "en la web de uxyngraphar, Cuenta → IA y conexiones → añade la clave de tu proveedor (OpenAI, Anthropic, Google AI Studio…). Se guarda cifrada en el servidor y nunca llega a este equipo."),
-      item("Un modelo en este equipo, sin clave:",
-        "Ollama (http://127.0.0.1:11434) o LM Studio con su servidor local activo (http://127.0.0.1:1234) y al menos un modelo descargado."),
-      item("Tu suscripción, con su CLI oficial instalada y la sesión iniciada:",
-        "Claude Code, Codex, GitHub Copilot CLI, Qwen Code, Cursor CLI, Kimi Code CLI, OpenCode o Gemini CLI.")),
+      item(t("ac.opt_key_title"), t("ac.opt_key_text")),
+      item(t("ac.opt_local_title"), t("ac.opt_local_text")),
+      item(t("ac.opt_sub_title"), t("ac.opt_sub_text"))),
     h("p", {},
-      "Con un modelo local o una suscripción, elígelo en «Qué IA usar» y vuelve a intentarlo (Mejorar, Revisar y el chat lo usan). Detalles y avisos de cada suscripción en ",
-      h("a", { href: "#/conexiones", texto: "Conexiones" }), "."));
+      t("ac.pick_and_retry_prefix"),
+      h("a", { href: "#/conexiones", text: t("nav.agents").replace("Agentes", "Conexiones") }), "."));
 }
 
-/** «Completar el sistema»: el mismo pedido que la web (uxyngraphar-frontend, creator.fillPrompt). */
+/** "Complete the system": the same request as the web (uxyngraphar-frontend, creator.fillPrompt).
+ * Kept verbatim in Spanish: it is a prompt contract shared with the web, not UI copy. */
 export const PEDIDO_COMPLETAR = "Completa el sistema entero: primero el núcleo (sistema.uxyn.md, limites.uxyn.md, permisos.uxyn.md, memorias.uxyn.md, readme.uxyn.md y sistema.uxyn.json) y después el resto del esqueleto (proceso/, skills/, HERRAMIENTAS.md, prompts/, config/, plantillas/, referencia/, ejemplos/, pruebas/ y CHANGELOG.md). Sustituye todos los marcadores {{…}} con gobernanza concreta para agentes de IA, crea las piezas que falten y déjalo como sugerencia en «Por revisar». En sistema.uxyn.json, permisos.acciones.agente y solo_persona son listas de «scripts/….py [subcomando]» (o []); sin texto libre.";
 
-const TIPOS_CAMBIO = { nuevo: ["mas", "nuevo"], cambiado: ["editar", "cambiado"], borrado: ["basura", "borrado"] };
+const TIPOS_CAMBIO = { nuevo: ["mas", "ac.new"], cambiado: ["editar", "ac.changed"], borrado: ["basura", "ac.deleted"] };
 
 /**
- * Resumen de los archivos que tocan las propuestas de un turno (contrato uxyn 2: acciones[].cambios).
- * Una ruta que aparece en varias propuestas se suma. Devuelve {archivos: [{ruta, tipo, mas, menos}], mas, menos}.
+ * Summary of the files a turn's proposals touch (uxyn contract 2: acciones[].cambios).
+ * A path appearing in several proposals adds up. Returns {archivos: [{ruta, tipo, mas, menos}], mas, menos}.
  */
 export function resumenCambios(acciones) {
   const porRuta = new Map();
@@ -61,57 +59,57 @@ export function resumenCambios(acciones) {
   return { archivos, mas: archivos.reduce((s, c) => s + c.mas, 0), menos: archivos.reduce((s, c) => s + c.menos, 0) };
 }
 
-/** Rutas que las propuestas del turno borrarían (archivos de la persona: nada se borra sin que ella lo acepte). */
+/** Paths the turn's proposals would delete (the person's files: nothing is deleted without their consent). */
 export function archivosQueBorra(acciones) {
   return resumenCambios(acciones).archivos.filter((c) => c.tipo === "borrado").map((c) => c.ruta);
 }
 
-/** Aviso en rojo de la tarjeta cuando una propuesta borra archivos. */
+/** Red warning on the card when a proposal deletes files. */
 export function avisoBorrado(rutas) {
-  const lista = rutas.slice(0, 5).join(", ") + (rutas.length > 5 ? ` y ${rutas.length - 5} más` : "");
-  return `Esta propuesta borra archivos tuyos: ${lista}. Si no lo pediste, recházala en «Por revisar».`;
+  const lista = rutas.slice(0, 5).join(", ") + (rutas.length > 5 ? t("ac.and_more", { count: rutas.length - 5 }) : "");
+  return t("ac.deletes_warning", { list: lista });
 }
 
-/** Tarjeta con los archivos que uxyn propone cambiar (+/−) y el botón para revisarlos; null si no hay cambios. */
+/** Card with the files uxyn proposes to change (+/-) and the button to review them; null if there are no changes. */
 export function cambiosAgente(acciones, alRevisar = null) {
   const { archivos, mas, menos } = resumenCambios(acciones);
   if (!archivos.length) return null;
-  const titulo = archivos.length === 1 ? "1 archivo por revisar" : `${archivos.length} archivos por revisar`;
+  const titulo = t("ac.files_to_review", { count: archivos.length });
   const borra = archivosQueBorra(acciones);
   return h("div", { class: `tarjeta-cambios${borra.length ? " borra-archivos" : ""}`, "data-cambios": String(archivos.length) },
-    borra.length ? h("p", { class: "aviso-borrado", role: "alert", texto: avisoBorrado(borra) }) : null,
+    borra.length ? h("p", { class: "aviso-borrado", role: "alert", text: avisoBorrado(borra) }) : null,
     h("div", { class: "fila separada" },
-      h("b", { texto: titulo }),
-      h("span", { class: "totales-cambios" }, h("span", { class: "cambio-mas", texto: `+${mas}` }), " ", h("span", { class: "cambio-menos", texto: `−${menos}` }))),
-    h("ul", { class: "lista-cambios", "aria-label": "Archivos que cambian" },
+      h("b", { text: titulo }),
+      h("span", { class: "totales-cambios" }, h("span", { class: "cambio-mas", text: `+${mas}` }), " ", h("span", { class: "cambio-menos", text: `\u2212${menos}` }))),
+    h("ul", { class: "lista-cambios", "aria-label": t("ac.changing_files_aria") },
       archivos.map((c) => h("li", { class: `cambio-${c.tipo}` },
-        h("span", { class: "icono-cambio", "aria-hidden": "true" }, icono(TIPOS_CAMBIO[c.tipo][0])),
-        h("code", { texto: c.ruta, title: c.ruta }),
-        h("span", { class: "tipo-cambio", texto: TIPOS_CAMBIO[c.tipo][1] }),
-        h("span", { class: "cambio-mas", texto: `+${c.mas}` }),
-        h("span", { class: "cambio-menos", texto: `−${c.menos}` })))),
-    alRevisar ? h("div", { class: "fila" }, boton("Revisar y aceptar", alRevisar, { clase: "pequeno primario", icono: "check" })) : null);
+        h("span", { class: "icono-cambio", "aria-hidden": "true" }, icon(TIPOS_CAMBIO[c.tipo][0])),
+        h("code", { text: c.ruta, title: c.ruta }),
+        h("span", { class: "tipo-cambio", text: t(TIPOS_CAMBIO[c.tipo][1]) }),
+        h("span", { class: "cambio-mas", text: `+${c.mas}` }),
+        h("span", { class: "cambio-menos", text: `\u2212${c.menos}` })))),
+    alRevisar ? h("div", { class: "fila" }, button(t("ac.review_accept"), alRevisar, { class: "pequeno primario", icono: "check" })) : null);
 }
 
-/** Qué sabe hacer uxyn (GET info → capacidades), plegado bajo el saludo. */
+/** What uxyn can do (GET info -> capabilities), folded under the greeting. */
 export function capacidadesAgente(info) {
   const lista = Array.isArray(info?.capacidades) ? info.capacidades.filter((c) => c && c.nombre) : [];
   if (!lista.length) return null;
   return h("details", { class: "capacidades-agente" },
-    h("summary", { texto: "Qué puede hacer uxyn" }),
-    h("ul", {}, lista.map((c) => h("li", {}, h("code", { texto: c.nombre }), " ", c.descripcion || ""))));
+    h("summary", { text: t("ac.can_do") }),
+    h("ul", {}, lista.map((c) => h("li", {}, h("code", { text: c.nombre }), " ", c.descripcion || ""))));
 }
 
-/** Cada cuánto se pregunta por el progreso mientras el agente trabaja (igual que la web). */
+/** How often the progress is polled while the agent works (same as the web). */
 export const SONDEO_MS = 900;
 
-/** Identificador para seguir el progreso de un turno. */
+/** Identifier to follow the progress of a turn. */
 export function nuevoIdProgreso() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
   return `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** Negritas (**x**) y código (`x`) de una línea como nodos (nunca HTML del modelo). */
+/** Bold (**x**) and code (`x`) of one line as nodes (never model HTML). */
 function enLinea(linea) {
   const salida = [];
   const patron = /\*\*([^*]+)\*\*|`([^`]+)`/g;
@@ -119,7 +117,7 @@ function enLinea(linea) {
   let m;
   while ((m = patron.exec(linea))) {
     if (m.index > ultimo) salida.push(linea.slice(ultimo, m.index));
-    salida.push(m[1] !== undefined ? h("strong", { texto: m[1] }) : h("code", { texto: m[2] }));
+    salida.push(m[1] !== undefined ? h("strong", { text: m[1] }) : h("code", { text: m[2] }));
     ultimo = m.index + m[0].length;
   }
   if (ultimo < linea.length) salida.push(linea.slice(ultimo));
@@ -129,7 +127,7 @@ function enLinea(linea) {
 const VINETA = /^\s*[-*•]\s+/;
 const NUMERO = /^\s*\d+[.)]\s+/;
 
-/** Texto del agente con un subconjunto seguro de Markdown: párrafos, listas, **negritas** y `código`. */
+/** Agent text with a safe subset of Markdown: paragraphs, lists, **bold** and `code`. */
 export function textoAgente(texto) {
   const bloques = [];
   const lineas = String(texto || "").replace(/\r\n/g, "\n").split("\n");
@@ -151,46 +149,46 @@ export function textoAgente(texto) {
   return h("div", { class: "texto-agente" }, bloques);
 }
 
-const ESTADOS = { running: "en curso", ok: "hecho", failed: "falló" };
+const ESTADOS = { running: "ac.state.running", ok: "ac.state.ok", failed: "ac.state.failed" };
 
-/** Pasos del agente: [{etiqueta, estado: running|ok|failed}]. */
+/** Agent steps: [{etiqueta, estado: running|ok|failed}]. */
 export function pasosAgente(pasos) {
   if (!pasos?.length) return null;
-  return h("ul", { class: "pasos-agente", "aria-label": "Pasos del agente" },
+  return h("ul", { class: "pasos-agente", "aria-label": t("ac.steps_aria") },
     pasos.map((p) => h("li", { class: `paso-${p.estado}` },
-      p.estado === "running" ? h("span", { class: "giro chico", "aria-hidden": "true" }) : icono(p.estado === "ok" ? "check" : "cerrar"),
-      h("span", { texto: p.etiqueta || p.herramienta }),
-      h("span", { class: "solo-lector", texto: ESTADOS[p.estado] || "" }))));
+      p.estado === "running" ? h("span", { class: "giro chico", "aria-hidden": "true" }) : icon(p.estado === "ok" ? "check" : "cerrar"),
+      h("span", { text: p.etiqueta || p.herramienta }),
+      h("span", { class: "solo-lector", text: t(ESTADOS[p.estado]) || "" }))));
 }
 
-/** Las acciones guardadas de una respuesta como pasos terminados. */
+/** A response's saved actions as finished steps. */
 export const pasosDeAcciones = (acciones) =>
   (acciones || []).map((a) => ({ herramienta: a.herramienta, etiqueta: a.etiqueta || a.resumen, estado: a.ok ? "ok" : "failed" }));
 
-/** Hora y botón de copiar bajo una respuesta del agente. */
+/** Time and copy button under an agent response. */
 export function pieMensaje(texto, fecha = new Date()) {
-  const copiar = h("button", { type: "button", class: "copiar-mensaje", title: "Copiar respuesta", "aria-label": "Copiar respuesta" }, icono("copiar"));
+  const copiar = h("button", { type: "button", class: "copiar-mensaje", title: t("ac.copy_reply"), "aria-label": t("ac.copy_reply") }, icon("copiar"));
   copiar.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(texto);
-      copiar.setAttribute("aria-label", "Copiado");
-      copiar.title = "Copiado";
-      vaciar(copiar, icono("check"));
-      setTimeout(() => { copiar.setAttribute("aria-label", "Copiar respuesta"); copiar.title = "Copiar respuesta"; vaciar(copiar, icono("copiar")); }, 1800);
-    } catch { /* sin portapapeles */ }
+      copiar.setAttribute("aria-label", t("mcp.copied"));
+      copiar.title = t("mcp.copied");
+      clear(copiar, icon("check"));
+      setTimeout(() => { copiar.setAttribute("aria-label", t("ac.copy_reply")); copiar.title = t("ac.copy_reply"); clear(copiar, icon("copiar")); }, 1800);
+    } catch { /* no clipboard */ }
   });
   const hora = fecha instanceof Date && !Number.isNaN(fecha.getTime())
-    ? h("time", { datetime: fecha.toISOString(), texto: fecha.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) }) : null;
+    ? h("time", { datetime: fecha.toISOString(), text: fecha.toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" }) }) : null;
   return h("div", { class: "pie-mensaje" }, hora, texto ? copiar : null);
 }
 
-/** Respuesta del agente: avatar, texto con formato, pasos hechos, extras (botones) y pie. */
+/** Agent response: avatar, formatted text, done steps, extras (buttons) and footer. */
 export function mensajeAgente(texto, { acciones = [], extra = [], fecha, error = false, quien = "uxyn", alRevisar = null } = {}) {
   return h("div", { class: "mensaje-agente" },
-    h("span", { class: "avatar-agente", "aria-hidden": "true" }, icono("creador")),
+    h("span", { class: "avatar-agente", "aria-hidden": "true" }, icon("creador")),
     h("div", { class: `mensaje ia${error ? " error" : ""}` },
-      h("span", { class: "quien", texto: quien }),
-      error ? h("p", { role: "alert", texto }) : textoAgente(texto),
+      h("span", { class: "quien", text: quien }),
+      error ? h("p", { role: "alert", text: texto }) : textoAgente(texto),
       pasosAgente(pasosDeAcciones(acciones)),
       error ? null : cambiosAgente(acciones, alRevisar),
       extra,
@@ -198,34 +196,34 @@ export function mensajeAgente(texto, { acciones = [], extra = [], fecha, error =
 }
 
 /**
- * «El asistente está trabajando…» con los pasos en vivo: consulta el progreso del turno mientras espera la respuesta.
- * `seguir(id)` empieza a consultar; `parar()` deja de hacerlo y quita el nodo.
+ * "The assistant is working..." with live steps: polls the turn's progress while waiting for the response.
+ * `seguir(id)` starts polling; `parar()` stops it and removes the node.
  */
 export function trabajando({ pista = "" } = {}) {
-  const etiqueta = h("b", { texto: "Pensando" });
+  const etiqueta = h("b", { text: t("ac.thinking") });
   const pasos = h("div", {});
   const nodo = h("div", { class: "mensaje-agente trabajando", role: "status", "aria-live": "polite", "aria-busy": "true" },
-    h("span", { class: "avatar-agente", "aria-hidden": "true" }, icono("creador")),
+    h("span", { class: "avatar-agente", "aria-hidden": "true" }, icon("creador")),
     h("div", { class: "mensaje ia" },
       h("p", { class: "fila" }, etiqueta, h("span", { class: "puntos", "aria-hidden": "true" }, h("span", {}), h("span", {}), h("span", {}))),
-      pista ? h("p", { class: "tenue", texto: pista }) : null,
+      pista ? h("p", { class: "tenue", text: pista }) : null,
       pasos));
   let temporizador = null;
   let actual = null;
   let ultimoPaso = "";
   function pintar(p) {
-    etiqueta.textContent = p?.fase === "cerrando" ? "Resumiendo lo que hizo" : p?.pasos?.length ? "Trabajando en tu sistema" : "Pensando";
+    etiqueta.textContent = p?.fase === "cerrando" ? t("ac.summarizing") : p?.pasos?.length ? t("ac.working") : t("ac.thinking");
     const lista = p?.pasos || [];
-    vaciar(pasos, pasosAgente(lista));
+    clear(pasos, pasosAgente(lista));
     const marca = lista.map((s) => `${s.etiqueta || s.herramienta}:${s.estado}`).join("|");
     if (marca && marca !== ultimoPaso) {
       ultimoPaso = marca;
       const ultimo = lista[lista.length - 1];
       if (ultimo) {
-        anotar({
+        record({
           nivel: ultimo.estado === "failed" ? "error" : "info",
           origen: "agente",
-          titulo: `Paso: ${ultimo.etiqueta || ultimo.herramienta || "acción"}`,
+          titulo: t("ac.log.step", { step: ultimo.etiqueta || ultimo.herramienta || t("ac.log.action") }),
           detalle: ultimo.estado || "",
         });
       }
@@ -241,7 +239,7 @@ export function trabajando({ pista = "" } = {}) {
         try {
           const p = await obtener("/api/agent/progress", { id });
           if (actual === id) pintar(p);
-        } catch { /* sin progreso: solo no se ven los pasos */ }
+        } catch { /* no progress: the steps are just not shown */ }
       }, SONDEO_MS);
     },
     parar() {

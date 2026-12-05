@@ -1,61 +1,61 @@
-// Crear un sistema con el agente (igual que en el Creador web): la persona cuenta su idea y/o adjunta archivos de
-// texto; el agente crea el borrador y deja el contenido como propuestas. El panel lo trae a este equipo.
+// Create a system with the agent (same as the web Creator): the person describes their idea and/or attaches text
+// files; the agent creates the draft and leaves the content as proposals. The panel brings it to this device.
 
 import { enviar, obtener } from "../api.js";
-import { h, vaciar, boton, avisar, icono } from "../ui.js";
-import { anotar } from "../log.js";
+import { h, clear, button, notify, icon } from "../ui.js";
+import { record } from "../log.js";
 import { ayudaSinIA, mensajeAgente, nuevoIdProgreso, trabajando } from "./agent-chat.js";
-import { agruparAdjuntos, describirAdjuntos, leerAdjuntos, leerZip, prioridad } from './creator-home.attachments.js';
+import { agruparAdjuntos, describirAdjuntos, leerAdjuntos, leerZip, prioridad } from "./creator-home.attachments.js";
+import { t } from "../i18n/index.js";
 
 export const MAX_ADJUNTOS = 80;
 export const MAX_CARACTERES_ADJUNTO = 100_000;
 export const MAX_CARACTERES_ADJUNTOS = 200_000;
 
-const CARPETAS_BASURA = new Set([".git", ".hg", ".svn", "node_modules", "__MACOSX", "__pycache__", ".venv", "venv",
+const TRASH_FOLDERS = new Set([".git", ".hg", ".svn", "node_modules", "__MACOSX", "__pycache__", ".venv", "venv",
   ".idea", ".vscode", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".next", ".cache"]);
-const ARCHIVOS_BASURA = /(?:^|\/)(?:\.DS_Store|Thumbs\.db|desktop\.ini|\._[^/]*|[^/]*~|[^/]*\.(?:swp|pyc|pyo))$/i;
+const TRASH_FILES = /(?:^|\/)(?:\.DS_Store|Thumbs\.db|desktop\.ini|\._[^/]*|[^/]*~|[^/]*\.(?:swp|pyc|pyo))$/i;
 
-/** ¿Se ignora esta ruta? (.git, node_modules, basura del sistema operativo). Igual que en la web y el servidor. */
+/** Is this path ignored? (.git, node_modules, OS junk). Same as the web and the server. */
 export function esBasura(ruta) {
-  return String(ruta).split("/").some((p) => CARPETAS_BASURA.has(p)) || ARCHIVOS_BASURA.test(ruta);
+  return String(ruta).split("/").some((p) => TRASH_FOLDERS.has(p)) || TRASH_FILES.test(ruta);
 }
 
-export const PREFIJO_CREAR = "Quiero crear un sistema de gobernanza para agentes de IA. Créalo ahora completo e implementado (núcleo con contenido real, proceso por fases, skills y ejemplos, como propuestas que reviso) a partir de esta idea:";
-export const DESDE_ARCHIVOS = "Completa el sistema a partir de mis archivos.";
-/** Mensaje para uxyn tras importar los adjuntos sin pérdidas (kit 1.6.0): el material ya está en el borrador. */
+// Prompts to uxyn: product copy keyed per locale (no Python parity test for these).
+export const PREFIJO_CREAR_KEY = "ch.prefix_create";
+export const PREFIJO_CREAR = t("ch.prefix_create");
+export const DESDE_ARCHIVOS = t("ch.from_files");
+/** Message for uxyn after importing the attachments losslessly (kit 1.6.0): the material is already in the draft. */
 export function prefijoImportado(id, modo) {
-  const que = modo === "adaptar"
-    ? "ya era un sistema: conserva todo y solo añade o adapta el núcleo"
-    : "es un sistema nuevo a partir de mis archivos";
-  return `Importé mis archivos sin pérdidas en el sistema «${id}» (${que}). Mi material es la sustancia: no lo resumas ni lo reescribas; muévelo a su pieza si hace falta y completa lo que falte hasta que pase «implementado».`;
+  return t("ch.prefix_imported", { id: id, modo: modo === "adaptar" ? t("ch.imported_adapt") : t("ch.imported_new") });
 }
 export const EJEMPLOS = [
-  ["Revisión de código", "Gobernanza de revisión de código con IA: pruebas obligatorias, explicar riesgos, rechazar secretos y nunca tocar producción."],
-  ["Soporte con IA", "Agente de atención al cliente: tono amable, qué puede prometer, cuándo escalar a una persona y qué datos no puede pedir."],
-  ["Publicación de contenido", "Agente que prepara publicaciones: quién aprueba, tono de marca, fuentes permitidas y qué no se publica nunca."],
+  ["ch.example.review", "ch.example.review_text"],
+  ["ch.example.support", "ch.example.support_text"],
+  ["ch.example.publish", "ch.example.publish_text"],
 ];
 
 export const estricto = new TextDecoder("utf-8", { fatal: true });
 
 
-/** Orden de interés para el agente: documentos, configuración, código, el resto (igual que en la web). */
+/** Reading order of interest for the agent: documents, configuration, code, the rest (same as the web). */
 
 
-/** Lee un .zip en el navegador: { archivos: [{ ruta, datos }], ignorados } sin descomprimir .git ni node_modules. */
+/** Reads a .zip in the browser: { archivos: [{ ruta, datos }], ignorados } without unpacking .git or node_modules. */
 
 /**
- * Lee archivos elegidos (sueltos, de una carpeta o dentro de un .zip) como adjuntos de texto, sin pasarse de los límites.
- * Devuelve { added, rechazados: [{ nombre, motivo }], ignorados, zips: [{ nombre, tomados, total }] }.
+ * Reads chosen files (loose, a folder or inside a .zip) as text attachments, within the limits.
+ * Returns { added, rechazados: [{ nombre, motivo }], ignorados, zips: [{ nombre, tomados, total }] }.
  */
 
-/** Resumen en lenguaje llano de lo que se tomó y lo que se dejó fuera (el mismo texto que en la web). */
+/** Plain-language summary of what was taken and what was left out (same text as the web). */
 
-/** Agrupa los adjuntos para enseñarlos: los de un mismo .zip o carpeta van juntos. [{ clave, archivos }] */
+/** Groups the attachments for display: those of one .zip or folder go together. [{ clave, archivos }] */
 
 /**
- * Caja para escribirle al agente (igual que en la web): texto, archivos adjuntos (sueltos, una carpeta o un .zip,
- * también arrastrándolos) y el botón principal a la derecha. Ctrl+Enter pulsa ese botón.
- * Devuelve { nodo, textarea, adjuntos(), vaciar(), ponerAccion(boton) }.
+ * Box to write to the agent (same as the web): text, attached files (loose, a folder or a .zip, also by
+ * dragging) and the main button on the right. Ctrl+Enter presses that button.
+ * Returns { nodo, textarea, adjuntos(), vaciar(), ponerAccion(boton) }.
  */
 export function cajaAgente({ etiqueta, placeholder = "", filas = 4, textarea, ocultarEtiqueta = true } = {}) {
   let adjuntos = [];
@@ -64,9 +64,9 @@ export function cajaAgente({ etiqueta, placeholder = "", filas = 4, textarea, oc
   area.classList.add("caja-agente-texto");
   if (placeholder) area.placeholder = placeholder;
   area.setAttribute("aria-label", etiqueta);
-  const titulo = h("span", { class: ocultarEtiqueta ? "solo-lector" : "caja-agente-etiqueta", texto: etiqueta });
-  const lista = h("ul", { class: "chips", "aria-label": "Archivos adjuntos", hidden: true });
-  const meta = h("span", { class: "caja-agente-meta", texto: "También puedes arrastrar archivos aquí" });
+  const titulo = h("span", { class: ocultarEtiqueta ? "solo-lector" : "caja-agente-etiqueta", text: etiqueta });
+  const lista = h("ul", { class: "chips", "aria-label": t("ch.attachments_aria"), hidden: true });
+  const meta = h("span", { class: "caja-agente-meta", text: t("ch.drag_hint") });
   const nota = h("p", { class: "caja-agente-nota", role: "status", hidden: true });
   const archivos = h("input", { type: "file", multiple: true, hidden: true });
   const carpeta = h("input", { type: "file", multiple: true, hidden: true, webkitdirectory: "" });
@@ -74,21 +74,21 @@ export function cajaAgente({ etiqueta, placeholder = "", filas = 4, textarea, oc
   const caja = h("div", { class: "caja-agente" });
 
   function pintar() {
-    vaciar(lista, agruparAdjuntos(adjuntos).map((g) => h("li", { class: "chip", title: g.archivos.map((a) => a.nombre).join("\n") },
-      h("span", { class: "chip-nombre", texto: g.archivos.length > 1 || g.clave !== g.archivos[0].nombre ? `${g.clave} · ${g.archivos.length} ${g.archivos.length === 1 ? "archivo" : "archivos"}` : g.clave }),
-      h("button", { type: "button", class: "chip-quitar", "aria-label": `Quitar ${g.clave}`, title: "Quitar",
-        onclick: () => { adjuntos = adjuntos.filter((x) => !g.archivos.includes(x)); pintar(); } }, icono("cerrar")))),
-    agruparAdjuntos(adjuntos).length > 1 ? h("li", {}, h("button", { type: "button", class: "enlace", texto: "Quitar todos", onclick: () => { adjuntos = []; nota.hidden = true; pintar(); } })) : null);
+    clear(lista, agruparAdjuntos(adjuntos).map((g) => h("li", { class: "chip", title: g.archivos.map((a) => a.nombre).join("\n") },
+      h("span", { class: "chip-nombre", text: g.archivos.length > 1 || g.clave !== g.archivos[0].nombre ? t("ch.chip_count", { clave: g.clave, count: g.archivos.length }) : g.clave }),
+      h("button", { type: "button", class: "chip-quitar", "aria-label": t("ch.remove_aria", { clave: g.clave }), title: t("agents.remove"),
+        onclick: () => { adjuntos = adjuntos.filter((x) => !g.archivos.includes(x)); pintar(); } }, icon("cerrar")))),
+    agruparAdjuntos(adjuntos).length > 1 ? h("li", {}, h("button", { type: "button", class: "enlace", text: t("ch.remove_all"), onclick: () => { adjuntos = []; nota.hidden = true; pintar(); } })) : null);
     lista.hidden = !adjuntos.length;
     const caracteres = adjuntos.reduce((n, a) => n + a.contenido.length, 0);
     meta.textContent = adjuntos.length
-      ? `${adjuntos.length} ${adjuntos.length === 1 ? "archivo" : "archivos"} · ${Math.ceil(caracteres / 1000)} de 200 mil caracteres`
-      : "También puedes arrastrar archivos aquí";
+      ? t("ch.meta_count", { count: adjuntos.length, kb: Math.ceil(caracteres / 1000) })
+      : t("ch.drag_hint");
   }
   async function add(elegidos) {
     const lista = Array.from(elegidos || []);
     if (!lista.length) return;
-    meta.textContent = "Leyendo archivos…";
+    meta.textContent = t("ch.reading");
     try {
       const r = await leerAdjuntos(lista, adjuntos);
       adjuntos = [...adjuntos, ...r.added];
@@ -96,7 +96,7 @@ export function cajaAgente({ etiqueta, placeholder = "", filas = 4, textarea, oc
       nota.textContent = texto;
       nota.hidden = !texto;
     } catch (e) {
-      nota.textContent = `No se pudieron leer los archivos: ${e.message || e}`;
+      nota.textContent = t("ch.read_failed", { error: e.message || e });
       nota.hidden = false;
     }
     pintar();
@@ -106,11 +106,11 @@ export function cajaAgente({ etiqueta, placeholder = "", filas = 4, textarea, oc
   caja.addEventListener("dragleave", () => caja.classList.remove("encima"));
   caja.addEventListener("drop", (e) => { e.preventDefault(); caja.classList.remove("encima"); add(e.dataTransfer.files); });
   area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && accion) { e.preventDefault(); accion.click(); } });
-  const pastilla = (texto, icon, titulo, alPulsar) => h("button", { type: "button", class: "pastilla", title: titulo, onclick: alPulsar }, icono(icon), h("span", { texto }));
+  const pastilla = (texto, ic, titulo, alPulsar) => h("button", { type: "button", class: "pastilla", title: titulo, onclick: alPulsar }, icon(ic), h("span", { text: texto }));
   caja.append(area, lista,
     h("div", { class: "caja-agente-barra" },
-      pastilla("Archivos o .zip", "subir", "Documentos, notas, código o un .zip (se toman sus archivos de texto)", () => archivos.click()),
-      pastilla("Carpeta", "carpeta", "Una carpeta entera (se ignoran .git y node_modules)", () => carpeta.click()),
+      pastilla(t("ch.pill_files"), "subir", t("ch.pill_files_tip"), () => archivos.click()),
+      pastilla(t("ch.pill_folder"), "carpeta", t("ch.pill_folder_tip"), () => carpeta.click()),
       meta, h("span", { class: "espacio" }), hueco),
     archivos, carpeta);
   pintar();
@@ -119,23 +119,23 @@ export function cajaAgente({ etiqueta, placeholder = "", filas = 4, textarea, oc
     textarea: area,
     adjuntos: () => adjuntos,
     vaciar: () => { adjuntos = []; nota.hidden = true; pintar(); },
-    ponerAccion: (b) => { accion = b; vaciar(hueco, b); },
-    ponerEtiqueta: (t) => { titulo.textContent = t; area.setAttribute("aria-label", t); },
+    ponerAccion: (b) => { accion = b; clear(hueco, b); },
+    ponerEtiqueta: (x) => { titulo.textContent = x; area.setAttribute("aria-label", x); },
   };
 }
 
 /**
- * «Crea un sistema con el agente». `alCrear(id, respuesta)` se llama cuando el agente ha creado el sistema y el panel
- * lo ha traído. Si el agente pregunta algo, la conversación sigue aquí. Con `conBoton: false` lo dispara `crear()`.
+ * "Create a system with the agent". `alCrear(id, respuesta)` runs when the agent has created the system and the
+ * panel has brought it. If the agent asks something, the conversation continues here. With `conBoton: false` `crear()` triggers it.
  */
 export function inicioConAgente({ alCrear, alAntesDeCrear = null, alDespuesDeCrear = null, conBoton = true, cabecera = true } = {}) {
   let conversacion = null;
   const respuestas = h("div", { class: "pila conversacion", role: "log", "aria-live": "polite", hidden: true });
-  const caja = cajaAgente({ etiqueta: "Tu idea", placeholder: "¿Qué quieres que sigan tus agentes? Por ejemplo: «Que revisen los pull requests de mi equipo, que no aprueben sin pruebas y que nunca toquen producción»." });
+  const caja = cajaAgente({ etiqueta: t("ch.your_idea"), placeholder: t("ch.your_idea_placeholder") });
   const idea = caja.textarea;
-  const ejemplos = h("div", { class: "fila ejemplos", role: "group", "aria-label": "Prueba con" },
-    h("span", { class: "tenue", texto: "Prueba con:" }),
-    EJEMPLOS.map(([corto, texto]) => h("button", { type: "button", class: "ejemplo", texto: corto, title: texto, onclick: () => { idea.value = texto; idea.focus(); } })));
+  const ejemplos = h("div", { class: "fila ejemplos", role: "group", "aria-label": t("ch.try_aria") },
+    h("span", { class: "tenue", text: t("ch.try") }),
+    EJEMPLOS.map(([key, textKey]) => h("button", { type: "button", class: "ejemplo", text: t(key), title: t(textKey), onclick: () => { idea.value = t(textKey); idea.focus(); } })));
   const zonaEspera = h("div", {});
   const avisoIA = h("div", { class: "aviso-sin-ia" });
   let fallo = null;
@@ -145,35 +145,35 @@ export function inicioConAgente({ alCrear, alAntesDeCrear = null, alDespuesDeCre
     const texto = idea.value.trim();
     const archivos = caja.adjuntos();
     if (texto.length < 10 && !archivos.length) {
-      avisar("Cuenta tu idea (al menos una frase) o adjunta archivos", "mal");
+      notify(t("ch.need_idea"), "mal");
       return false;
     }
     if (alAntesDeCrear) await alAntesDeCrear({ idea: texto, adjuntos: archivos.map((a) => a.nombre) });
     let mensaje = texto || DESDE_ARCHIVOS;
     if (fallo) { fallo.remove(); fallo = null; }
-    // Con archivos, primero se importan SIN PÉRDIDAS (byte a byte, al catálogo de este equipo); uxyn trabaja sobre el
-    // sistema importado en vez de reescribir el material desde el chat.
+    // With files, they are first imported LOSSLESSLY (byte by byte, into this device's catalog); uxyn works on the
+    // imported system instead of rewriting the material from the chat.
     if (!conversacion && archivos.length && !importado) {
       try {
         importado = await enviar("/api/catalog/import", {
           archivos: archivos.map((a) => ({ ruta: a.nombre, contenido: a.contenido })), aplicar: true, modo: "auto",
         });
       } catch (e) {
-        anotar({ nivel: "error", origen: "creador", titulo: "No se pudieron importar los archivos", detalle: e.message || String(e) });
-        avisar(`No se pudieron importar tus archivos: ${e.message || e}`, "mal");
+        record({ nivel: "error", origen: "creador", titulo: t("ch.log.import_failed"), detalle: e.message || String(e) });
+        notify(t("ch.import_failed", { error: e.message || e }), "mal");
         return false;
       }
       const pres = importado.preservacion || {};
-      anotar({ nivel: "info", origen: "creador", titulo: `Importado sin pérdidas: ${importado.id}`, datos: { modo: importado.modo, preservacion: pres.resumen } });
-      zonaEspera.before(mensajeAgente(`Tus archivos ya están en «${importado.id}»: ${pres.resumen || "importados"}. `
-        + (importado.modo === "adaptar" ? "Ya era un sistema: solo se añade o adapta el núcleo." : "uxyn completa lo que falta sin resumir tu material.")));
+      record({ nivel: "info", origen: "creador", titulo: t("ch.log.imported", { id: importado.id }), datos: { modo: importado.modo, preservacion: pres.resumen } });
+      zonaEspera.before(mensajeAgente(`${t("ch.imported_msg", { id: importado.id, resumen: pres.resumen || t("ch.imported_plain") })} `
+        + (importado.modo === "adaptar" ? t("ch.imported_adapt_msg") : t("ch.imported_new_msg"))));
     }
     if (importado && !conversacion) mensaje = `${prefijoImportado(importado.id, importado.modo)}\n\n${texto}`.trim();
-    anotar({
-      nivel: "info", origen: "agente", titulo: conversacion ? "Turno uxyn (seguir creación)" : "Turno uxyn (crear sistema)",
+    record({
+      nivel: "info", origen: "agente", titulo: conversacion ? t("ch.log.turn_follow") : t("ch.log.turn_create"),
       datos: { adjuntos: archivos.length, charsIdea: mensaje.length, conversacion },
     });
-    const espera = trabajando({ pista: "uxyn está creando tu sistema. Suele tardar menos de un minuto." });
+    const espera = trabajando({ pista: t("ch.working_hint") });
     const progreso = nuevoIdProgreso();
     zonaEspera.append(espera.nodo);
     espera.seguir(progreso);
@@ -184,49 +184,49 @@ export function inicioConAgente({ alCrear, alAntesDeCrear = null, alDespuesDeCre
           ? await enviar("/api/agent/turn", { mensaje, conversacion, id: importado.id, progreso })
           : await enviar("/api/agent/turn", { mensaje: conversacion ? mensaje : `${PREFIJO_CREAR}\n\n${mensaje}`, conversacion, adjuntos: archivos, progreso });
       } catch (e) {
-        anotar({ nivel: "error", origen: "agente", titulo: "Turno uxyn falló al crear", detalle: e.message || String(e) });
+        record({ nivel: "error", origen: "agente", titulo: t("ch.log.turn_create_failed"), detalle: e.message || String(e) });
         if (importado && alCrear) {
-          // El material ya está a salvo en el catálogo: se abre aunque uxyn no haya podido seguir.
-          avisar(`«${importado.id}» se importó sin pérdidas; uxyn no pudo seguir: ${e.message || e}`, "mal");
+          // The material is already safe in the catalog: it opens even if uxyn could not continue.
+          notify(t("ch.turn_failed_imported", { id: importado.id, error: e.message || e }), "mal");
           await alCrear(importado.id, { importado });
           return importado.id;
         }
-        // El texto y los adjuntos siguen en la caja: «Reintentar» repite el mismo envío.
-        fallo = mensajeAgente(e.message || String(e), { error: true, extra: [ayudaSinIA(e.message, e.codigo), e.codigo === "uxyn_sin_ia" ? null : h("div", { class: "fila" }, boton("Reintentar", crear, { clase: "pequeno", icono: "deshacer" }))] });
+        // The text and attachments stay in the box: "Retry" repeats the same submission.
+        fallo = mensajeAgente(e.message || String(e), { error: true, extra: [ayudaSinIA(e.message, e.codigo), e.codigo === "uxyn_sin_ia" ? null : h("div", { class: "fila" }, button(t("common.retry"), crear, { class: "pequeno", icono: "deshacer" }))] });
         zonaEspera.after(fallo);
         return false;
       }
       conversacion = r.conversacion;
       if (r.borrador) {
         if (r.error_al_traer || r.conflicto_al_traer) {
-          anotar({
+          record({
             nivel: "error", origen: "creador",
-            titulo: `Borrador «${r.borrador}» en la cuenta, pero no en este equipo`,
+            titulo: t("ch.log.bring_failed", { slug: r.borrador }),
             detalle: r.error_al_traer || "conflicto al traer",
             datos: { borrador: r.borrador, traido: r.traido, conversacion: r.conversacion },
           });
-          avisar(`El sistema se creó en tu cuenta, pero no se pudo traer a este equipo: ${r.error_al_traer || "cambió aquí también"}`, "mal");
+          notify(t("ch.bring_failed", { error: r.error_al_traer || t("ch.changed_here") }), "mal");
         } else {
-          anotar({
+          record({
             nivel: "info", origen: "creador",
-            titulo: `Sistema traído al catálogo local: ${r.traido || r.borrador}`,
+            titulo: t("ch.log.brought", { id: r.traido || r.borrador }),
             datos: { borrador: r.borrador, traido: r.traido, conversacion: r.conversacion, propuestas: r.propuestas },
           });
-          avisar("Sistema creado. Revisa «Por revisar» para aceptar o corregir.");
+          notify(t("ch.created"));
         }
         if (alCrear) await alCrear(r.traido || r.borrador, r);
         return r.traido || r.borrador;
       }
-      anotar({
-        nivel: "aviso", origen: "agente", titulo: "uxyn respondió sin crear borrador aún",
+      record({
+        nivel: "aviso", origen: "agente", titulo: t("ch.log.no_draft"),
         datos: { conversacion: r.conversacion, propuestas: r.propuestas },
       });
       respuestas.hidden = false;
-      respuestas.append(h("div", { class: "mensaje tuyo", texto: mensaje }), mensajeAgente(r.respuesta, { acciones: r.acciones }));
+      respuestas.append(h("div", { class: "mensaje tuyo", text: mensaje }), mensajeAgente(r.respuesta, { acciones: r.acciones }));
       respuestas.scrollTop = respuestas.scrollHeight;
       idea.value = "";
       caja.vaciar();
-      caja.ponerEtiqueta("Tu respuesta");
+      caja.ponerEtiqueta(t("ch.your_reply"));
       ejemplos.hidden = true;
       return false;
     } finally {
@@ -234,17 +234,17 @@ export function inicioConAgente({ alCrear, alAntesDeCrear = null, alDespuesDeCre
       if (alDespuesDeCrear) await alDespuesDeCrear();
     }
   }
-  if (conBoton) caja.ponerAccion(boton("Crear con uxyn", crear, { clase: "primario", icono: "flecha" }));
+  if (conBoton) caja.ponerAccion(button(t("cs.cta.crear"), crear, { class: "primario", icono: "flecha" }));
   const nodo = h("div", { class: "pila inicio-agente" },
     cabecera ? h("div", { class: "inicio-agente-cabecera" },
-      h("span", { class: "inicio-agente-insignia", "aria-hidden": "true" }, icono("creador")),
-      h("div", {}, h("h3", { texto: "Empezar con uxyn" }),
-        h("p", { class: "tenue", texto: "Idea → sistema completo. Archivos, carpeta o zip → se importan sin pérdidas y uxyn completa el núcleo. Tú aceptas en «Por revisar»." }))) : null,
+      h("span", { class: "inicio-agente-insignia", "aria-hidden": "true" }, icon("creador")),
+      h("div", {}, h("h3", { text: t("ch.start_title") }),
+        h("p", { class: "tenue", text: t("ch.start_text") }))) : null,
     respuestas, zonaEspera, avisoIA, caja.nodo, ejemplos);
-  // Contrato uxyn 2: si la cuenta no tiene ninguna IA, se explica antes de escribir (y no tras un error).
+  // uxyn contract 2: if the account has no AI at all, it is explained before typing (not after an error).
   void obtener("/api/agent/info").then((info) => {
-    if (info?.ia && info.ia.disponible === false) vaciar(avisoIA, ayudaSinIA("", "uxyn_sin_ia", { breve: true }));
-  }).catch(() => { /* sin información: los errores del turno lo explican */ });
+    if (info?.ia && info.ia.disponible === false) clear(avisoIA, ayudaSinIA("", "uxyn_sin_ia", { breve: true }));
+  }).catch(() => { /* no info: the turn errors explain it */ });
   return { nodo, crear };
 }
 
