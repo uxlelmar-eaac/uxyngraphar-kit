@@ -317,7 +317,7 @@ class TestWeb(unittest.TestCase):
         self.assertIn('"mis-sistemas": mySystems', app)
         js = _rutas.texto_vista(WEB / "js" / "views" / "my-systems.js")
         for ruta in ("/api/my-systems/move", "/api/my-systems/delete", "/api/my-systems/restore", "/api/my-systems/duplicate",
-                     "/api/my-systems/rename", "/api/my-systems/empty-trash", "Deshacer", "Mover a…"):
+                     "/api/my-systems/rename", "/api/my-systems/empty-trash", "my_systems.delete.undo", "my_systems.card.move_to"):
             self.assertIn(ruta, js)
 
     def test_js_valido_y_slug_cumple_la_nomenclatura(self):

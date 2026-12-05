@@ -1,98 +1,98 @@
-// Sistemas: catálogo (local, web, papelera, archivados).
+// Systems: catalog (local, web, trash, archived).
 
-import { obtener, enviar } from "../api.js";
-import { t } from "../i18n/index.js";
-import { h, vaciar, boton, vacio, avisar, icono } from "../ui.js";
-import { FAMILIAS } from "./creator-editor.js";
+import { get, post } from "../api.js";
+import { h, clear, button, empty, notify, icon } from "../ui.js";
+import { FAMILIAS } from "./creator-editor.js"; // creator-editor.js: migrated in a later batch
 import {
-  RAIZ, TODOS, PAPELERA, sinTildes, porTitulo,
-  leerPreferencias, guardarPreferencias,
+  ROOT_ID, ALL_ID, TRASH_ID, stripAccents, byTitle,
+  readPrefs, savePrefs,
 } from "./my-systems.prefs.js";
-import { crearDialogosMisSistemas } from "./my-systems.dialogs.js";
-import { crearAccionesMisSistemas } from "./my-systems.actions.js";
-import { crearArbolMisSistemas } from "./my-systems.tree.js";
-import { crearTarjetaSistema } from "./my-systems.card.js";
-import { pintarPapelera } from "./my-systems.trash.js";
+import { createSystemsDialogs } from "./my-systems.dialogs.js";
+import { createSystemsActions } from "./my-systems.actions.js";
+import { createSystemsTree } from "./my-systems.tree.js";
+import { createSystemCard } from "./my-systems.card.js";
+import { renderTrash } from "./my-systems.trash.js";
+import { t } from "../i18n/index.js";
 
-export async function vista(params, { ir }) {
-  let datos = await obtener("/api/my-systems");
-  let proyectos = [];
-  let borradores = null;
-  const pref = { orden: "manual", plegadas: [], ...leerPreferencias() };
-  let actual = params.carpeta || pref.carpeta || TODOS;
-  const filtros = { texto: "", familia: "", archivo: "" };
-  const elegidos = new Set();
-  let arrastre = null;
+export async function vista(params, { ir: go }) {
+  let data = await get("/api/my-systems");
+  let projects = [];
+  let drafts = null;
+  const pref = { orden: "manual", plegadas: [], ...readPrefs() };
+  let active = params.carpeta || pref.carpeta || ALL_ID;
+  const filters = { texto: "", familia: "", archivo: "" };
+  const picked = new Set();
+  let dragging = null;
 
-  obtener("/api/projects").then((l) => { proyectos = l || []; pintar(); }).catch(() => {});
+  get("/api/projects").then((l) => { projects = l || []; render(); }).catch(() => {});
 
-  const carpeta = (id) => datos.carpetas.find((c) => c.id === id);
-  const hijas = (padre) => datos.carpetas.filter((c) => (c.padre || null) === padre);
-  const ruta = (id) => {
-    const partes = [];
-    for (let c = carpeta(id); c; c = carpeta(c.padre)) partes.unshift(c.nombre);
-    return partes;
+  const folderById = (id) => data.carpetas.find((c) => c.id === id);
+  const childrenOf = (parent) => data.carpetas.filter((c) => (c.padre || null) === parent);
+  const folderPath = (id) => {
+    const parts = [];
+    for (let c = folderById(id); c; c = folderById(c.padre)) parts.unshift(c.nombre);
+    return parts;
   };
-  const ancestros = (id) => {
-    const salida = [];
-    for (let c = carpeta(id); c; c = carpeta(c.padre)) salida.unshift(c);
-    return salida;
+  const ancestorsOf = (id) => {
+    const out = [];
+    for (let c = folderById(id); c; c = folderById(c.padre)) out.unshift(c);
+    return out;
   };
-  const descendientes = (id) => {
-    const salida = new Set();
-    const pendientes = [id];
-    while (pendientes.length) for (const c of hijas(pendientes.pop())) if (!salida.has(c.id)) { salida.add(c.id); pendientes.push(c.id); }
-    return salida;
+  const descendantsOf = (id) => {
+    const out = new Set();
+    const pending = [id];
+    while (pending.length) for (const c of childrenOf(pending.pop())) if (!out.has(c.id)) { out.add(c.id); pending.push(c.id); }
+    return out;
   };
-  const instaladoEn = (id) => {
-    const lista = proyectos.filter((p) => p.existe && (p.sistemas || []).includes(id)).map((p) => p.nombre);
-    return lista.length ? lista : (datos.sistemas.find((s) => s.id === id)?.instalado || []);
+  const installedIn = (id) => {
+    const list = projects.filter((p) => p.existe && (p.sistemas || []).includes(id)).map((p) => p.nombre);
+    return list.length ? list : (data.sistemas.find((s) => s.id === id)?.instalado || []);
   };
-  const nombreCarpeta = (id) => (id ? `«${ruta(id).join(" / ")}»` : "«Sin carpeta»");
-  const cuantos = (id) => datos.sistemas.filter((s) => (s.carpeta || null) === id).length;
+  const folderLabel = (id) => (id ? `\u00AB${folderPath(id).join(" / ")}\u00BB` : `\u00AB${t("projects.folder.none")}\u00BB`);
+  const countIn = (id) => data.sistemas.filter((s) => (s.carpeta || null) === id).length;
 
-  async function recargar(nuevos) {
-    datos = nuevos && nuevos.sistemas ? nuevos : await obtener("/api/my-systems");
-    if (actual !== TODOS && actual !== RAIZ && actual !== PAPELERA && !carpeta(actual)) actual = TODOS;
-    for (const id of [...elegidos]) if (!datos.sistemas.some((s) => s.id === id)) elegidos.delete(id);
-    pintar();
+  async function reload(fresh) {
+    data = fresh && fresh.sistemas ? fresh : await get("/api/my-systems");
+    if (active !== ALL_ID && active !== ROOT_ID && active !== TRASH_ID && !folderById(active)) active = ALL_ID;
+    for (const id of [...picked]) if (!data.sistemas.some((s) => s.id === id)) picked.delete(id);
+    render();
   }
-  const cambiar = async (rutaApi, cuerpo, aviso) => {
-    await enviar(rutaApi, cuerpo);
-    await recargar();
-    if (aviso) avisar(aviso);
+  const change = async (apiPath, body, message) => {
+    await post(apiPath, body);
+    await reload();
+    if (message) notify(message);
   };
-  const mover = (ids, destino, antes = null) => {
-    const cambia = ids.some((id) => (datos.sistemas.find((s) => s.id === id)?.carpeta || null) !== (destino || null));
-    return cambiar("/api/my-systems/move", { ids, carpeta: destino || null, antes },
-      cambia ? `${ids.length === 1 ? ids[0] : `${ids.length} sistemas`} → ${nombreCarpeta(destino)}` : "");
+  const move = (ids, target, before = null) => {
+    const changes = ids.some((id) => (data.sistemas.find((s) => s.id === id)?.carpeta || null) !== (target || null));
+    return change("/api/my-systems/move", { ids, carpeta: target || null, antes: before },
+      changes ? t("my_systems.view.moved", { name: ids.length === 1 ? ids[0] : t("tool.library.count", { count: ids.length }), folder: folderLabel(target) }) : "");
   };
-  const moverCarpeta = (id, padre) => cambiar("/api/my-systems/folder", { accion: "mover", id, padre: padre || null },
-    `Carpeta movida a ${padre ? nombreCarpeta(padre) : "la raíz"}`);
+  const moveFolder = (id, parent) => change("/api/my-systems/folder", { accion: "mover", id, padre: parent || null },
+    parent ? t("my_systems.view.folder_moved", { folder: folderLabel(parent) }) : t("my_systems.view.folder_moved_root"));
 
-  const contenido = h("div", { class: "mis-sistemas-contenido" });
-  const zona = h("div", { class: `mis-sistemas${pref.arbolColapsado ? " arbol-colapsado" : ""}` }, contenido);
+  const content = h("div", { class: "mis-sistemas-contenido" });
+  const zone = h("div", { class: `mis-sistemas${pref.arbolColapsado ? " arbol-colapsado" : ""}` }, content);
 
-  function arrastrable(el, tipo, valor) {
+  function draggable(el, tipo, value) {
     el.draggable = true;
     el.addEventListener("dragstart", (e) => {
       e.stopPropagation();
-      arrastre = { tipo, valor: tipo === "sistema" && elegidos.has(valor) && elegidos.size > 1 ? [...elegidos] : valor };
+      dragging = { tipo, valor: tipo === "sistema" && picked.has(value) && picked.size > 1 ? [...picked] : value };
       e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", String(valor));
+      e.dataTransfer.setData("text/plain", String(value));
       el.classList.add("arrastrando");
-      zona.classList.add(`arrastrando-${tipo}`);
+      zone.classList.add(`arrastrando-${tipo}`);
     });
     el.addEventListener("dragend", () => {
-      arrastre = null;
+      dragging = null;
       el.classList.remove("arrastrando");
-      zona.classList.remove("arrastrando-sistema", "arrastrando-carpeta");
+      zone.classList.remove("arrastrando-sistema", "arrastrando-carpeta");
       for (const d of document.querySelectorAll(".destino")) d.classList.remove("destino");
     });
   }
-  function soltable(el, acepta, alSoltar) {
+  function droppable(el, accepts, onDrop) {
     el.addEventListener("dragover", (e) => {
-      if (!arrastre || !acepta(arrastre)) return;
+      if (!dragging || !accepts(dragging)) return;
       e.preventDefault();
       e.stopPropagation();
       e.dataTransfer.dropEffect = "move";
@@ -101,162 +101,160 @@ export async function vista(params, { ir }) {
     });
     el.addEventListener("dragleave", (e) => { if (!el.contains(e.relatedTarget)) el.classList.remove("destino"); });
     el.addEventListener("drop", (e) => {
-      if (!arrastre || !acepta(arrastre)) return;
+      if (!dragging || !accepts(dragging)) return;
       e.preventDefault();
       e.stopPropagation();
       el.classList.remove("destino");
-      const a = arrastre;
-      arrastre = null;
-      Promise.resolve(alSoltar(a)).catch((err) => avisar(err.message || String(err), "mal"));
+      const a = dragging;
+      dragging = null;
+      Promise.resolve(onDrop(a)).catch((err) => notify(err.message || String(err), "mal"));
     });
   }
-  const idsDe = (a) => (Array.isArray(a.valor) ? a.valor : [a.valor]);
-  const aceptaEnCarpeta = (destino) => (a) => (a.tipo === "sistema")
-    || (a.tipo === "carpeta" && a.valor !== destino && !descendientes(a.valor).has(destino) && (carpeta(a.valor)?.padre || null) !== destino);
-  const soltarEnCarpeta = (destino) => (a) => (a.tipo === "sistema" ? mover(idsDe(a), destino) : moverCarpeta(a.valor, destino));
+  const idsOf = (a) => (Array.isArray(a.valor) ? a.valor : [a.valor]);
+  const acceptsInFolder = (target) => (a) => (a.tipo === "sistema")
+    || (a.tipo === "carpeta" && a.valor !== target && !descendantsOf(a.valor).has(target) && (folderById(a.valor)?.padre || null) !== target);
+  const dropInFolder = (target) => (a) => (a.tipo === "sistema" ? move(idsOf(a), target) : moveFolder(a.valor, target));
 
-  async function consultarBorradores() {
-    if (borradores) return borradores;
+  async function fetchDrafts() {
+    if (drafts) return drafts;
     try {
-      const cuenta = await obtener("/api/account");
-      borradores = cuenta?.tipo === "sesion" ? await obtener("/api/creator/drafts") : [];
-    } catch { borradores = []; }
-    return borradores;
+      const account = await get("/api/account");
+      drafts = account?.tipo === "sesion" ? await get("/api/creator/drafts") : [];
+    } catch { drafts = []; }
+    return drafts;
   }
 
-  const dialogosApi = {};
-  const dialogos = crearDialogosMisSistemas({
-    datos, recargar, cambiar, mover, moverCarpeta, carpeta, hijas, descendientes, nombreCarpeta,
+  const dialogs = createSystemsDialogs({
+    data, reload, change, move, moveFolder, childrenOf, descendantsOf,
   });
-  Object.assign(dialogosApi, dialogos);
-  const { moverDialogo } = dialogos;
+  const { moveDialog } = dialogs;
 
-  let acciones = crearAccionesMisSistemas({
-    datos, proyectos,
-    setProyectos: (p) => { proyectos = p; },
-    recargar, pintar: () => pintar(), elegidos, instaladoEn, consultarBorradores, ir, moverDialogo,
+  const actions = createSystemsActions({
+    data, projects,
+    setProjects: (p) => { projects = p; },
+    reload, render: () => render(), picked, installedIn, fetchDrafts, go, moveDialog,
   });
 
-  const arbolUi = crearArbolMisSistemas({
-    datos, pref, getActual: () => actual, setActual: (id) => { actual = id; }, elegidos, pintar: () => pintar(),
-    hijas, cuantos, soltable, arrastrable, aceptaEnCarpeta, soltarEnCarpeta,
-    dialogos: dialogosApi, carpeta,
+  const treeUi = createSystemsTree({
+    data, pref, getActive: () => active, setActive: (id) => { active = id; }, picked, render: () => render(),
+    childrenOf, countIn, droppable, draggable, acceptsInFolder, dropInFolder,
+    dialogs, folderById,
   });
-  zona.append(arbolUi.arbol);
+  zone.append(treeUi.arbol);
 
-  const barraSeleccion = h("div", { class: "barra-seleccion", hidden: true });
-  function pintarSeleccion() {
-    barraSeleccion.hidden = !elegidos.size;
-    if (!elegidos.size) return;
-    vaciar(barraSeleccion, h("b", { texto: `${elegidos.size} elegido(s)` }),
-      boton("Mover a…", () => moverDialogo([...elegidos]), { clase: "pequeno", icono: "carpeta" }),
-      boton("Archivar", () => acciones.archivar([...elegidos], true), { clase: "pequeno", icono: "lista", titulo: "Ocultarlos de Sistemas sin borrar nada" }),
-      boton("Eliminar…", () => acciones.eliminar([...elegidos]), { clase: "pequeno peligro", icono: "basura" }),
-      boton("Quitar la selección", () => { elegidos.clear(); pintar(); }, { clase: "fantasma pequeno" }));
+  const selectionBar = h("div", { class: "barra-seleccion", hidden: true });
+  function renderSelection() {
+    selectionBar.hidden = !picked.size;
+    if (!picked.size) return;
+    clear(selectionBar, h("b", { text: t("my_systems.view.selected", { count: picked.size }) }),
+      button(t("my_systems.card.move_to"), () => moveDialog([...picked]), { class: "pequeno", icono: "carpeta" }),
+      button(t("my_systems.actions.archive"), () => actions.archivar([...picked], true), { class: "pequeno", icono: "lista", title: t("my_systems.view.archive_tip") }),
+      button(t("my_systems.actions.remove_menu"), () => actions.eliminar([...picked]), { class: "pequeno peligro", icono: "basura" }),
+      button(t("my_systems.view.clear_selection"), () => { picked.clear(); render(); }, { class: "fantasma pequeno" }));
   }
 
-  const { tarjeta: tarjetaFn } = crearTarjetaSistema({
-    getActual: () => actual, filtros, ruta, instaladoEn, elegidos, pintarSeleccion, arrastrable, soltable, idsDe,
-    mover, moverDialogo, accionPrincipal: acciones.accionPrincipal, opcionesSistema: acciones.opcionesSistema,
-    ir, traer: acciones.traer, editarEnEditor: acciones.editarEnEditor, avisar,
+  const { tarjeta: cardFn } = createSystemCard({
+    getActive: () => active, filters, path: folderPath, installedIn, picked, renderSelection, draggable, droppable, idsOf,
+    move, moveDialog, mainAction: actions.accionPrincipal, systemMenu: actions.opcionesSistema,
+    go, fetchFromWeb: actions.traer, openInEditor: actions.editarEnEditor, notify,
   });
 
-  const pasa = (s) => (!filtros.familia || s.familia === filtros.familia)
-    && (!filtros.archivo
-      || (filtros.archivo === "archivados" && s.archivado)
-      || (filtros.archivo === "taller" && !s.archivado && s.estado !== "papelera")
-      || (["local", "web", "papelera"].includes(filtros.archivo) && s.estado === filtros.archivo))
-    && (!filtros.texto || `${s.titulo} ${sinTildes(s.titulo)} ${s.id} ${s.descripcion}`.toLowerCase().includes(filtros.texto));
-  function ordenar(lista) {
-    if (pref.orden === "titulo") return [...lista].sort(porTitulo);
-    if (pref.orden === "estado") return [...lista].sort((a, b) => b.errores.length - a.errores.length || porTitulo(a, b));
-    if (pref.orden === "familia") return [...lista].sort((a, b) => a.familia.localeCompare(b.familia) || porTitulo(a, b));
-    return lista;
+  const matches = (s) => (!filters.familia || s.familia === filters.familia)
+    && (!filters.archivo
+      || (filters.archivo === "archivados" && s.archivado)
+      || (filters.archivo === "taller" && !s.archivado && s.estado !== "papelera")
+      || (["local", "web", "papelera"].includes(filters.archivo) && s.estado === filters.archivo))
+    && (!filters.texto || `${s.titulo} ${stripAccents(s.titulo)} ${s.id} ${s.descripcion}`.toLowerCase().includes(filters.texto));
+  function sortSystems(list) {
+    if (pref.orden === "titulo") return [...list].sort(byTitle);
+    if (pref.orden === "estado") return [...list].sort((a, b) => b.errores.length - a.errores.length || byTitle(a, b));
+    if (pref.orden === "familia") return [...list].sort((a, b) => a.familia.localeCompare(b.familia) || byTitle(a, b));
+    return list;
   }
 
-  const buscar = h("input", { type: "search", class: "sistemas-buscar", placeholder: "Buscar título o id…", "aria-label": "Buscar sistema" });
-  buscar.addEventListener("input", () => { filtros.texto = buscar.value.trim().toLowerCase(); pintar(); });
-  const familia = h("select", { class: "sistemas-sel", "aria-label": "Filtrar por familia" }, h("option", { value: "", texto: "Familias" }),
-    Object.entries(FAMILIAS).map(([v, t]) => h("option", { value: v, texto: t })));
-  familia.addEventListener("change", () => { filtros.familia = familia.value; pintar(); });
-  const orden = h("select", { class: "sistemas-sel", "aria-label": "Ordenar" },
-    [["manual", "Orden: manual"], ["titulo", "Orden: título"], ["estado", "Orden: pendientes"], ["familia", "Orden: familia"]]
-      .map(([v, t]) => h("option", { value: v, selected: v === pref.orden, texto: t })));
-  orden.addEventListener("change", () => { pref.orden = orden.value; guardarPreferencias(pref); pintar(); });
-  const archivo = h("select", { class: "sistemas-sel", "aria-label": "Filtrar por estado" },
-    [["", "Todos"], ["taller", "Visibles"], ["archivados", "Archivados"], ["local", "En este equipo"], ["web", "Solo web"], ["papelera", "Papelera"]].map(([v, t]) => h("option", { value: v, texto: t })));
-  archivo.addEventListener("change", () => { filtros.archivo = archivo.value; pintar(); });
+  const search = h("input", { type: "search", class: "sistemas-buscar", placeholder: t("my_systems.view.search_placeholder"), "aria-label": t("my_systems.view.search_aria") });
+  search.addEventListener("input", () => { filters.texto = search.value.trim().toLowerCase(); render(); });
+  const familySelect = h("select", { class: "sistemas-sel", "aria-label": t("my_systems.view.family_aria") }, h("option", { value: "", text: t("my_systems.view.families") }),
+    Object.entries(FAMILIAS).map(([v, label]) => h("option", { value: v, text: label })));
+  familySelect.addEventListener("change", () => { filters.familia = familySelect.value; render(); });
+  const sortSelect = h("select", { class: "sistemas-sel", "aria-label": t("projects.sort_aria") },
+    [["manual", "projects.sort.manual"], ["titulo", "my_systems.view.sort.title"], ["estado", "my_systems.view.sort.pending"], ["familia", "my_systems.view.sort.family"]]
+      .map(([v, key]) => h("option", { value: v, selected: v === pref.orden, text: t(key) })));
+  sortSelect.addEventListener("change", () => { pref.orden = sortSelect.value; savePrefs(pref); render(); });
+  const stateSelect = h("select", { class: "sistemas-sel", "aria-label": t("projects.filter_aria") },
+    [["", "projects.filter.all"], ["taller", "my_systems.view.state.visible"], ["archivados", "my_systems.view.state.archived"], ["local", "my_systems.view.state.device"], ["web", "my_systems.view.state.web"], ["papelera", "my_systems.trash"]].map(([v, key]) => h("option", { value: v, text: t(key) })));
+  stateSelect.addEventListener("change", () => { filters.archivo = stateSelect.value; render(); });
 
-  const btnMostrarArbol = h("button", {
+  const showTreeBtn = h("button", {
     type: "button",
     class: "boton pequeno arbol-mostrar-btn",
-    title: "Mostrar carpetas",
-    onclick: () => alternarArbol(false),
-  }, icono("carpeta"), h("span", { texto: "Carpetas" }));
+    title: t("my_systems.view.show_tree"),
+    onclick: () => toggleTree(false),
+  }, icon("carpeta"), h("span", { text: t("my_systems.tree.title") }));
 
-  function alternarArbol(colapsar) {
-    pref.arbolColapsado = Boolean(colapsar);
-    guardarPreferencias(pref);
-    zona.classList.toggle("arbol-colapsado", pref.arbolColapsado);
-    btnMostrarArbol.hidden = !pref.arbolColapsado;
+  function toggleTree(collapse) {
+    pref.arbolColapsado = Boolean(collapse);
+    savePrefs(pref);
+    zone.classList.toggle("arbol-colapsado", pref.arbolColapsado);
+    showTreeBtn.hidden = !pref.arbolColapsado;
   }
-  btnMostrarArbol.hidden = !pref.arbolColapsado;
-  arbolUi.bindAlternarArbol(alternarArbol);
+  showTreeBtn.hidden = !pref.arbolColapsado;
+  treeUi.bindAlternarArbol(toggleTree);
 
-  const barraSuperior = h("div", { class: "sistemas-cabecera-compacta" },
-    h("div", { class: "sistemas-barra-izq" }, buscar, familia, archivo, orden),
+  const topBar = h("div", { class: "sistemas-cabecera-compacta" },
+    h("div", { class: "sistemas-barra-izq" }, search, familySelect, stateSelect, sortSelect),
     h("div", { class: "sistemas-barra-der" },
-      boton("Nueva carpeta", () => dialogos.nuevaCarpeta(carpeta(actual) ? actual : null), { clase: "pequeno", icono: "carpeta" }),
-      boton("Crear sistema", () => ir("creador"), { clase: "primario pequeno", icono: "mas" }),
-      btnMostrarArbol));
+      button(t("projects.new_folder"), () => dialogs.newFolder(folderById(active) ? active : null), { class: "pequeno", icono: "carpeta" }),
+      button(t("home.create_system"), () => go("creador"), { class: "primario pequeno", icono: "mas" }),
+      showTreeBtn));
 
-  function pintar() {
-    arbolUi.pintarArbol();
+  function render() {
+    treeUi.pintarArbol();
 
-    if (actual === PAPELERA) {
-      const cuerpo = h("div", { class: "pila" });
-      vaciar(contenido,
+    if (active === TRASH_ID) {
+      const body = h("div", { class: "pila" });
+      clear(content,
         h("div", { class: "fila separada sistemas-subtitulo-fila" },
-          h("h2", {}, icono("basura"), " ", t("my_systems.trash"))),
-        cuerpo);
-      pintarPapelera(cuerpo, recargar).catch((e) => vaciar(cuerpo, h("div", { class: "banda mal", texto: e.message })));
+          h("h2", {}, icon("basura"), " ", t("my_systems.trash"))),
+        body);
+      renderTrash(body, reload).catch((e) => clear(body, h("div", { class: "banda mal", text: e.message })));
       return;
     }
 
-    const filtrando = Boolean(filtros.texto || filtros.familia || filtros.archivo);
-    const enCarpeta = actual === RAIZ ? null : actual;
-    const lista = ordenar(datos.sistemas.filter((s) => pasa(s) && (filtrando || actual === TODOS || (s.carpeta || null) === enCarpeta)));
-    const manual = pref.orden === "manual" && !filtrando && actual !== TODOS;
-    const titulo = actual === TODOS ? "Todos tus sistemas" : actual === RAIZ ? "Sin carpeta" : ruta(actual).join(" / ");
-    const subcarpetas = actual === TODOS || filtrando ? [] : hijas(enCarpeta);
-    const tituloNodo = carpeta(actual)
+    const filtering = Boolean(filters.texto || filters.familia || filters.archivo);
+    const inFolder = active === ROOT_ID ? null : active;
+    const list = sortSystems(data.sistemas.filter((s) => matches(s) && (filtering || active === ALL_ID || (s.carpeta || null) === inFolder)));
+    const manual = pref.orden === "manual" && !filtering && active !== ALL_ID;
+    const title = active === ALL_ID ? t("my_systems.view.all_title") : active === ROOT_ID ? t("projects.folder.none") : folderPath(active).join(" / ");
+    const subfolders = active === ALL_ID || filtering ? [] : childrenOf(inFolder);
+    const titleNode = folderById(active)
       ? h("div", { class: "migas sistemas-titulo-unico" },
-        h("button", { type: "button", class: "enlace", texto: "Sistemas", onclick: () => arbolUi.elegir(TODOS) }),
-        ancestros(actual).map((c, i, todos) => [h("span", { class: "tenue", texto: "/" }), i === todos.length - 1 ? h("b", { texto: c.nombre })
-          : h("button", { type: "button", class: "enlace", texto: c.nombre, onclick: () => arbolUi.elegir(c.id) })]))
-      : h("h2", { texto: titulo });
-    const cuerpo = lista.length || subcarpetas.length ? h("div", { class: "rejilla" },
-      subcarpetas.map((c) => {
-        const t = h("button", { type: "button", class: "tarjeta carpeta-tarjeta", onclick: () => arbolUi.elegir(c.id) },
-          icono("carpeta"), h("span", { class: "nodo-nombre", texto: c.nombre }), h("span", { class: "contador", texto: String(cuantos(c.id)) }));
-        soltable(t, aceptaEnCarpeta(c.id), soltarEnCarpeta(c.id));
-        return t;
+        h("button", { type: "button", class: "enlace", text: t("nav.systems"), onclick: () => treeUi.elegir(ALL_ID) }),
+        ancestorsOf(active).map((c, i, all) => [h("span", { class: "tenue", text: "/" }), i === all.length - 1 ? h("b", { text: c.nombre })
+          : h("button", { type: "button", class: "enlace", text: c.nombre, onclick: () => treeUi.elegir(c.id) })]))
+      : h("h2", { text: title });
+    const body = list.length || subfolders.length ? h("div", { class: "rejilla" },
+      subfolders.map((c) => {
+        const folderCard = h("button", { type: "button", class: "tarjeta carpeta-tarjeta", onclick: () => treeUi.elegir(c.id) },
+          icon("carpeta"), h("span", { class: "nodo-nombre", text: c.nombre }), h("span", { class: "contador", text: String(countIn(c.id)) }));
+        droppable(folderCard, acceptsInFolder(c.id), dropInFolder(c.id));
+        return folderCard;
       }),
-      lista.map((s) => tarjetaFn(s, manual)))
-      : (datos.sistemas.length ? h("div", { class: "soltar-aqui sistemas-vacio-lleno", texto: filtrando ? "Ningún sistema coincide con la búsqueda." : "Carpeta vacía: arrastra sistemas aquí o usa «Mover a…»." })
-        : vacio("Aún no tienes sistemas", "Crea tu primer sistema y aparecerá aquí.", boton("Crear sistema", () => ir("creador"), { clase: "primario", icono: "mas" })));
-    if (!lista.length && datos.sistemas.length && !filtrando && actual !== TODOS) soltable(cuerpo, aceptaEnCarpeta(enCarpeta), soltarEnCarpeta(enCarpeta));
-    vaciar(contenido,
+      list.map((s) => cardFn(s, manual)))
+      : (data.sistemas.length ? h("div", { class: "soltar-aqui sistemas-vacio-lleno", text: filtering ? t("my_systems.view.no_match") : t("my_systems.view.empty_folder") })
+        : empty(t("my_systems.view.empty_title"), t("my_systems.view.empty_text"), button(t("home.create_system"), () => go("creador"), { class: "primario", icono: "mas" })));
+    if (!list.length && data.sistemas.length && !filtering && active !== ALL_ID) droppable(body, acceptsInFolder(inFolder), dropInFolder(inFolder));
+    clear(content,
       h("div", { class: "fila separada sistemas-subtitulo-fila" },
-        tituloNodo,
-        h("span", { class: "tenue sistemas-cuenta", texto: filtrando ? `${lista.length} de ${datos.sistemas.length}` : `${lista.length} sistema(s)` })),
-      barraSeleccion,
+        titleNode,
+        h("span", { class: "tenue sistemas-cuenta", text: filtering ? t("my_systems.view.count_of", { shown: list.length, total: data.sistemas.length }) : t("tool.library.count", { count: list.length }) })),
+      selectionBar,
       h("div", { class: "sistemas-scroll" },
-        cuerpo,
-        manual && lista.length > 1 ? h("p", { class: "tenue pista", texto: "Arrastra un sistema sobre otro para ordenarlos, o sobre una carpeta para moverlo." }) : null));
-    pintarSeleccion();
+        body,
+        manual && list.length > 1 ? h("p", { class: "tenue pista", text: t("my_systems.view.drag_hint") }) : null));
+    renderSelection();
   }
 
-  pintar();
-  return h("div", { class: "sistemas-vista" }, barraSuperior, zona);
+  render();
+  return h("div", { class: "sistemas-vista" }, topBar, zone);
 }
