@@ -1,125 +1,129 @@
-// Suscripciones de IA (CLI en el equipo + claves en la web). Vive en Cuenta; salió de Agentes (1.7.2 workspace).
+// AI subscriptions (CLI on the device + keys on the web). Lives in Account; moved out of Agents (1.7.2 workspace).
 
-import { obtener, enviar } from "../api.js";
-import { h, vaciar, boton, insignia, avisar, dialogo } from "../ui.js";
+import { get, post } from "../api.js";
+import { h, clear, button, badge, notify, dialog } from "../ui.js";
+import { t } from "../i18n/index.js";
 
-function abrirUrl(url) {
+function openUrl(url) {
   if (url) window.open(url, "_blank", "noopener,noreferrer");
 }
 
-async function iniciarSesionCli(s) {
-  let estado;
+async function startCliLogin(s) {
+  let state;
   try {
-    estado = await enviar("/api/ai/subscriptions/start", { proveedor: s.proveedor });
+    state = await post("/api/ai/subscriptions/start", { proveedor: s.proveedor });
   } catch (e) {
-    avisar(e?.message || `No se pudo iniciar sesión en ${s.nombre}`, "mal");
+    notify(e?.message || t("ai.login_failed", { name: s.nombre }), "mal");
     return;
   }
-  const contenedor = h("div", { class: "pila" });
-  let vivo = true;
-  let temporizador = null;
+  const box = h("div", { class: "pila" });
+  let alive = true;
+  let timer = null;
 
-  function pintar(est) {
-    const nodos = [];
+  function render(est) {
+    const nodes = [];
     if (est.estado === "listo") {
-      nodos.push(h("div", { class: "banda acento", style: "display:block" },
-        h("strong", { texto: "Sesión iniciada. " }), `Ya puedes usar ${s.nombre} donde el kit lo ofrezca.`));
+      nodes.push(h("div", { class: "banda acento", style: "display:block" },
+        h("strong", { text: t("ai.ready") }), t("ai.ready_hint", { name: s.nombre })));
     } else if (est.estado === "error") {
-      nodos.push(h("div", { class: "banda aviso", style: "display:block" },
-        h("strong", { texto: "No se completó el inicio de sesión: " }),
-        est.error || `prueba a ejecutar «${s.iniciar_sesion}» en una terminal.`));
+      nodes.push(h("div", { class: "banda aviso", style: "display:block" },
+        h("strong", { text: t("ai.login_incomplete") }),
+        est.error || t("ai.login_hint_cmd", { cmd: s.iniciar_sesion })));
     } else {
-      nodos.push(h("p", { class: "tenue", texto: est.url
-        ? "Se abrió la página del proveedor en tu navegador. Completa el inicio de sesión allí y vuelve aquí."
-        : `Esperando enlace de inicio de sesión de ${s.nombre}…` }));
+      nodes.push(h("p", { class: "tenue", text: est.url
+        ? t("ai.provider_page")
+        : t("ai.waiting_link", { name: s.nombre }) }));
     }
     if (est.codigo) {
-      nodos.push(h("div", { class: "banda acento fila separada" },
-        h("span", {}, "Código: ", h("strong", { style: "font-size:1.15em;letter-spacing:0.08em", texto: est.codigo })),
-        boton("Copiar código", async () => { await navigator.clipboard.writeText(est.codigo); avisar("Código copiado"); }, { clase: "pequeno" })));
+      nodes.push(h("div", { class: "banda acento fila separada" },
+        h("span", {}, t("ai.code"), h("strong", { style: "font-size:1.15em;letter-spacing:0.08em", text: est.codigo })),
+        button(t("ai.copy_code"), async () => { await navigator.clipboard.writeText(est.codigo); notify(t("ai.code_copied")); }, { class: "pequeno" })));
     }
     if (est.url) {
-      nodos.push(h("div", { class: "acciones" },
-        boton("Abrir página de inicio de sesión", () => abrirUrl(est.url), { clase: "primario pequeno" }),
-        boton("Copiar enlace", async () => { await navigator.clipboard.writeText(est.url); avisar("Enlace copiado"); }, { clase: "pequeno" })));
+      nodes.push(h("div", { class: "acciones" },
+        button(t("ai.open_login"), () => openUrl(est.url), { class: "primario pequeno" }),
+        button(t("ai.copy_link"), async () => { await navigator.clipboard.writeText(est.url); notify(t("ai.link_copied")); }, { class: "pequeno" })));
     }
     if (est.salida?.length) {
-      nodos.push(h("pre", { class: "informe", texto: est.salida.join("\n") }));
+      nodes.push(h("pre", { class: "informe", text: est.salida.join("\n") }));
     }
-    vaciar(contenedor, nodos);
+    clear(box, nodes);
   }
 
-  pintar(estado);
-  if (estado.estado === "listo") avisar(`${s.nombre}: sesión iniciada`, "bien");
+  render(state);
+  if (state.estado === "listo") notify(t("ai.logged_in", { name: s.nombre }), "bien");
 
-  const sondear = async () => {
-    if (!vivo || estado.estado !== "en_curso") return;
+  const poll = async () => {
+    if (!alive || state.estado !== "en_curso") return;
     try {
-      estado = await obtener(`/api/ai/subscriptions/status?id=${encodeURIComponent(estado.id)}`);
-      if (!vivo) return;
-      pintar(estado);
-      if (estado.estado === "listo") {
-        avisar(`${s.nombre}: sesión iniciada`, "bien");
+      state = await get(`/api/ai/subscriptions/status?id=${encodeURIComponent(state.id)}`);
+      if (!alive) return;
+      render(state);
+      if (state.estado === "listo") {
+        notify(t("ai.logged_in", { name: s.nombre }), "bien");
         return;
       }
-      if (estado.estado === "en_curso") temporizador = setTimeout(sondear, 1200);
+      if (state.estado === "en_curso") timer = setTimeout(poll, 1200);
     } catch {
-      if (vivo) temporizador = setTimeout(sondear, 2000);
+      if (alive) timer = setTimeout(poll, 2000);
     }
   };
-  if (estado.estado === "en_curso") temporizador = setTimeout(sondear, 1000);
+  if (state.estado === "en_curso") timer = setTimeout(poll, 1000);
 
-  await dialogo({
-    titulo: `Iniciar sesión en ${s.nombre}`,
-    contenido: contenedor,
-    cancelar: "Cerrar",
-    acciones: s.url_claves ? [{ texto: "Abrir página de claves", clase: "pequeno", accion: () => { abrirUrl(s.url_claves); return false; } }] : [],
+  await dialog({
+    title: t("ai.login_title", { name: s.nombre }),
+    content: box,
+    cancel: t("common.close"),
+    actions: s.url_claves ? [{ text: t("ai.open_keys"), class: "pequeno", action: () => { openUrl(s.url_claves); return false; } }] : [],
   });
-  vivo = false;
-  if (temporizador) clearTimeout(temporizador);
-  if (estado.estado === "en_curso") {
-    enviar("/api/ai/subscriptions/cancel", { id: estado.id }).catch(() => {});
+  alive = false;
+  if (timer) clearTimeout(timer);
+  if (state.estado === "en_curso") {
+    post("/api/ai/subscriptions/cancel", { id: state.id }).catch(() => {});
   }
 }
 
-/** Bloque completo de suscripciones (CLI + web). Null si la API no responde. */
-export async function seccionSuscripciones() {
-  const subs = await obtener("/api/ai/subscriptions").catch(() => null);
+/** Full subscriptions block (CLI + web). Null if the API does not answer. */
+export async function subscriptionsSection() {
+  const subs = await get("/api/ai/subscriptions").catch(() => null);
   if (!subs) return null;
 
-  const tarjetaSuscripcion = (s) => h("div", { class: "tarjeta tarjeta-item" },
-    h("div", { class: "fila separada" }, h("h3", { texto: s.nombre }),
+  const subCard = (s) => h("div", { class: "tarjeta tarjeta-item" },
+    h("div", { class: "fila separada" }, h("h3", { text: s.nombre }),
       h("div", { class: "fila" },
-        insignia(`riesgo ${s.riesgo}`, s.riesgo === "bajo" ? "bien" : "nota"),
-        s.instalada ? insignia("en este equipo", "bien") : insignia("no instalada"))),
-    h("p", { class: "tenue", texto: s.planes }),
+        badge(t("ai.risk", { risk: s.riesgo }), s.riesgo === "bajo" ? "bien" : "nota"),
+        s.instalada ? badge(t("ai.on_device"), "bien") : badge(t("ai.not_installed")))),
+    h("p", { class: "tenue", text: s.planes }),
     h("div", { class: s.riesgo === "bajo" ? "banda acento" : "banda aviso", style: "display:block" },
-      h("strong", { texto: s.riesgo === "bajo" ? "Cómo funciona: " : "Antes de usar tu suscripción: " }), s.aviso),
-    h("p", { class: "tenue", texto: `Comando de sesión: ${s.iniciar_sesion}` }),
+      h("strong", { text: s.riesgo === "bajo" ? t("ai.how") : t("ai.how_warn") }), s.aviso),
+    h("p", { class: "tenue", text: t("ai.session_cmd", { cmd: s.iniciar_sesion }) }),
     h("div", { class: "acciones" },
       s.instalada
-        ? boton("Iniciar sesión", () => iniciarSesionCli(s), { clase: "primario pequeno" })
-        : (s.url_instalar ? boton("Instalar CLI", () => abrirUrl(s.url_instalar), { clase: "primario pequeno" }) : null),
-      s.url_claves ? boton("Abrir clave en la web", () => abrirUrl(s.url_claves), { clase: "pequeno" }) : null,
-      boton("Copiar comando", async () => { await navigator.clipboard.writeText(s.iniciar_sesion.split("  ")[0]); avisar("Copiado"); }, { clase: "pequeno fantasma" })));
+        ? button(t("tool.account.sign_in"), () => startCliLogin(s), { class: "primario pequeno" })
+        : (s.url_instalar ? button(t("ai.install_cli"), () => openUrl(s.url_instalar), { class: "primario pequeno" }) : null),
+      s.url_claves ? button(t("ai.open_key_web"), () => openUrl(s.url_claves), { class: "pequeno" }) : null,
+      button(t("ai.copy_command"), async () => { await navigator.clipboard.writeText(s.iniciar_sesion.split("  ")[0]); notify(t("mcp.copied")); }, { class: "pequeno fantasma" })));
 
-  const tarjetaWeb = (w) => h("div", { class: "tarjeta tarjeta-item" },
-    h("div", { class: "fila separada" }, h("h3", { texto: w.nombre }),
-      insignia(`riesgo ${w.riesgo}`, w.riesgo === "bajo" ? "bien" : "nota")),
-    h("p", { class: "tenue", texto: w.planes }),
+  const webCard = (w) => h("div", { class: "tarjeta tarjeta-item" },
+    h("div", { class: "fila separada" }, h("h3", { text: w.nombre }),
+      badge(t("ai.risk", { risk: w.riesgo }), w.riesgo === "bajo" ? "bien" : "nota")),
+    h("p", { class: "tenue", text: w.planes }),
     h("div", { class: w.riesgo === "bajo" ? "banda acento" : "banda aviso", style: "display:block" },
-      h("strong", { texto: "Cómo funciona: " }), w.aviso),
+      h("strong", { text: t("ai.how") }), w.aviso),
     h("div", { class: "acciones" },
-      boton("Abrir clave en la web", () => abrirUrl(w.url_claves), { clase: "primario pequeno" }),
-      subs.url_cuenta_ia ? boton("Pegar en mi cuenta", () => abrirUrl(subs.url_cuenta_ia), { clase: "pequeno" }) : null));
+      button(t("ai.open_key_web"), () => openUrl(w.url_claves), { class: "primario pequeno" }),
+      subs.url_cuenta_ia ? button(t("ai.paste_account"), () => openUrl(subs.url_cuenta_ia), { class: "pequeno" }) : null));
 
   return h("div", { class: "pila seccion" },
-    h("h2", { texto: "Tus suscripciones de IA" }),
-    h("p", { class: "tenue", texto: "CLI en este equipo o clave en la cuenta web. Los agentes locales se conectan en Agentes." }),
-    h("div", { class: "rejilla" }, subs.disponibles.map(tarjetaSuscripcion)),
-    subs.web?.length ? h("h3", { texto: "Planes y suscripciones por clave en la web" }) : null,
-    subs.web?.length ? h("div", { class: "rejilla" }, subs.web.map(tarjetaWeb)) : null,
+    h("h2", { text: t("ai.title") }),
+    h("p", { class: "tenue", text: t("ai.intro") }),
+    h("div", { class: "rejilla" }, subs.disponibles.map(subCard)),
+    subs.web?.length ? h("h3", { text: t("ai.web_title") }) : null,
+    subs.web?.length ? h("div", { class: "rejilla" }, subs.web.map(webCard)) : null,
     ...(subs.no_permitidas || []).map((n) => h("div", { class: "banda aviso", style: "display:block" },
-      h("strong", { texto: `${n.nombre}: no disponible. ` }), n.motivo)),
-    h("p", { class: "tenue", texto: `Términos revisados el ${subs.revisado}.` }));
+      h("strong", { text: t("ai.unavailable", { name: n.nombre }) }), n.motivo)),
+    h("p", { class: "tenue", text: t("ai.reviewed", { date: subs.revisado }) }));
 }
+
+// Spanish aliases (1.x compatibility): still imported by unmigrated views.
+export { subscriptionsSection as seccionSuscripciones };

@@ -1,138 +1,142 @@
-// Explorador de carpetas servido por el panel (el navegador no puede leer rutas del equipo por sí mismo).
+// Folder explorer served by the panel (the browser cannot read device paths on its own).
 
-import { obtener, enviar, nombreDe } from "./api.js";
-import { h, vaciar, dialogo, insignia, cargando, avisar, icono, elegirVarios } from "./ui.js";
+import { get, post, baseName } from "./api.js";
+import { h, clear, dialog, badge, loading, notify, icon, pickMany } from "./ui.js";
+import { t } from "./i18n/index.js";
 
-function botonIcono(nombre, titulo, accion) {
-  return h("button", { type: "button", class: "boton pequeno", title: titulo, "aria-label": titulo, onclick: accion }, icono(nombre));
+function iconButton(name, title, action) {
+  return h("button", { type: "button", class: "boton pequeno", title: title, "aria-label": title, onclick: action }, icon(name));
 }
 
-// Segmentos clicables de la ruta; en Windows el primero es la unidad («C:\»).
-function migas(ruta, abrir) {
-  const sep = ruta.includes("\\") ? "\\" : "/";
-  const partes = ruta.split(sep).filter(Boolean);
-  const raiz = sep === "/" ? "/" : partes.shift() + "\\";
-  const nodos = [h("button", { type: "button", class: "miga", onclick: () => abrir(raiz) }, sep === "/" ? "/" : raiz)];
-  let acumulada = raiz;
-  partes.forEach((p, i) => {
-    acumulada += (i === 0 || acumulada.endsWith(sep) ? "" : sep) + p;
-    const destino = acumulada;
-    if (i > 0 || sep !== "/") nodos.push(h("span", { class: "miga-sep", "aria-hidden": "true" }, "›"));
-    const ultima = i === partes.length - 1;
-    nodos.push(h("button", { type: "button", class: "miga" + (ultima ? " actual" : ""), "aria-current": ultima ? "location" : null,
-      onclick: ultima ? null : () => abrir(destino) }, p));
+// Clickable path segments; on Windows the first one is the drive ("C:\").
+function breadcrumbs(path, open) {
+  const sep = path.includes("\\") ? "\\" : "/";
+  const parts = path.split(sep).filter(Boolean);
+  const root = sep === "/" ? "/" : parts.shift() + "\\";
+  const nodes = [h("button", { type: "button", class: "miga", onclick: () => open(root) }, sep === "/" ? "/" : root)];
+  let accumulated = root;
+  parts.forEach((p, i) => {
+    accumulated += (i === 0 || accumulated.endsWith(sep) ? "" : sep) + p;
+    const destination = accumulated;
+    if (i > 0 || sep !== "/") nodes.push(h("span", { class: "miga-sep", "aria-hidden": "true" }, "\u203A"));
+    const last = i === parts.length - 1;
+    nodes.push(h("button", { type: "button", class: "miga" + (last ? " actual" : ""), "aria-current": last ? "location" : null,
+      onclick: last ? null : () => open(destination) }, p));
   });
-  return nodos;
+  return nodes;
 }
 
-// Abre el explorador y resuelve con la ruta elegida (o null).
-export function elegirCarpeta({ titulo = "Elige la carpeta del proyecto", si = "Usar esta carpeta", inicial } = {}) {
-  let actual = null;
-  const barraMigas = h("nav", { class: "migas-ruta", "aria-label": "Ruta actual" });
-  const subir = botonIcono("arriba", "Subir a la carpeta superior", () => actual?.padre && abrir(actual.padre));
-  const casa = botonIcono("inicio", "Ir a mi carpeta personal", () => actual && abrir(actual.inicio));
-  const lista = h("ul", { class: "explorador-lista", role: "list" });
-  const resumen = h("div", { class: "explorador-resumen" });
-  const escribir = h("input", { type: "text", class: "explorador-escribir", placeholder: "/ruta/a/tu/proyecto", "aria-label": "Ruta de la carpeta", hidden: true });
-  const filtro = h("input", { type: "search", class: "explorador-filtro", placeholder: "Filtrar…", "aria-label": "Filtrar carpetas" });
-  const editar = botonIcono("editar", "Escribir la ruta a mano", () => editando(escribir.hidden));
+// Opens the explorer and resolves with the chosen path (or null).
+export function pickFolder({ title = t("explorer.title"), yes = t("explorer.use_this"), initial } = {}) {
+  let current = null;
+  const crumbsBar = h("nav", { class: "migas-ruta", "aria-label": t("explorer.path_aria") });
+  const upBtn = iconButton("arriba", t("explorer.up"), () => current?.padre && open(current.padre));
+  const homeBtn = iconButton("inicio", t("explorer.home"), () => current && open(current.inicio));
+  const list = h("ul", { class: "explorador-lista", role: "list" });
+  const summary = h("div", { class: "explorador-resumen" });
+  const manualPath = h("input", { type: "text", class: "explorador-escribir", placeholder: "/ruta/a/tu/proyecto", "aria-label": t("explorer.path_label"), hidden: true });
+  const filter = h("input", { type: "search", class: "explorador-filtro", placeholder: t("explorer.filter_placeholder"), "aria-label": t("explorer.filter_aria") });
+  const editBtn = iconButton("editar", t("explorer.edit_path"), () => setEditing(manualPath.hidden));
 
-  function editando(si) {
-    escribir.hidden = !si;
-    barraMigas.hidden = si;
-    editar.setAttribute("aria-pressed", String(si));
-    if (si) { escribir.value = actual?.ruta || ""; escribir.focus(); escribir.select(); }
+  function setEditing(yes) {
+    manualPath.hidden = !yes;
+    crumbsBar.hidden = yes;
+    editBtn.setAttribute("aria-pressed", String(yes));
+    if (yes) { manualPath.value = current?.ruta || ""; manualPath.focus(); manualPath.select(); }
   }
 
-  function pintarLista() {
-    const t = filtro.value.trim().toLowerCase();
-    const visibles = actual.carpetas.filter((c) => !t || c.nombre.toLowerCase().includes(t));
-    if (!visibles.length) {
-      vaciar(lista, h("li", { class: "explorador-vacio" }, actual.carpetas.length ? "Ninguna carpeta coincide con el filtro." : "Esta carpeta no tiene subcarpetas."));
+  function renderList() {
+    const q = filter.value.trim().toLowerCase();
+    const visible = current.carpetas.filter((c) => !q || c.nombre.toLowerCase().includes(q));
+    if (!visible.length) {
+      clear(list, h("li", { class: "explorador-vacio" }, current.carpetas.length ? t("explorer.no_match") : t("explorer.no_subfolders")));
       return;
     }
-    vaciar(lista, visibles.map((c) => h("li", {},
-      h("button", { type: "button", class: "explorador-fila", title: c.ruta, onclick: () => abrir(c.ruta) },
-        icono("carpeta"), h("span", { class: "explorador-nombre", texto: c.nombre }),
-        c.uxyngraphar ? insignia("uxyngraphar", "acento") : null, c.repo ? insignia("git", "bien") : null,
-        h("span", { class: "explorador-chevron" }, icono("siguiente"))))));
+    clear(list, visible.map((c) => h("li", {},
+      h("button", { type: "button", class: "explorador-fila", title: c.ruta, onclick: () => open(c.ruta) },
+        icon("carpeta"), h("span", { class: "explorador-nombre", text: c.nombre }),
+        c.uxyngraphar ? badge("uxyngraphar", "acento") : null, c.repo ? badge("git", "bien") : null,
+        h("span", { class: "explorador-chevron" }, icon("siguiente"))))));
   }
 
-  async function abrir(destino) {
-    vaciar(lista, h("li", { class: "explorador-vacio" }, cargando()));
+  async function open(destination) {
+    clear(list, h("li", { class: "explorador-vacio" }, loading()));
     try {
-      actual = await obtener("/api/projects/folders", destino ? { ruta: destino } : {});
+      current = await get("/api/projects/folders", destination ? { ruta: destination } : {});
     } catch (e) {
-      avisar(e.message, "mal");
-      if (!actual) vaciar(lista);
-      else pintarLista();
+      notify(e.message, "mal");
+      if (!current) clear(list);
+      else renderList();
       return;
     }
-    editando(false);
-    filtro.value = "";
-    subir.disabled = !actual.padre;
-    casa.disabled = actual.ruta === actual.inicio;
-    vaciar(barraMigas, migas(actual.ruta, abrir));
-    barraMigas.scrollLeft = barraMigas.scrollWidth;
-    const nombre = actual.ruta.split(/[\\/]/).filter(Boolean).pop() || actual.ruta;
-    vaciar(resumen, icono("carpeta"), h("div", { class: "espacio" },
-      h("div", {}, "Se añadirá ", h("b", { texto: nombre })),
-      h("div", { class: "tenue", texto: actual.repo
-        ? "Es un repositorio git: se añadirá como proyecto."
-        : "No es un repositorio git: buscaré los proyectos que contenga." })),
-    actual.repo ? insignia("git", "bien") : null);
-    pintarLista();
+    setEditing(false);
+    filter.value = "";
+    upBtn.disabled = !current.padre;
+    homeBtn.disabled = current.ruta === current.inicio;
+    clear(crumbsBar, breadcrumbs(current.ruta, open));
+    crumbsBar.scrollLeft = crumbsBar.scrollWidth;
+    const name = current.ruta.split(/[\\/]/).filter(Boolean).pop() || current.ruta;
+    clear(summary, icon("carpeta"), h("div", { class: "espacio" },
+      h("div", {}, t("explorer.will_add"), h("b", { text: name })),
+      h("div", { class: "tenue", text: current.repo
+        ? t("explorer.repo_note")
+        : t("explorer.scan_note") })),
+    current.repo ? badge("git", "bien") : null);
+    renderList();
   }
 
-  escribir.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && escribir.value.trim()) { e.preventDefault(); abrir(escribir.value.trim()); }
-    if (e.key === "Escape") { e.preventDefault(); editando(false); editar.focus(); }
+  manualPath.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && manualPath.value.trim()) { e.preventDefault(); open(manualPath.value.trim()); }
+    if (e.key === "Escape") { e.preventDefault(); setEditing(false); editBtn.focus(); }
   });
-  filtro.addEventListener("input", () => actual && pintarLista());
-  filtro.addEventListener("keydown", (e) => {
+  filter.addEventListener("input", () => current && renderList());
+  filter.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    lista.querySelector(".explorador-fila")?.click();
+    list.querySelector(".explorador-fila")?.click();
   });
 
-  const contenido = h("div", { class: "pila explorador" },
-    h("div", { class: "explorador-barra" }, subir, casa, barraMigas, escribir, editar, filtro),
-    lista,
-    resumen);
-  abrir(inicial);
-  return dialogo({ titulo, contenido, acciones: [{ texto: si, clase: "primario", accion: () => {
-    const escrita = escribir.value.trim();
-    return (!escribir.hidden && escrita && escrita !== actual?.ruta ? escrita : actual?.ruta) || false;
+  const content = h("div", { class: "pila explorador" },
+    h("div", { class: "explorador-barra" }, upBtn, homeBtn, crumbsBar, manualPath, editBtn, filter),
+    list,
+    summary);
+  open(initial);
+  return dialog({ title: title, content: content, actions: [{ text: yes, class: "primario", action: () => {
+    const typed = manualPath.value.trim();
+    return (!manualPath.hidden && typed && typed !== current?.ruta ? typed : current?.ruta) || false;
   } }] });
 }
 
-// Flujo completo «añadir proyectos»: elegir carpeta; si no es un repo, ofrecer los repos que contiene.
-export async function agregarProyectos() {
-  const carpeta = await elegirCarpeta({ titulo: "Añadir un proyecto", si: "Añadir esta carpeta" });
-  if (!carpeta) return [];
-  const info = await obtener("/api/projects/folders", { ruta: carpeta });
+// Full "add projects" flow: pick a folder; if it is not a repo, offer the repos it contains.
+export async function addProjects() {
+  const folder = await pickFolder({ title: t("explorer.add_title"), yes: t("explorer.add_this") });
+  if (!folder) return [];
+  const info = await get("/api/projects/folders", { ruta: folder });
   if (info.repo) {
-    const hechas = await enviar("/api/projects/add", { rutas: [info.ruta] });
-    avisar("Proyecto añadido");
-    return hechas;
+    const added = await post("/api/projects/add", { rutas: [info.ruta] });
+    notify(t("explorer.added"));
+    return added;
   }
-  const hallados = await obtener("/api/projects/scan", { ruta: carpeta });
-  const nuevos = hallados.filter((p) => !p.registrado);
-  if (!nuevos.length) {
-    const r = await dialogo({ titulo: "No encontré proyectos ahí", contenido: h("p", { texto: hallados.length
-      ? "Todos los proyectos de esa carpeta ya están en tu lista." : "Esa carpeta no es un repositorio git ni contiene ninguno. ¿La añado de todas formas?" }),
-      acciones: hallados.length ? [] : [{ texto: "Añadirla igualmente", clase: "primario" }], cancelar: hallados.length ? "Entendido" : "Cancelar" });
+  const found = await get("/api/projects/scan", { ruta: folder });
+  const fresh = found.filter((p) => !p.registrado);
+  if (!fresh.length) {
+    const r = await dialog({ title: t("explorer.none_found_title"), content: h("p", { text: found.length
+      ? t("explorer.all_listed") : t("explorer.not_repo") }),
+      actions: found.length ? [] : [{ text: t("explorer.add_anyway"), class: "primario" }], cancel: found.length ? t("remove.ok") : t("common.cancel") });
     if (!r) return [];
-    // una carpeta que no es repositorio ni tiene uxyngraphar: el servidor pide confirmarla con su nombre
-    return enviar("/api/projects/add", { rutas: [info.ruta], confirmar: nombreDe(info.ruta) });
+    // a folder that is neither a repository nor has uxyngraphar: the server asks to confirm it with its name
+    return post("/api/projects/add", { rutas: [info.ruta], confirmar: baseName(info.ruta) });
   }
-  const opciones = nuevos.map((p) => ({ valor: p.ruta, titulo: p.nombre, detalle: p.ruta + (p.uxyngraphar ? " · ya usa uxyngraphar" : "") }));
-  const eleccion = elegirVarios(opciones, opciones.map((o) => o.valor));
-  const rutas = await dialogo({ titulo: `Encontré ${nuevos.length} proyecto(s)`, contenido: h("div", { class: "pila" },
-    h("p", { texto: "Marca los que quieres gestionar desde el panel." }), eleccion.nodo),
-    acciones: [{ texto: "Añadir seleccionados", clase: "primario", accion: () => eleccion.valores() }] });
-  if (!rutas || !rutas.length) return [];
-  const hechas = await enviar("/api/projects/add", { rutas });
-  avisar(`${hechas.length} proyecto(s) añadido(s)`);
-  return hechas;
+  const options = fresh.map((p) => ({ value: p.ruta, title: p.nombre, detail: p.ruta + (p.uxyngraphar ? t("explorer.already_uxyn") : "") }));
+  const selection = pickMany(options, options.map((o) => o.value));
+  const paths = await dialog({ title: t("explorer.found_count", { count: fresh.length }), content: h("div", { class: "pila" },
+    h("p", { text: t("explorer.pick_text") }), selection.node),
+    actions: [{ text: t("explorer.add_selected"), class: "primario", action: () => selection.values() }] });
+  if (!paths || !paths.length) return [];
+  const added = await post("/api/projects/add", { rutas: paths });
+  notify(t("explorer.added_count", { count: added.length }));
+  return added;
 }
+
+// Spanish aliases (1.x compatibility): still imported by unmigrated views.
+export { pickFolder as elegirCarpeta, addProjects as agregarProyectos };

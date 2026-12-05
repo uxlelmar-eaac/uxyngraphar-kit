@@ -1,4 +1,4 @@
-// Zip sin comprimir (método 0) en el navegador, para «Descargar .zip» del taller.
+// Uncompressed zip (method 0) in the browser, for the workshop's "Download .zip".
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -19,7 +19,7 @@ function crc32(data) {
 const encoder = new TextEncoder();
 
 /** @param {{ path: string, data: Uint8Array }[]} files */
-export function construirZip(files) {
+export function buildZip(files) {
   const parts = [];
   const central = [];
   let offset = 0;
@@ -66,13 +66,16 @@ export function construirZip(files) {
   return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
 }
 
-export function descargarBlob(blob, nombre) {
+export function downloadBlob(blob, name) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = nombre;
+  a.download = name;
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// Spanish aliases (1.x compatibility): still imported by unmigrated views.
+export { buildZip as construirZip, downloadBlob as descargarBlob };

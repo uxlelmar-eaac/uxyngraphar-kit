@@ -28,9 +28,9 @@ def lista_js(nombre: str) -> list[str]:
 class TestCapas(unittest.TestCase):
     def test_listas_iguales_al_protocolo(self):
         base = esp.base
-        self.assertEqual(set(lista_js("NUCLEO")), {*base.NUCLEO, base.INTEGRIDAD})
-        self.assertEqual(set(lista_js("PIEZAS")), set(base.PIEZAS.values()))
-        self.assertIn(f'export const COMUN = "{esp.DESTINO_COMUN}"', ESTRUCTURA.read_text(encoding="utf-8"))
+        self.assertEqual(set(lista_js("CORE_FILES")), {*base.NUCLEO, base.INTEGRIDAD})
+        self.assertEqual(set(lista_js("PIECES")), set(base.PIEZAS.values()))
+        self.assertIn(f'export const COMMON_SCRIPTS = "{esp.DESTINO_COMUN}"', ESTRUCTURA.read_text(encoding="utf-8"))
 
     @unittest.skipUnless(shutil.which("node"), "sin node")
     def test_capa_de_cada_ruta(self):
