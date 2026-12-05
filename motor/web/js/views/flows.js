@@ -1,3 +1,3 @@
-// Flujos guardados: fachada de la vista Master-Detail.
+// Saved flows: facade of the Master-Detail view.
 
 export { vista } from "./flows.view.js";

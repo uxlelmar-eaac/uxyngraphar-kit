@@ -1,87 +1,89 @@
-// Diálogos para aplicar un flujo a proyectos y crear uno desde un proyecto.
+// Dialogs to apply a flow to projects and create one from a project.
 
-import { obtener, enviar, nombreDe } from "../api.js";
-import { h, vaciar, boton, insignia, avisar, dialogo } from "../ui.js";
-import { diagrama, MODOS } from "../flow.js";
-import { sistemasTexto, proyectosTexto } from "./flows.preferences.js";
+import { get, post, baseName } from "../api.js";
+import { h, clear, button, badge, notify, dialog } from "../ui.js";
+import { diagram, MODOS } from "../flow.js";
+import { sistemasTexto as systemsText, proyectosTexto as projectsText } from "./flows.preferences.js";
+import { t } from "../i18n/index.js";
 
+// `aplicar`: legacy Spanish name still used inside the flows family context.
 export async function aplicar(g, titulos) {
-  const lista = (await obtener("/api/projects")).filter((p) => p.existe);
-  if (!lista.length) return avisar("Primero añade algún proyecto en «Proyectos».", "mal");
-  const marcados = new Set();
-  const nuevoModo = MODOS[g.flujo?.modo]?.titulo || g.flujo?.modo;
-  const filtro = h("input", { type: "search", placeholder: "Buscar proyecto…", "aria-label": "Buscar proyecto" });
-  const filas = h("ul", { class: "lista desplazable lista-aplicar" });
-  const resumenSeleccion = h("div", { class: "banda acento resumen-aplicar", role: "status" });
-  const faltan = (p) => g.sistemas.filter((id) => !(p.sistemas || []).includes(id));
+  const list = (await get("/api/projects")).filter((p) => p.existe);
+  if (!list.length) return notify(t("flows.apply.no_projects"), "mal");
+  const marked = new Set();
+  const newMode = MODOS[g.flujo?.modo]?.titulo || g.flujo?.modo;
+  const filter = h("input", { type: "search", placeholder: t("flows.apply.search"), "aria-label": t("projects.search_aria") });
+  const rows = h("ul", { class: "lista desplazable lista-aplicar" });
+  const selectionSummary = h("div", { class: "banda acento resumen-aplicar", role: "status" });
+  const missing = (p) => g.sistemas.filter((id) => !(p.sistemas || []).includes(id));
 
-  const pintarResumen = () => {
-    const elegidos = lista.filter((p) => marcados.has(p.ruta));
-    const instalar = elegidos.reduce((n, p) => n + faltan(p).length, 0);
-    resumenSeleccion.textContent = elegidos.length
-      ? `${proyectosTexto(elegidos.length)} marcado${elegidos.length === 1 ? "" : "s"}. Se instalarán ${instalar} sistema${instalar === 1 ? "" : "s"} en total y el agente pasará a «${nuevoModo}».`
-      : "Marca los proyectos donde quieres usar este flujo.";
+  const renderSummary = () => {
+    const chosen = list.filter((p) => marked.has(p.ruta));
+    const install = chosen.reduce((n, p) => n + missing(p).length, 0);
+    selectionSummary.textContent = chosen.length
+      ? t("flows.apply.marked", { count: projectsText(chosen.length), systems: install, mode: newMode })
+      : t("flows.apply.pick_hint");
   };
-  const pintar = () => {
-    const t = filtro.value.trim().toLowerCase();
-    vaciar(filas, lista.filter((p) => !t || `${p.nombre} ${p.grupo}`.toLowerCase().includes(t)).map((p) => {
-      const nuevos = faltan(p);
-      const cambiaModo = p.modo !== (g.flujo?.modo || "manual");
+  const render = () => {
+    const q = filter.value.trim().toLowerCase();
+    clear(rows, list.filter((p) => !q || `${p.nombre} ${p.grupo}`.toLowerCase().includes(q)).map((p) => {
+      const fresh = missing(p);
+      const changesMode = p.modo !== (g.flujo?.modo || "manual");
       return h("li", {}, h("label", { class: "casilla", style: "flex:1" },
-        h("input", { type: "checkbox", checked: marcados.has(p.ruta), onchange: (e) => { e.target.checked ? marcados.add(p.ruta) : marcados.delete(p.ruta); pintarResumen(); } }),
-        h("span", { class: "espacio" }, h("b", { texto: p.nombre }), h("div", { class: "tenue", texto: `${p.grupo} · ${sistemasTexto((p.sistemas || []).length)} · ahora: ${MODOS[p.modo]?.titulo || "sin flujo"}` }))),
+        h("input", { type: "checkbox", checked: marked.has(p.ruta), onchange: (e) => { e.target.checked ? marked.add(p.ruta) : marked.delete(p.ruta); renderSummary(); } }),
+        h("span", { class: "espacio" }, h("b", { text: p.nombre }), h("div", { class: "tenue", text: `${p.grupo} \u00B7 ${systemsText((p.sistemas || []).length)} \u00B7 ${t("flows.apply.now", { mode: MODOS[p.modo]?.titulo || t("flows.apply.no_flow") })}` }))),
         h("span", { class: "fila", style: "gap:6px;justify-content:flex-end" },
-          nuevos.length ? insignia(`+${nuevos.length} por instalar`, "aviso") : insignia("tiene todos", "bien"),
-          cambiaModo ? insignia("cambia la forma", "acento") : null));
+          fresh.length ? badge(t("flows.apply.to_install", { count: fresh.length }), "aviso") : badge(t("flows.apply.has_all"), "bien"),
+          changesMode ? badge(t("flows.apply.changes_shape"), "acento") : null));
     }));
   };
-  const todos = (si) => { lista.forEach((p) => si ? marcados.add(p.ruta) : marcados.delete(p.ruta)); pintar(); pintarResumen(); };
-  filtro.addEventListener("input", pintar);
-  pintar();
-  pintarResumen();
+  const markAll = (yes) => { list.forEach((p) => yes ? marked.add(p.ruta) : marked.delete(p.ruta)); render(); renderSummary(); };
+  filter.addEventListener("input", render);
+  render();
+  renderSummary();
 
-  const repos = await dialogo({ titulo: `Aplicar «${g.nombre}»`, contenido: h("div", { class: "pila" },
-    diagrama(g.flujo, titulos),
-    h("p", { class: "tenue", texto: "En cada proyecto se instalan los sistemas que falten y se cambia la forma de trabajar. Los sistemas que ya tenga no se tocan." }),
-    h("div", { class: "fila" }, h("div", { class: "espacio" }, filtro),
-      h("button", { type: "button", class: "boton pequeno", onclick: () => todos(true) }, "Marcar todos"),
-      h("button", { type: "button", class: "boton pequeno fantasma", onclick: () => todos(false) }, "Ninguno")),
-    filas, resumenSeleccion),
-    acciones: [{ texto: "Aplicar", clase: "primario", accion: () => marcados.size ? [...marcados] : (avisar("Marca al menos un proyecto", "mal"), false) }] });
+  const repos = await dialog({ title: t("flows.apply.title", { name: g.nombre }), content: h("div", { class: "pila" },
+    diagram(g.flujo, titulos),
+    h("p", { class: "tenue", text: t("flows.apply.text") }),
+    h("div", { class: "fila" }, h("div", { class: "espacio" }, filter),
+      h("button", { type: "button", class: "boton pequeno", onclick: () => markAll(true) }, t("flows.apply.mark_all")),
+      h("button", { type: "button", class: "boton pequeno fantasma", onclick: () => markAll(false) }, t("flows.apply.none"))),
+    rows, selectionSummary),
+    actions: [{ text: t("flows.apply.confirm"), class: "primario", action: () => marked.size ? [...marked] : (notify(t("flows.apply.pick_one"), "mal"), false) }] });
   if (!repos) return;
-  const resultados = await enviar("/api/flows/apply", { id: g.id, repos });
-  const fallos = resultados.filter((r) => r.error);
-  await dialogo({ titulo: fallos.length ? "Aplicado con algunos problemas" : "Flujo aplicado", cancelar: "Cerrar",
-    contenido: h("div", { class: "pila" },
-      h("div", { class: `banda ${fallos.length ? "aviso" : "bien"}`, texto: fallos.length
-        ? `Listo en ${resultados.length - fallos.length} de ${resultados.length}. Revisa los que muestran un problema.`
-        : `Listo en ${proyectosTexto(resultados.length)}.` }),
-      h("ul", { class: "lista" }, resultados.map((r) => h("li", {}, h("b", { class: "espacio", texto: nombreDe(r.ruta) }),
-        r.error ? h("span", { class: "insignia mal", texto: r.error }) : insignia(r.instalados.length ? `${sistemasTexto(r.instalados.length)} instalado${r.instalados.length === 1 ? "" : "s"}` : "listo", "bien"))))) });
+  const results = await post("/api/flows/apply", { id: g.id, repos });
+  const failures = results.filter((r) => r.error);
+  await dialog({ title: failures.length ? t("flows.apply.applied_problems") : t("flows.apply.applied"), cancel: t("common.close"),
+    content: h("div", { class: "pila" },
+      h("div", { class: `banda ${failures.length ? "aviso" : "bien"}`, text: failures.length
+        ? t("flows.apply.partial", { done: results.length - failures.length, total: results.length })
+        : t("flows.apply.done_count", { count: projectsText(results.length) }) }),
+      h("ul", { class: "lista" }, results.map((r) => h("li", {}, h("b", { class: "espacio", text: baseName(r.ruta) }),
+        r.error ? h("span", { class: "insignia mal", text: r.error }) : badge(r.instalados.length ? t("flows.apply.installed_count", { count: systemsText(r.instalados.length) }) : t("flows.apply.ready"), "bien"))))) });
 }
 
-// Crear un flujo copiando los sistemas y la forma de trabajar de un proyecto.
+// Create a flow copying the systems and way of working of a project.
 export async function desdeProyecto() {
-  const lista = (await obtener("/api/projects")).filter((p) => p.existe && (p.sistemas || []).length);
-  if (!lista.length) { avisar("Ningún proyecto tiene sistemas instalados todavía.", "mal"); return null; }
-  let elegido = null;
-  const nombre = h("input", { type: "text", placeholder: "Ej.: Como en mi tienda online", "aria-label": "Nombre del flujo" });
-  const descripcion = h("input", { type: "text", "aria-label": "Descripción" });
-  const grupo = "origen-" + Math.random().toString(36).slice(2);
-  const opciones = h("div", { class: "fichas", role: "radiogroup", "aria-label": "Proyecto de origen" }, lista.map((p) => h("label", { class: "ficha-sistema ficha-radio" },
-    h("input", { type: "radio", name: grupo, onchange: () => { elegido = p; if (!nombre.value.trim()) nombre.value = `Como en ${p.nombre}`; } }),
-    h("span", { class: "ficha-texto" }, h("b", { texto: p.nombre }),
-      h("small", { texto: `${sistemasTexto(p.sistemas.length)} · ${MODOS[p.modo]?.titulo || "sin flujo propio"}` })))));
-  return dialogo({ titulo: "Crear un flujo desde un proyecto", contenido: h("div", { class: "pila" },
-    h("p", { class: "tenue", texto: "Se copian los sistemas instalados y la forma de trabajar del proyecto que elijas." }),
-    opciones,
-    h("label", { class: "campo" }, "Nombre", nombre),
-    h("label", { class: "campo" }, "Descripción (opcional)", descripcion)),
-  acciones: [{ texto: "Crear flujo", clase: "primario", accion: async () => {
-    if (!elegido) { avisar("Elige un proyecto", "mal"); return false; }
-    if (!nombre.value.trim()) { avisar("Ponle un nombre al flujo", "mal"); return false; }
-    const id = await enviar("/api/flows/from-project", { repo: elegido.ruta, nombre: nombre.value.trim(), descripcion: descripcion.value.trim() });
-    avisar("Flujo creado");
+  const list = (await get("/api/projects")).filter((p) => p.existe && (p.sistemas || []).length);
+  if (!list.length) { notify(t("flows.from.no_systems"), "mal"); return null; }
+  let picked = null;
+  const name = h("input", { type: "text", placeholder: t("flows.from.name_placeholder"), "aria-label": t("flows.from.name_aria") });
+  const description = h("input", { type: "text", "aria-label": t("flows.from.desc_aria") });
+  const group = "origen-" + Math.random().toString(36).slice(2);
+  const options = h("div", { class: "fichas", role: "radiogroup", "aria-label": t("flows.from.origin_aria") }, list.map((p) => h("label", { class: "ficha-sistema ficha-radio" },
+    h("input", { type: "radio", name: group, onchange: () => { picked = p; if (!name.value.trim()) name.value = t("flows.from.like", { name: p.nombre }); } }),
+    h("span", { class: "ficha-texto" }, h("b", { text: p.nombre }),
+      h("small", { text: `${systemsText(p.sistemas.length)} \u00B7 ${MODOS[p.modo]?.titulo || t("flows.from.no_own_flow")}` })))));
+  return dialog({ title: t("flows.from.title"), content: h("div", { class: "pila" },
+    h("p", { class: "tenue", text: t("flows.from.text") }),
+    options,
+    h("label", { class: "campo" }, t("flow_tab.name"), name),
+    h("label", { class: "campo" }, t("flow_tab.description"), description)),
+  actions: [{ text: t("flows.from.create"), class: "primario", action: async () => {
+    if (!picked) { notify(t("flows.from.none_picked"), "mal"); return false; }
+    if (!name.value.trim()) { notify(t("flows.from.need_name"), "mal"); return false; }
+    const id = await post("/api/flows/from-project", { repo: picked.ruta, nombre: name.value.trim(), descripcion: description.value.trim() });
+    notify(t("flows.from.created"));
     return id;
   } }] });
 }
