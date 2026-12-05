@@ -80,8 +80,11 @@ class TestPantallaDelTaller(unittest.TestCase):
     def test_sin_bandas_antiguas_y_una_sola_salida(self):
         for viejo in ("franjaOrigen", "carrilCiclo", "plantillaNuevo", "taller-salida-barra"):
             self.assertNotIn(viejo, self.js)
-        for texto in ("Instalar en proyecto", "Descargar .zip", "Guardar en la web", "Publicar"):
+        for texto in ('t("csl.install_project_btn")', 't("csl.download_zip_btn")', 't("csl.save_web")', 't("ce.publish_btn")'):
             self.assertIn(texto, self.js)
+        panel_es = (VISTAS.parents[3] / "locales" / "es" / "panel.json").read_text(encoding="utf-8")
+        for texto in ("Instalar en proyecto", "Descargar .zip", "Guardar en la web", "Publicar"):
+            self.assertIn(texto, panel_es)
 
     def test_abrir_un_archivo_lleva_a_su_paso(self):
         self.assertIn("alPedirSeccion", self.js)

@@ -301,8 +301,8 @@ console.log(JSON.stringify({
             self.assertIn(texto, panel_es)
         taller = "\n".join((WEB / "js" / "views" / n).read_text(encoding="utf-8")
                            for n in ("creator-systems.list.js", "creator-systems.agent.js"))
-        self.assertIn("Traer de la web para editar", taller)
-        self.assertIn("Mostrar archivados", taller)
+        self.assertIn('t("csg.bring_to_edit")', taller)
+        self.assertIn("csl.show_archived", taller)
 
 
 if __name__ == "__main__":

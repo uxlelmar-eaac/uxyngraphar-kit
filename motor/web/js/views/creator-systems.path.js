@@ -1,23 +1,13 @@
-/** creador-sistemas.ruta */
+/** workshop.path - installs the step path, the now banner and the test workbench on the shared state `s`.
+ * The `s.*` members are the creator-systems family state contract (set in creator-systems.js). */
 import { catalogo, obtener, enviar } from "../api.js";
-import { h, vaciar, boton, insignia, icono, avisar, avisarConAccion, dialogo, menu } from "../ui.js";
-import { eliminarSistemas } from "./my-systems.js";
-import { visorBorradorWeb } from "./file-editor.js";
-import { anotar } from "../log.js";
-import {
-  editorSistema, crearSistema,
-  descargarZipSistema, instalarEnProyecto, publicarEnMercado,
-} from "./creator-editor.js";
-import { chatAgente, sincronizarBorrador, panelSugerencias, filtrarPropuestasPendientes } from "./creator.js";
-import { inicioConAgente } from "./creator-home.js";
-import { describirMarcador, leerOrigen, guardarOrigen, moverOrigen, desdePendientes } from "./creator-state.js";
+import { h, clear, button, badge, icon, notify } from "../ui.js";
+import { filtrarPropuestasPendientes } from "./creator.js";
+import { t } from "../i18n/index.js";
+import { PASO, ARCHIVOS_PROPOSITO, ARCHIVOS_REGLAS, PASOS, ROL_ARCHIVO, textoEstadoPaso, insigniasDonde, guardarZonas, resolverPasos } from "./creator-systems.steps.js";
 
-import * as _pre from "./creator-systems.steps.js";
-import { ZONAS, leerZonas, guardarZonas, ROL_ARCHIVO, PASOS, pasoDeArchivo, archivoDeError, resolverPasos } from "./creator-systems.steps.js";
 
 export function instalar_ruta(s) {
-  const { PASO, ARCHIVOS_PROPOSITO, ARCHIVOS_REGLAS, REGLA_PERMISOS, CLAVE, CLAVE_ARCHIVADOS, guardarZonas, textoEstadoPaso, insigniasDonde, leerZonas, PASOS, ROL_ARCHIVO, ZONAS, pasoDeArchivo, archivoDeError, resolverPasos } = { ..._pre, guardarZonas: _pre.guardarZonas };
-  const { } = s;
 
 function aplicar() {
     s.zonas.sistema = true;
@@ -78,7 +68,7 @@ async function dondeEsta(id) {
       const b = (borradores || []).find((x) => x.slug === id);
       web = !!b;
       if (b && (b.version_publicada || b.publicado)) publicado = true;
-    } catch { /* sin sesión */ }
+    } catch { /* no session */ }
     return { enEquipo: local, enProyecto, publicado, enWeb: web };
   }
   s.dondeEsta = dondeEsta;
@@ -89,9 +79,9 @@ async function datosPasos() {
     try { pendientes = await obtener("/api/catalog/pending", { id: s.idAbierto }); } catch { /* sin validador local */ }
     try {
       const todas = (await s.conSesion()) ? await obtener("/api/agent/proposals", { slug: s.idAbierto }) : [];
-      propuestasPendientes = filtrarPropuestasPendientes(todas).length;
+      s.propuestasPendientes = filtrarPropuestasPendientes(todas).length;
     } catch {
-      propuestasPendientes = 0;
+      s.propuestasPendientes = 0;
     }
     return { donde, ...resolverPasos({ pendientes, propuestas: s.propuestasPendientes, enProyecto: donde.enProyecto, publicado: donde.publicado }) };
   }
@@ -111,10 +101,10 @@ async function pedirAUxyn(texto) {
     await s.abrirUxyn();
     s.chatNodo?.ponerModo?.("asistente");
     const area = s.zonaAgente.querySelector("textarea");
-    if (!area) return avisar("Abre uxyn para pedírselo.", "mal");
+    if (!area) return notify(t("csp.open_uxyn_first"), "mal");
     area.value = texto;
     area.dispatchEvent(new Event("input"));
-    const enviarBtn = [...s.zonaAgente.querySelectorAll("button")].find((b) => /^Enviar$/i.test((b.textContent || "").trim()));
+    const enviarBtn = [...s.zonaAgente.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === t("cai.send"));
     if (enviarBtn) enviarBtn.click();
     else area.focus();
   }
@@ -138,8 +128,8 @@ function irAPorRevisar() {
 async function elegirPaso(id, { desdeArchivo = false } = {}) {
     if (!PASO[id]) return;
     const cambia = id !== s.pasoActual;
-    pasoActual = id;
-    if (id === "proposito" && desdeArchivo) editorVisibleEnProposito = true;
+    s.pasoActual = id;
+    if (id === "proposito" && desdeArchivo) s.editorVisibleEnProposito = true;
     try {
       const q = new URLSearchParams({ id: s.idAbierto, paso: id });
       history.replaceState(null, "", `#/creador?${q}`);
@@ -183,42 +173,42 @@ function pintarAhora() {
     const acciones = [];
     if (s.proponiendo) {
       tono = "trabajando";
-      titulo = "uxyn está trabajando";
-      detalle = "Cuando termine, sus cambios aparecen en «Por revisar». Puedes seguir editando mientras tanto.";
+      titulo = t("csp.now_working");
+      detalle = t("csp.now_working_text");
     } else if (s.propuestasPendientes > 0) {
       tono = "revisar";
-      titulo = s.propuestasPendientes === 1 ? "uxyn dejó 1 cambio por revisar" : `uxyn dejó ${s.propuestasPendientes} cambios por revisar`;
-      detalle = "Míralos, corrígelos si hace falta y acéptalos o descártalos. Nada se aplica sin ti.";
-      acciones.push(boton("Revisar cambios", s.irAPorRevisar, { clase: "primario", icono: "check" }));
+      titulo = s.propuestasPendientes === 1 ? t("csp.now_pending_one") : t("csp.now_pending", { count: s.propuestasPendientes });
+      detalle = t("csp.now_pending_text");
+      acciones.push(button(t("cs.cta.revisar_one"), s.irAPorRevisar, { class: "primario", icono: "check" }));
     } else if (recomendado === "entregar") {
       tono = "listo";
-      titulo = pasos.entregar.hecho ? "Tu sistema está en uso" : "Tu sistema está listo";
+      titulo = pasos.entregar.hecho ? t("csp.now_in_use") : t("csp.now_ready");
       detalle = pasos.entregar.hecho
-        ? "Sigue afinándolo con uxyn; cuando lo mejores, sube la versión y actualiza tus proyectos."
-        : "Valida sin errores. Instálalo en un proyecto, guárdalo en la web o publícalo.";
-      if (s.pasoActual !== "entregar") acciones.push(boton("Ir a Entregar", () => s.elegirPaso("entregar"), { clase: "primario", icono: "flecha" }));
+        ? t("csp.now_in_use_text")
+        : t("csp.now_ready_text");
+      if (s.pasoActual !== "entregar") acciones.push(button(t("csp.go_deliver"), () => s.elegirPaso("entregar"), { class: "primario", icono: "flecha" }));
     } else {
       const paso = PASO[recomendado];
       const e = pasos[recomendado];
       const primero = [...e.archivos.entries()][0];
-      titulo = `Paso ${PASOS.indexOf(paso) + 1} · ${paso.titulo}`;
+      titulo = `${t("csw.step_word")} ${PASOS.indexOf(paso) + 1} \u00B7 ${paso.titulo}`;
       detalle = recomendado === "probar"
-        ? (e.problemas[0]?.texto || "Todo está relleno: valida el sistema y pruébalo con el simulador.")
+        ? (e.problemas[0]?.texto || t("csp.now_test_text"))
         : (primero ? primero[1].texto : paso.lema);
       if (s.pasoActual !== recomendado) {
-        acciones.push(boton(`Ir a ${paso.titulo}`, () => s.elegirPaso(recomendado), { clase: "primario", icono: "flecha" }));
+        acciones.push(button(`${t("csp.go_to")} ${paso.titulo}`, () => s.elegirPaso(recomendado), { class: "primario", icono: "flecha" }));
       } else if (primero && recomendado !== "probar") {
-        // La guía de abajo ya ofrece «Que uxyn complete este paso»: aquí, ir directo al primer hueco.
-        acciones.push(boton("Ir al primer hueco", () => s.abierto?.abrirArchivo(primero[0], primero[1].linea ? { linea: primero[1].linea } : undefined)
-          .catch((x) => avisar(x.message || String(x), "mal")), { clase: "primario", icono: "editar" }));
+        // The guide below already offers "Let uxyn complete this step": here, jump straight to the first gap.
+        acciones.push(button(t("csp.go_first_gap"), () => s.abierto?.abrirArchivo(primero[0], primero[1].linea ? { linea: primero[1].linea } : undefined)
+          .catch((x) => notify(x.message || String(x), "mal")), { class: "primario", icono: "editar" }));
       } else if (recomendado === "probar") {
-        acciones.push(boton("Abrir el simulador", s.abrirSimulador, { clase: "primario", icono: "chat" }));
+        acciones.push(button(t("al.open_systems") === "Abrir en Sistemas" ? t("csp.open_sim") : t("csp.open_sim"), s.abrirSimulador, { class: "primario", icono: "chat" }));
       }
     }
     vaciar(s.zonaAhora,
       h("div", { class: `ahora${tono ? ` ahora-${tono}` : ""}` },
         h("div", { class: "ahora-texto" },
-          h("span", { class: "ahora-etiqueta", texto: "Ahora" }),
+          h("span", { class: "ahora-etiqueta", text: t("csp.now_label") }),
           h("b", { texto: titulo }),
           h("span", { class: "tenue", texto: detalle })),
         acciones.length ? h("div", { class: "fila ahora-acciones" }, acciones) : null));
@@ -231,7 +221,7 @@ function listaArchivosPaso(id) {
     const fijos = id === "proposito" ? ARCHIVOS_PROPOSITO : id === "reglas" ? ARCHIVOS_REGLAS : [];
     const rutas = [...new Set([...fijos, ...e.archivos.keys()])];
     if (!rutas.length) {
-      return h("p", { class: "guia-vacia tenue" }, icono("check"), " Todos los archivos de este paso están completos.");
+      return h("p", { class: "guia-vacia tenue" }, icon("check"), ` ${t("csp.files_done")}`);
     }
     return h("ul", { class: "guia-archivos" }, rutas.map((rel) => {
       const info = e.archivos.get(rel);
@@ -240,9 +230,9 @@ function listaArchivosPaso(id) {
         h("span", { class: "guia-archivo-marca", "aria-hidden": "true" }, n ? String(n) : icono("check")),
         h("span", { class: "guia-archivo-texto" },
           h("code", { texto: rel }),
-          h("span", { class: "tenue", texto: info?.texto && n ? info.texto : (ROL_ARCHIVO[rel] || "Completo.") })),
-        boton(n ? "Rellenar" : "Abrir", () => s.abierto?.abrirArchivo(rel, info?.linea ? { linea: info.linea } : undefined)
-          .catch((x) => avisar(x.message || String(x), "mal")), { clase: `pequeno${n ? "" : " fantasma"}` }));
+          h("span", { class: "tenue", text: info?.texto && n ? info.texto : (ROL_ARCHIVO[rel] || t("csp.file_complete")) })),
+        button(n ? t("csp.fill") : t("fe_tree.open"), () => s.abierto?.abrirArchivo(rel, info?.linea ? { linea: info.linea } : undefined)
+          .catch((x) => notify(x.message || String(x), "mal")), { class: `pequeno${n ? "" : " fantasma"}` }));
     }));
   }
   s.listaArchivosPaso = listaArchivosPaso;
@@ -257,13 +247,13 @@ function pintarGuia() {
     if (s.pasoActual === "proposito" || s.pasoActual === "reglas" || s.pasoActual === "piezas") extra.push(s.listaArchivosPaso(s.pasoActual));
     const acciones = [];
     if (paso.pedido && s.pasoActual !== "probar" && !e.hecho) {
-      acciones.push(boton("Que uxyn complete este paso", () => s.pedirAUxyn(paso.pedido), { clase: "pequeno", icono: "creador" }));
+      acciones.push(button(t("csp.let_uxyn_step"), () => s.pedirAUxyn(paso.pedido), { class: "pequeno", icono: "creador" }));
     }
-    if (siguiente) acciones.push(boton(`Siguiente: ${siguiente.titulo}`, () => s.elegirPaso(siguiente.id), { clase: `pequeno${e.hecho ? " primario" : ""}`, icono: "flecha" }));
+    if (siguiente) acciones.push(button(`${t("csp.next_step")} ${siguiente.titulo}`, () => s.elegirPaso(siguiente.id), { class: `pequeno${e.hecho ? " primario" : ""}`, icono: "flecha" }));
     vaciar(s.zonaGuia,
-      h("section", { class: "tarjeta guia-paso", "aria-label": `Paso ${idx + 1}: ${paso.titulo}` },
+      h("section", { class: "tarjeta guia-paso", "aria-label": `${t("csw.step_word")} ${idx + 1}: ${paso.titulo}` },
         h("div", { class: "guia-cabecera" },
-          h("span", { class: "guia-numero", texto: `Paso ${idx + 1} de ${PASOS.length}` }),
+          h("span", { class: "guia-numero", text: `${t("csp.step_of", { n: idx + 1, total: PASOS.length })}` }),
           h("h2", { texto: paso.titulo }),
           e.hecho ? insignia(textoEstadoPaso(s.pasoActual, e), "bien") : null),
         h("p", { class: "guia-texto", texto: paso.guia }),
@@ -273,7 +263,7 @@ function pintarGuia() {
   s.pintarGuia = pintarGuia;
 
 function tarjetaTrabajo(titulo, ...hijos) {
-    return h("section", { class: "tarjeta trabajo-bloque" }, titulo ? h("h3", { texto: titulo }) : null, ...hijos);
+    return h("section", { class: "tarjeta trabajo-bloque" }, titulo ? h("h3", { text: titulo }) : null, ...hijos);
   }
   s.tarjetaTrabajo = tarjetaTrabajo;
 
@@ -283,29 +273,29 @@ function trabajoProbar() {
     const huecos = ["proposito", "reglas", "piezas"].reduce((n, id) => n + e[id].huecos, 0);
     const validacion = h("div", { class: "pila" },
       !huecos && !problemas.length && e.probar.hecho
-        ? h("div", { class: "banda bien" }, icono("check"), " El sistema valida: no le falta nada obligatorio.")
+        ? h("div", { class: "banda bien" }, icon("check"), ` ${t("csp.validates")}`)
         : h("div", { class: "pila" },
-          huecos ? h("p", { texto: `Quedan ${huecos} ${huecos === 1 ? "hueco" : "huecos"} por rellenar en los pasos anteriores.` }) : null,
+          huecos ? h("p", { text: t("csp.gaps_left", { count: huecos }) }) : null,
           problemas.length ? h("ul", { class: "lista-problemas" }, problemas.map((p) => h("li", {},
-            p.rel ? h("button", { type: "button", class: "enlace", texto: p.rel,
-              onclick: () => s.abierto?.abrirArchivo(p.rel).catch((x) => avisar(x.message, "mal")) }) : null,
-            p.rel ? " " : null, h("span", { texto: p.rel ? p.texto.slice(p.rel.length + 1).trim() : p.texto })))) : null,
-          s.estadoPasos.siguiente ? h("p", { class: "tenue", texto: `Siguiente paso del validador: ${s.estadoPasos.siguiente}` }) : null),
+            p.rel ? h("button", { type: "button", class: "enlace", text: p.rel,
+              onclick: () => s.abierto?.abrirArchivo(p.rel).catch((x) => notify(x.message, "mal")) }) : null,
+            p.rel ? " " : null, h("span", { text: p.rel ? p.texto.slice(p.rel.length + 1).trim() : p.texto })))) : null,
+          s.estadoPasos.siguiente ? h("p", { class: "tenue", text: t("csp.next_validator", { step: s.estadoPasos.siguiente }) }) : null),
       h("div", { class: "fila" },
-        boton("Validar de nuevo", async () => {
+        button(t("csp.validate_again"), async () => {
           s.cache.cat = null;
           await s.pintarFranjas();
           s.pintarTrabajo();
-          avisar("Validación actualizada");
-        }, { clase: "pequeno", icono: "check" }),
-        problemas.length || huecos ? boton("Que uxyn lo corrija", () => s.pedirAUxyn(PASOS[1].pedido.replace("Completa las reglas del sistema", "Corrige lo que falta para que el sistema valide, empezando por las reglas")), { clase: "pequeno", icono: "creador" }) : null));
+          notify(t("csp.validation_updated"));
+        }, { class: "pequeno", icono: "check" }),
+        problemas.length || huecos ? button(t("csp.let_uxyn_fix"), () => s.pedirAUxyn(t("csp.fix_prompt", { base: PASOS[1].pedido })), { class: "pequeno", icono: "creador" }) : null));
     return [
-      s.tarjetaTrabajo("Validación", validacion),
-      s.tarjetaTrabajo("Simulador",
-        h("p", { class: "tenue", texto: "uxyn hace de agente que sigue tu sistema. Pídele algo que debería rechazar (por ejemplo, saltarse una regla de limites.uxyn.md) y comprueba que se niega y explica por qué." }),
+      s.tarjetaTrabajo(t("csp.validation"), validacion),
+      s.tarjetaTrabajo(t("csp.simulator"),
+        h("p", { class: "tenue", text: t("csp.simulator_text") }),
         h("div", { class: "fila" },
-          boton("Abrir el simulador", s.abrirSimulador, { clase: "pequeno primario", icono: "chat" }),
-          boton("Pedir una revisión a uxyn", () => s.pedirAUxyn(PASO.probar.pedido), { clase: "pequeno" }))),
+          button(t("csp.open_sim"), s.abrirSimulador, { class: "pequeno primario", icono: "chat" }),
+          button(t("csp.ask_review"), () => s.pedirAUxyn(PASO.probar.pedido), { class: "pequeno" }))),
     ];
   }
   s.trabajoProbar = trabajoProbar;
