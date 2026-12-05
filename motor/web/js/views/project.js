@@ -1,134 +1,137 @@
-// Un proyecto: sus sistemas (instalar, actualizar, reparar, quitar) y las pestañas de memorias, flujo, salud y opciones.
+// One project: its systems (install, update, repair, remove) and the memories, flow, health and options tabs.
 
-import { obtener, enviar, catalogo, nombreDe } from "../api.js";
-import { h, vaciar, boton, insignia, confirmar, avisar, dialogo, pestanas, vacio } from "../ui.js";
-import { pestanaFlujo, pestanaSalud, pestanaOpciones } from "./project-tabs.js";
-import { pestanaMemorias } from "./project-memories.js";
-import { interruptorGit } from "./github.js";
+import { get, post, catalog, baseName } from "../api.js";
+import { h, clear, button, badge, confirm, notify, dialog, tabs, empty } from "../ui.js";
+import { pestanaFlujo as flowTab, pestanaSalud as healthTab, pestanaOpciones as optionsTab } from "./project-tabs.js";
+import { pestanaMemorias as memoriesTab } from "./project-memories.js";
+import { interruptorGit as gitSwitch } from "./github.js";
 
 export async function vista(params, nav) {
-  const ruta = params.ruta;
-  if (!ruta) { nav.ir("proyectos"); return h("div"); }
-  const estado = await obtener("/api/repo/status", { repo: ruta });
-  const git = await interruptorGit(estado.ruta, estado.registrado);
-  const ctx = { ruta, estado, ...nav };
-  const cuerpo = h("div");
-  const elegir = (id) => {
-    const pintores = { sistemas: pestanaSistemas, memorias: pestanaMemorias, flujo: pestanaFlujo, salud: pestanaSalud, opciones: pestanaOpciones };
-    vaciar(cuerpo, h("div", { class: "cargando" }, "Cargando…"));
-    Promise.resolve(pintores[id](ctx)).then((n) => vaciar(cuerpo, n)).catch((e) => vaciar(cuerpo, h("div", { class: "banda mal", texto: e.message })));
+  const path = params.ruta;
+  if (!path) { nav.ir("proyectos"); return h("div"); }
+  const state = await get("/api/repo/status", { repo: path });
+  const git = await gitSwitch(state.ruta, state.registrado);
+  const ctx = { ruta: path, estado: state, ...nav };
+  const body = h("div");
+  const select = (id) => {
+    const painters = { sistemas: systemsTab, memorias: memoriesTab, flujo: flowTab, salud: healthTab, opciones: optionsTab };
+    clear(body, h("div", { class: "cargando" }, t("common.loading")));
+    Promise.resolve(painters[id](ctx)).then((n) => clear(body, n)).catch((e) => clear(body, h("div", { class: "banda mal", text: e.message })));
   };
-  const cabeza = h("div", { class: "cabecera" }, h("div", {},
-    h("div", { class: "migas" }, h("a", { href: "#/proyectos", texto: "Mis proyectos" }), " / ", nombreDe(ruta)),
-    h("h1", { texto: estado.nombre }), h("p", {}, h("code", { texto: estado.ruta })), git));
-  const noRegistrado = !estado.registrado ? h("div", { class: "banda acento", style: "margin-bottom:16px" }, "Este proyecto no está en tu lista.",
-    h("span", { class: "espacio" }), boton("Añadirlo a mis proyectos", async () => { await enviar("/api/projects/add", { rutas: [estado.ruta] }); avisar("Añadido"); nav.recargar(); }, { clase: "primario pequeno" })) : null;
-  const inicial = params.pestana || "sistemas";
-  elegir(inicial);
-  return h("div", {}, cabeza, noRegistrado,
-    pestanas([["sistemas", "Sistemas"], ["memorias", estado.memorias_propuestas ? `Memorias (${estado.memorias_propuestas})` : "Memorias"], ["flujo", "Flujo del asistente"], ["salud", "Revisión"], ["opciones", "Más opciones"]], elegir, inicial), cuerpo);
+  const head = h("div", { class: "cabecera" }, h("div", {},
+    h("div", { class: "migas" }, h("a", { href: "#/proyectos", text: t("project.crumb") }), " / ", baseName(path)),
+    h("h1", { text: state.nombre }), h("p", {}, h("code", { text: state.ruta })), git));
+  const notRegistered = !state.registrado ? h("div", { class: "banda acento", style: "margin-bottom:16px" }, t("project.not_registered"),
+    h("span", { class: "espacio" }), button(t("project.add_to_list"), async () => { await post("/api/projects/add", { rutas: [state.ruta] }); notify(t("project.added")); nav.recargar(); }, { class: "primario pequeno" })) : null;
+  const initial = params.pestana || "sistemas";
+  select(initial);
+  return h("div", {}, head, notRegistered,
+    tabs([["sistemas", t("project.tab.systems")], ["memorias", state.memorias_propuestas ? t("project.tab.memories_count", { count: state.memorias_propuestas }) : t("project.tab.memories")], ["flujo", t("project.tab.flow")], ["salud", t("project.tab.health")], ["opciones", t("project.tab.options")]], select, initial), body);
 }
 
-async function pestanaSistemas(ctx) {
-  const { ruta, estado, recargar } = ctx;
-  const cat = await catalogo();
-  const instalados = new Set(estado.sistemas.map((p) => p.id));
-  const pendientes = estado.sistemas.filter((p) => p.actualizable || !p.integro);
+async function systemsTab(ctx) {
+  const { ruta: path, estado: state, recargar: reload } = ctx;
+  const cat = await catalog();
+  const installed = new Set(state.sistemas.map((p) => p.id));
+  const pending = state.sistemas.filter((p) => p.actualizable || !p.integro);
 
-  const actualizar = (ids) => async () => {
-    const hechos = await enviar("/api/repo/update", { repo: ruta, ids });
-    avisar(hechos.length ? `Listo: ${hechos.length} sistema(s) actualizado(s)` : "Ya estaba todo al día");
-    recargar();
+  const update = (ids) => async () => {
+    const done = await post("/api/repo/update", { repo: path, ids });
+    notify(done.length ? t("project.updated", { count: done.length }) : t("project.all_up_to_date"));
+    reload();
   };
-  const quitar = (p) => async () => {
-    const r = await confirmar({ titulo: `Quitar «${p.titulo}»`, texto: "El sistema deja de aplicarse en este proyecto. Lo que ya se trabajó con él se conserva, salvo que marques la casilla.",
-      si: "Quitar sistema", peligro: true, casilla: "Borrar también el trabajo guardado de este sistema" });
+  const remove = (p) => async () => {
+    const r = await confirm({ title: t("project.remove_title", { name: p.titulo }), text: t("project.remove_text"),
+      yes: t("project.remove_yes"), danger: true, checkbox: t("project.remove_work_box") });
     if (!r) return;
-    await enviar("/api/repo/remove", { repo: ruta, id: p.id, con_trabajo: r.casilla, confirmar: estado.nombre });
-    avisar(`Quitado: ${p.titulo}`);
-    recargar();
+    await post("/api/repo/remove", { repo: path, id: p.id, con_trabajo: r.casilla, confirmar: state.nombre });
+    notify(t("project.removed", { name: p.titulo }));
+    reload();
   };
 
-  // Reporte al autor (Fase 8): siempre con vista previa de lo que sale del equipo antes de enviarlo.
-  const reportar = (p) => async () => {
-    const nombre = p.titulo || p.id;
-    const tipo = h("select", {}, h("option", { value: "problema", texto: "Algo no funciona" }),
-      h("option", { value: "mejora", texto: "Falta algo o se puede mejorar" }), h("option", { value: "duda", texto: "No se entiende algo" }));
-    const texto = h("textarea", { class: "corto", rows: "6", placeholder: "Qué hacías, qué esperabas y qué pasó. No pegues datos privados ni código." });
-    const pedido = () => ({ ref: p.id, tipo: tipo.value, texto: texto.value, repo: ruta });
-    const contenido = h("div", { class: "pila" },
-      h("p", { class: "tenue", texto: `El autor de «${nombre}» lo verá en sus sugerencias y podrá mejorar el sistema. Antes de enviar verás exactamente qué sale de tu equipo.` }),
-      h("label", { class: "campo" }, "Tipo", tipo), h("label", { class: "campo" }, "Qué quieres contar", texto));
-    const previa = await dialogo({ titulo: `Reportar «${nombre}»`, contenido,
-      acciones: [{ texto: "Ver qué se envía", clase: "primario", accion: () => enviar("/api/reports/preview", pedido()) }] });
-    if (!previa) return;
-    const r = await dialogo({ titulo: "Esto es lo que se envía", contenido: h("pre", { texto: previa.vista_previa }),
-      acciones: [{ texto: "Enviar al autor", clase: "primario", accion: () => enviar("/api/reports/send", pedido()) }] });
-    if (r) avisar(r.repetido ? "Ya lo habías enviado hoy; no se duplicó." : "Enviado. El autor lo verá en sus sugerencias. Gracias.");
+  // Author report (Phase 8): always with a preview of what leaves the device before sending.
+  const report = (p) => async () => {
+    const name = p.titulo || p.id;
+    const kind = h("select", {}, h("option", { value: "problema", text: t("project.report.kind.problem") }),
+      h("option", { value: "mejora", text: t("project.report.kind.improvement") }), h("option", { value: "duda", text: t("project.report.kind.doubt") }));
+    const text = h("textarea", { class: "corto", rows: "6", placeholder: t("project.report.placeholder") });
+    const payload = () => ({ ref: p.id, tipo: kind.value, texto: text.value, repo: path });
+    const content = h("div", { class: "pila" },
+      h("p", { class: "tenue", text: t("project.report.intro", { name: name }) }),
+      h("label", { class: "campo" }, t("project.report.type_label"), kind), h("label", { class: "campo" }, t("project.report.text_label"), text));
+    const preview = await dialog({ title: t("project.report.title", { name: name }), content,
+      actions: [{ text: t("project.report.preview_btn"), class: "primario", action: () => post("/api/reports/preview", payload()) }] });
+    if (!preview) return;
+    const r = await dialog({ title: t("project.report.preview_title"), content: h("pre", { text: preview.vista_previa }),
+      actions: [{ text: t("project.report.send_btn"), class: "primario", action: () => post("/api/reports/send", payload()) }] });
+    if (r) notify(r.repetido ? t("project.report.sent_dup") : t("project.report.sent"));
   };
 
-  const tarjetaInstalado = (p) => h("div", { class: "tarjeta tarjeta-item" },
-    h("div", { class: "fila separada" }, h("h3", { texto: p.titulo || p.id }),
-      !p.integro ? insignia("alterado", "mal") : p.actualizable ? insignia(`Actualización disponible: ${p.catalogo}`, "aviso") : insignia("al día", "bien")),
-    h("div", { class: "tenue", texto: p.descripcion }),
-    h("div", { class: "tenue", texto: `Versión ${p.version}` }),
+  const installedCard = (p) => h("div", { class: "tarjeta tarjeta-item" },
+    h("div", { class: "fila separada" }, h("h3", { text: p.titulo || p.id }),
+      !p.integro ? badge(t("project.badge.altered"), "mal") : p.actualizable ? badge(t("project.badge.update", { version: p.catalogo }), "aviso") : badge(t("project.badge.up_to_date"), "bien")),
+    h("div", { class: "tenue", text: p.descripcion }),
+    h("div", { class: "tenue", text: t("project.version", { version: p.version }) }),
     h("div", { class: "acciones" },
-      !p.integro ? boton("Reparar", actualizar([p.id]), { clase: "primario pequeno" }) : null,
-      p.integro && p.actualizable ? boton("Actualizar", actualizar([p.id]), { clase: "primario pequeno" }) : null,
-      boton("Reportar al autor", reportar(p), { clase: "pequeno", titulo: "Cuenta al autor qué falla o qué falta" }),
-      boton("Quitar", quitar(p), { clase: "peligro pequeno" })));
+      !p.integro ? button(t("project.repair"), update([p.id]), { class: "primario pequeno" }) : null,
+      p.integro && p.actualizable ? button(t("project.update"), update([p.id]), { class: "primario pequeno" }) : null,
+      button(t("project.report_author"), report(p), { class: "pequeno", title: t("project.report_author_tip") }),
+      button(t("agents.remove"), remove(p), { class: "peligro pequeno" })));
 
-  const elegidos = new Set();
-  const filtro = h("input", { type: "search", placeholder: "Buscar sistemas…", "aria-label": "Buscar sistemas del catálogo" });
-  const rejilla = h("div", { class: "rejilla" });
-  const instalarBtn = boton("Instalar seleccionados", async () => {
-    if (!elegidos.size) return avisar("Marca al menos un sistema", "mal");
-    await enviar("/api/repo/install", { repo: ruta, ids: [...elegidos] });
-    avisar(`Instalados ${elegidos.size} sistema(s)`);
-    recargar();
-  }, { clase: "primario" });
-  const libres = cat.filter((m) => !instalados.has(m.id) && !(m.errores || []).length);
-  const pintarLibres = () => {
-    const t = filtro.value.trim().toLowerCase();
-    rejilla.replaceChildren(...libres.filter((m) => !t || (m.titulo + " " + m.descripcion).toLowerCase().includes(t)).map((m) => {
-      const tarjeta = h("div", { class: `tarjeta tarjeta-item elegible ${elegidos.has(m.id) ? "elegido" : ""}`, role: "checkbox", tabindex: "0", "aria-checked": String(elegidos.has(m.id)) },
-        h("div", { class: "fila separada" }, h("h3", { texto: m.titulo }), insignia(m.familia || "")), h("div", { class: "tenue", texto: m.descripcion }));
-      const alternar = () => { elegidos.has(m.id) ? elegidos.delete(m.id) : elegidos.add(m.id); instalarBtn.lastChild.textContent = elegidos.size ? ` Instalar ${elegidos.size} seleccionado(s)` : "Instalar seleccionados"; pintarLibres(); };
-      tarjeta.addEventListener("click", alternar);
-      tarjeta.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); alternar(); } });
-      return tarjeta;
+  const picked = new Set();
+  const filter = h("input", { type: "search", placeholder: t("project.search_placeholder"), "aria-label": t("project.search_aria") });
+  const grid = h("div", { class: "rejilla" });
+  const installBtn = button(t("project.install_selected"), async () => {
+    if (!picked.size) return notify(t("project.none_picked"), "mal");
+    await post("/api/repo/install", { repo: path, ids: [...picked] });
+    notify(t("project.installed_count", { count: picked.size }));
+    reload();
+  }, { class: "primario" });
+  const available = cat.filter((m) => !installed.has(m.id) && !(m.errores || []).length);
+  const renderAvailable = () => {
+    const q = filter.value.trim().toLowerCase();
+    grid.replaceChildren(...available.filter((m) => !q || (m.titulo + " " + m.descripcion).toLowerCase().includes(q)).map((m) => {
+      const card = h("div", { class: `tarjeta tarjeta-item elegible ${picked.has(m.id) ? "elegido" : ""}`, role: "checkbox", tabindex: "0", "aria-checked": String(picked.has(m.id)) },
+        h("div", { class: "fila separada" }, h("h3", { text: m.titulo }), badge(m.familia || "")), h("div", { class: "tenue", text: m.descripcion }));
+      const toggle = () => { picked.has(m.id) ? picked.delete(m.id) : picked.add(m.id); installBtn.lastChild.textContent = picked.size ? t("project.install_n", { count: picked.size }) : t("project.install_selected"); renderAvailable(); };
+      card.addEventListener("click", toggle);
+      card.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(); } });
+      return card;
     }));
   };
-  filtro.addEventListener("input", pintarLibres);
-  pintarLibres();
+  filter.addEventListener("input", renderAvailable);
+  renderAvailable();
 
   return h("div", {},
-    pendientes.length ? h("div", { class: "banda aviso", style: "margin-bottom:16px" }, `${pendientes.length} sistema(s) necesitan actualizarse o repararse.`,
-      h("span", { class: "espacio" }), boton("Actualizar todo", actualizar([]), { clase: "primario pequeno" })) : null,
-    h("div", { class: "fila separada" }, h("h2", { texto: "Instalados" }), boton("Aplicar un flujo guardado", () => aplicarGuardado(ctx), { icono: "flujos" })),
-    estado.sistemas.length ? h("div", { class: "rejilla" }, estado.sistemas.map(tarjetaInstalado))
-      : vacio("Este proyecto aún no tiene sistemas", "Elige abajo los que quieras o aplica un flujo guardado para instalar varios de una vez."),
-    h("div", { class: "seccion" }, h("div", { class: "fila separada" }, h("h2", { texto: "Añadir sistemas" }), instalarBtn),
-      libres.length ? h("div", { class: "pila" }, h("p", { class: "tenue", texto: "Toca las tarjetas para marcarlas y pulsa «Instalar»." }), filtro, rejilla)
-        : h("p", { class: "tenue", texto: "Ya tienes instalados todos los sistemas del catálogo." })));
+    pending.length ? h("div", { class: "banda aviso", style: "margin-bottom:16px" }, t("project.pending_banner", { count: pending.length }),
+      h("span", { class: "espacio" }), button(t("project.update_all"), update([]), { class: "primario pequeno" })) : null,
+    h("div", { class: "fila separada" }, h("h2", { text: t("project.installed_title") }), button(t("project.apply_saved"), () => applySaved(ctx), { icono: "flujos" })),
+    state.sistemas.length ? h("div", { class: "rejilla" }, state.sistemas.map(installedCard))
+      : empty(t("project.empty_title"), t("project.empty_text")),
+    h("div", { class: "seccion" }, h("div", { class: "fila separada" }, h("h2", { text: t("project.add_title") }), installBtn),
+      available.length ? h("div", { class: "pila" }, h("p", { class: "tenue", text: t("project.pick_hint") }), filter, grid)
+        : h("p", { class: "tenue", text: t("project.all_installed") })));
 }
 
-export async function aplicarGuardado({ ruta, recargar, ir }) {
-  const guardados = await obtener("/api/flows");
-  if (!guardados.length) {
-    const r = await dialogo({ titulo: "No tienes flujos guardados", contenido: h("p", { texto: "Guarda el flujo de un proyecto que te guste desde su pestaña «Flujo del asistente» y podrás reutilizarlo aquí." }),
-      acciones: [{ texto: "Ir a flujos guardados", clase: "primario" }] });
-    if (r) ir("flujos");
+// `aplicarGuardado`: legacy Spanish name still imported by an unmigrated view.
+export async function applySaved({ ruta: path, recargar: reload, ir: go }) {
+  const saved = await get("/api/flows");
+  if (!saved.length) {
+    const r = await dialog({ title: t("project.no_flows_title"), content: h("p", { text: t("project.no_flows_text") }),
+      actions: [{ text: t("project.go_to_flows"), class: "primario" }] });
+    if (r) go("flujos");
     return;
   }
-  const radios = guardados.map((g, i) => h("input", { type: "radio", name: "guardado", value: g.id, checked: i === 0 }));
-  const contenido = h("div", { class: "pila" }, h("p", { class: "tenue", texto: "Se instalan los sistemas que falten y se cambia el flujo del asistente de este proyecto." }),
-    h("ul", { class: "lista desplazable" }, guardados.map((g, i) => h("li", {}, h("label", { class: "casilla", style: "flex:1" }, radios[i],
-      h("span", {}, h("b", { texto: g.nombre }), h("div", { class: "tenue", texto: `${g.sistemas.length} sistema(s)` + (g.descripcion ? ` · ${g.descripcion}` : "") })))))));
-  const id = await dialogo({ titulo: "Aplicar un flujo guardado", contenido, acciones: [{ texto: "Aplicar", clase: "primario", accion: () => radios.find((r) => r.checked)?.value || false }] });
+  const radios = saved.map((g, i) => h("input", { type: "radio", name: "guardado", value: g.id, checked: i === 0 }));
+  const content = h("div", { class: "pila" }, h("p", { class: "tenue", text: t("project.apply_text") }),
+    h("ul", { class: "lista desplazable" }, saved.map((g, i) => h("li", {}, h("label", { class: "casilla", style: "flex:1" }, radios[i],
+      h("span", {}, h("b", { text: g.nombre }), h("div", { class: "tenue", text: t("tool.library.count", { count: g.sistemas.length }) + (g.descripcion ? ` \u00B7 ${g.descripcion}` : "") })))))));
+  const id = await dialog({ title: t("project.apply_title"), content, actions: [{ text: t("project.apply_btn"), class: "primario", action: () => radios.find((r) => r.checked)?.value || false }] });
   if (!id) return;
-  const [r] = await enviar("/api/flows/apply", { id, repos: [ruta] });
+  const [r] = await post("/api/flows/apply", { id, repos: [path] });
   if (r.error) throw new Error(r.error);
-  avisar(r.instalados.length ? `Flujo aplicado; instalados: ${r.instalados.length}` : "Flujo aplicado");
-  recargar();
+  notify(r.instalados.length ? t("project.applied_count", { count: r.instalados.length }) : t("project.applied"));
+  reload();
 }
+
+export { applySaved as aplicarGuardado };

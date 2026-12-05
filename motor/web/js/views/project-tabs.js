@@ -1,155 +1,157 @@
-// Pestañas de un proyecto: flujo del asistente, revisión y más opciones.
+// Tabs of a project: assistant flow, review and more options.
 
-import { obtener, enviar } from "../api.js";
-import { h, vaciar, boton, insignia, confirmar, avisar, pedirDatos } from "../ui.js";
-import { quitarProyecto } from "./remove-project.js";
-import { editorFlujo } from "../flow.js";
+import { get, post } from "../api.js";
+import { h, clear, button, badge, confirm, notify, askFor } from "../ui.js";
+import { quitarProyecto as removeProjectFlow } from "./remove-project.js";
+import { editorFlujo as flowEditor } from "../flow.js";
 
-export function pestanaFlujo({ ruta, estado, ir, recargar }) {
-  const sistemas = estado.sistemas.map((p) => ({ id: p.id, titulo: p.titulo || p.id, descripcion: p.descripcion }));
-  let cambiado = false;
-  const guardarBtn = boton("Guardar cambios", guardar, { clase: "primario" });
-  const editor = editorFlujo(estado.flujo, sistemas, () => { cambiado = true; });
-  const presetsNodo = h("div", { class: "pila" });
+export function pestanaFlujo({ ruta: path, estado: state, ir: go, recargar: reload }) {
+  const systems = state.sistemas.map((p) => ({ id: p.id, titulo: p.titulo || p.id, descripcion: p.descripcion }));
+  let changed = false;
+  const saveBtn = button(t("flow_tab.save"), save, { class: "primario" });
+  const editor = flowEditor(state.flujo, systems, () => { changed = true; });
+  const presetsNode = h("div", { class: "pila" });
 
-  async function guardar() {
-    await enviar("/api/repo/flow", { repo: ruta, flujo: editor.valor() });
-    cambiado = false;
-    avisar("Flujo guardado. El asistente lo usará desde su próximo pedido.");
-    await pintarPresets();
+  async function save() {
+    await post("/api/repo/flow", { repo: path, flujo: editor.valor() });
+    changed = false;
+    notify(t("flow_tab.saved"));
+    await renderPresets();
   }
 
-  async function comoPlantilla() {
-    const datos = await pedirDatos({ titulo: "Guardar como flujo reutilizable", explicacion: "Guarda estos sistemas y esta forma de trabajar para aplicarlos en otros proyectos con un clic.",
-      campos: [{ nombre: "nombre", etiqueta: "Nombre", ayuda: "Ej.: API con revisión humana", obligatorio: true }, { nombre: "descripcion", etiqueta: "Descripción (opcional)" }] });
-    if (!datos) return;
-    if (cambiado) await guardar();
-    await enviar("/api/flows/from-project", { repo: ruta, ...datos });
-    avisar("Flujo guardado en tu biblioteca");
+  async function asTemplate() {
+    const data = await askFor({ title: t("flow_tab.as_template_title"), description: t("flow_tab.as_template_exp"),
+      fields: [{ name: "nombre", label: t("flow_tab.name"), placeholder: t("flow_tab.name_help"), required: true }, { name: "descripcion", label: t("flow_tab.description") }] });
+    if (!data) return;
+    if (changed) await save();
+    await post("/api/flows/from-project", { repo: path, ...data });
+    notify(t("flow_tab.saved_library"));
   }
 
-  async function comoPreset() {
-    const datos = await pedirDatos({ titulo: "Guardar preset de este proyecto", explicacion: "Queda en .uxyngraphar/flujos/ de este repo. El asistente puede recomendarte activarlo; solo tú lo activas.",
-      campos: [{ nombre: "nombre", etiqueta: "Nombre", ayuda: "Ej.: Desarrollo, Revisión", obligatorio: true }, { nombre: "descripcion", etiqueta: "Descripción (opcional)" }] });
-    if (!datos) return;
-    if (cambiado) await guardar();
-    await enviar("/api/repo/flow/presets/save", { repo: ruta, ...datos });
-    avisar("Preset guardado en este proyecto");
-    await pintarPresets();
+  async function asPreset() {
+    const data = await askFor({ title: t("flow_tab.preset_title"), description: t("flow_tab.preset_exp"),
+      fields: [{ name: "nombre", label: t("flow_tab.name"), placeholder: t("flow_tab.name_help2"), required: true }, { name: "descripcion", label: t("flow_tab.description") }] });
+    if (!data) return;
+    if (changed) await save();
+    await post("/api/repo/flow/presets/save", { repo: path, ...data });
+    notify(t("flow_tab.preset_saved"));
+    await renderPresets();
   }
 
-  async function pintarPresets() {
-    let lista = [];
-    try { lista = await obtener("/api/repo/flow/presets", { repo: ruta }); } catch (_) { lista = []; }
-    if (!lista.length) {
-      return vaciar(presetsNodo,
-        h("p", { class: "tenue", texto: "Aún no hay presets en este proyecto. Guarda el flujo activo para poder cambiar entre varios." }));
+  async function renderPresets() {
+    let list = [];
+    try { list = await get("/api/repo/flow/presets", { repo: path }); } catch (_) { list = []; }
+    if (!list.length) {
+      return clear(presetsNode,
+        h("p", { class: "tenue", text: t("flow_tab.presets_empty") }));
     }
-    vaciar(presetsNodo, h("ul", { class: "lista" }, lista.map((p) => h("li", { class: "fila separada" },
-      h("span", {}, h("b", { texto: p.nombre || p.id }),
-        h("div", { class: "tenue", texto: `${p.id} · ${p.flujo?.modo || "?"}` })),
+    clear(presetsNode, h("ul", { class: "lista" }, list.map((p) => h("li", { class: "fila separada" },
+      h("span", {}, h("b", { text: p.nombre || p.id }),
+        h("div", { class: "tenue", text: `${p.id} \u00B7 ${p.flujo?.modo || "?"}` })),
       h("span", { class: "fila" },
-        p.activo ? insignia("activo", "bien") : boton("Activar", async () => {
-          if (cambiado && !(await confirmar({ titulo: "Hay cambios sin guardar", texto: "Activar un preset sustituye el flujo activo. ¿Seguir sin guardar el editor?" }))) return;
-          await enviar("/api/repo/flow/presets/activate", { repo: ruta, id: p.id });
-          avisar(`Preset «${p.nombre || p.id}» activado`);
-          recargar();
-        }, { clase: "pequeno" }),
-        boton("Borrar", async () => {
-          if (!(await confirmar({ titulo: "Borrar preset", texto: `¿Borrar «${p.nombre || p.id}» de este proyecto?` }))) return;
-          await enviar("/api/repo/flow/presets/delete", { repo: ruta, id: p.id });
-          avisar("Preset borrado");
-          await pintarPresets();
-          if (p.activo) recargar();
-        }, { clase: "pequeno fantasma" }))))));
+        p.activo ? badge(t("flow_tab.active_badge"), "bien") : button(t("flow_tab.activate"), async () => {
+          if (changed && !(await confirm({ title: t("flow_tab.unsaved_title"), text: t("flow_tab.unsaved_text") }))) return;
+          await post("/api/repo/flow/presets/activate", { repo: path, id: p.id });
+          notify(t("flow_tab.activated", { name: p.nombre || p.id }));
+          reload();
+        }, { class: "pequeno" }),
+        button(t("flow_tab.delete"), async () => {
+          if (!(await confirm({ title: t("flow_tab.delete_title"), text: t("flow_tab.delete_text", { name: p.nombre || p.id }) }))) return;
+          await post("/api/repo/flow/presets/delete", { repo: path, id: p.id });
+          notify(t("flow_tab.deleted"));
+          await renderPresets();
+          if (p.activo) reload();
+        }, { class: "pequeno fantasma" }))))));
   }
-  pintarPresets().catch(() => {});
+  renderPresets().catch(() => {});
 
   return h("div", { class: "pila" },
-    h("p", { class: "tenue", texto: "El asistente lee este flujo en cada pedido antes de tocar código. Solo tú lo cambias (o activas un preset)." }),
+    h("p", { class: "tenue", text: t("flow_tab.intro") }),
     h("div", { class: "tarjeta" }, editor.nodo),
-    h("div", { class: "fila" }, guardarBtn, boton("Guardar preset del proyecto", comoPreset, { icono: "flujos" }),
-      boton("Guardar como flujo reutilizable", comoPlantilla, { clase: "fantasma" }),
-      h("span", { class: "espacio" }), boton("Ver mis flujos guardados", () => ir("flujos"), { clase: "fantasma" })),
-    h("div", { class: "tarjeta pila" }, h("h3", { texto: "Presets de este proyecto" }),
-      h("p", { class: "tenue", texto: "Varios flujos en .uxyngraphar/flujos/. Activar uno escribe el flujo.uxyn.json activo." }), presetsNodo),
-    !estado.sistemas.length ? h("p", { class: "tenue" }, "Consejo: instala sistemas en la pestaña «Sistemas» para poder usarlos en el flujo.",
-      " ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recargar(); }, texto: "Recargar" })) : null);
+    h("div", { class: "fila" }, saveBtn, button(t("flow_tab.save_preset_btn"), asPreset, { icono: "flujos" }),
+      button(t("flow_tab.as_template"), asTemplate, { class: "fantasma" }),
+      h("span", { class: "espacio" }), button(t("flow_tab.view_saved"), () => go("flujos"), { class: "fantasma" })),
+    h("div", { class: "tarjeta pila" }, h("h3", { text: t("flow_tab.presets_title") }),
+      h("p", { class: "tenue", text: t("flow_tab.presets_note") }), presetsNode),
+    !state.sistemas.length ? h("p", { class: "tenue" }, t("flow_tab.tip"),
+      " ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); reload(); }, text: t("flow_tab.reload") })) : null);
 }
 
-export function pestanaSalud({ ruta, estado }) {
-  const salida = h("div", { class: "pila" });
-  async function revisar() {
-    const resultados = await enviar("/api/repo/verify", { repo: ruta });
-    if (!resultados.length) return vaciar(salida, h("p", { class: "tenue", texto: "Los sistemas instalados no tienen comprobaciones." }));
-    const fallos = resultados.filter((r) => r.codigo);
-    vaciar(salida,
-      h("div", { class: `banda ${fallos.length ? "mal" : "bien"}` }, fallos.length ? `${fallos.length} comprobación(es) encontraron problemas.` : "Todo en orden: todas las comprobaciones pasaron."),
-      h("ul", { class: "lista" }, resultados.map((r) => h("li", { style: "flex-direction:column;align-items:stretch" },
-        h("div", { class: "fila separada" }, h("b", { texto: (estado.sistemas.find((p) => p.id === r.sistema) || {}).titulo || r.sistema }),
-          r.codigo ? insignia("con problemas", "mal") : insignia("bien", "bien")),
-        h("details", {}, h("summary", { texto: "Ver detalles" }), h("div", { class: "tenue", texto: r.verificacion }), h("pre", { texto: r.salida || "(sin mensajes)" }))))));
+export function pestanaSalud({ ruta: path, estado: state }) {
+  const output = h("div", { class: "pila" });
+  async function review() {
+    const results = await post("/api/repo/verify", { repo: path });
+    if (!results.length) return clear(output, h("p", { class: "tenue", text: t("health.no_checks") }));
+    const failures = results.filter((r) => r.codigo);
+    clear(output,
+      h("div", { class: `banda ${failures.length ? "mal" : "bien"}` }, failures.length ? t("health.fail_count", { count: failures.length }) : t("health.all_ok")),
+      h("ul", { class: "lista" }, results.map((r) => h("li", { style: "flex-direction:column;align-items:stretch" },
+        h("div", { class: "fila separada" }, h("b", { text: (state.sistemas.find((p) => p.id === r.sistema) || {}).titulo || r.sistema }),
+          r.codigo ? badge(t("health.problems_badge"), "mal") : badge(t("health.ok_badge"), "bien")),
+        h("details", {}, h("summary", { text: t("health.details") }), h("div", { class: "tenue", text: r.verificacion }), h("pre", { text: r.salida || t("health.no_output") }))))));
   }
-  const integridad = estado.sistemas.filter((p) => !p.integro);
-  const automatico = h("div", { class: "pila" });
-  const TEXTOS = { workflow: ["En cada push y PR (GitHub Actions)", ".github/workflows/uxyngraphar-verificar.yml"],
-    precommit: ["Antes de cada commit (gancho pre-commit, solo en este equipo)", ".git/hooks/pre-commit"] };
-  async function pintarAutomatico(actual) {
-    const e = actual || await obtener("/api/repo/integration", { repo: ruta });
-    vaciar(automatico, Object.entries(TEXTOS).map(([tipo, [titulo, archivo]]) => h("div", { class: "fila separada" },
-      h("span", {}, h("b", { texto: titulo }), h("div", { class: "tenue", texto: archivo })),
-      estado.registrado ? boton(e[tipo] ? "Quitar" : "Añadir", async () => {
-        pintarAutomatico(await enviar("/api/repo/integration", { repo: ruta, tipo, accion: e[tipo] ? "quitar" : "agregar" }));
-        avisar(e[tipo] ? "Quitado" : "Añadido");
-      }, { clase: "pequeno" }) : insignia(e[tipo] ? "puesto" : "no", e[tipo] ? "bien" : ""))));
+  const altered = state.sistemas.filter((p) => !p.integro);
+  const automatic = h("div", { class: "pila" });
+  const INTEGRATIONS = {
+    workflow: ["health.workflow", ".github/workflows/uxyngraphar-verificar.yml"],
+    precommit: ["health.precommit", ".git/hooks/pre-commit"],
+  };
+  async function renderAutomatic(current) {
+    const e = current || await get("/api/repo/integration", { repo: path });
+    clear(automatic, Object.entries(INTEGRATIONS).map(([tipo, [titleKey, file]]) => h("div", { class: "fila separada" },
+      h("span", {}, h("b", { text: t(titleKey) }), h("div", { class: "tenue", text: file })),
+      state.registrado ? button(e[tipo] ? t("agents.remove") : t("health.add"), async () => {
+        renderAutomatic(await post("/api/repo/integration", { repo: path, tipo, accion: e[tipo] ? "quitar" : "agregar" }));
+        notify(e[tipo] ? t("health.removed") : t("health.added"));
+      }, { class: "pequeno" }) : badge(e[tipo] ? t("health.installed_badge") : t("health.not_badge"), e[tipo] ? "bien" : ""))));
   }
-  pintarAutomatico().catch(() => {});
+  renderAutomatic().catch(() => {});
   return h("div", { class: "pila" },
-    h("p", { class: "tenue", texto: "Comprueba que los sistemas están intactos y que el proyecto cumple sus reglas." }),
-    integridad.length ? h("div", { class: "banda mal" }, `${integridad.length} sistema(s) fueron modificados a mano. Repáralos desde la pestaña «Sistemas».`) : null,
-    h("div", {}, boton("Revisar ahora", revisar, { clase: "primario", icono: "check" })), salida,
-    h("div", { class: "tarjeta pila" }, h("h3", { texto: "Comprobar automáticamente (opcional)" }),
-      h("p", { class: "tenue", texto: "uxyngraphar no ejecuta nada por su cuenta. Si quieres, añade aquí una comprobación automática; se quita igual de fácil y también al quitar uxyngraphar del proyecto." }),
-      automatico));
+    h("p", { class: "tenue", text: t("health.intro") }),
+    altered.length ? h("div", { class: "banda mal" }, t("health.modified_banner", { count: altered.length })) : null,
+    h("div", {}, button(t("health.check_now"), review, { class: "primario", icono: "check" })), output,
+    h("div", { class: "tarjeta pila" }, h("h3", { text: t("health.auto_title") }),
+      h("p", { class: "tenue", text: t("health.auto_text") }),
+      automatic));
 }
 
-export function pestanaOpciones({ ruta, estado, ir, recargar }) {
-  const quitarLista = async () => {
-    const r = await quitarProyecto({ ruta, nombre: estado?.nombre });
-    if (r) ir("proyectos");
+export function pestanaOpciones({ ruta: path, estado: state, ir: go, recargar: reload }) {
+  const unlinkFlow = async () => {
+    const r = await removeProjectFlow({ ruta: path, nombre: state?.nombre });
+    if (r) go("proyectos");
   };
-  const desinstalar = async () => {
-    const r = await confirmar({ titulo: "Quitar uxyngraphar de este proyecto",
-      texto: "Se quitan todos los sistemas, el flujo del asistente y las instrucciones que uxyngraphar añadió a AGENTES.md. El trabajo guardado (carpeta .uxyngraphar/trabajo) se conserva, salvo que marques la casilla.",
-      si: "Quitar uxyngraphar", peligro: true, casilla: "Borrar también todo el trabajo guardado" });
+  const uninstall = async () => {
+    const r = await confirm({ title: t("options.uninstall_confirm_title"),
+      text: t("options.uninstall_confirm_text"),
+      yes: t("options.uninstall_yes"), danger: true, checkbox: t("options.uninstall_work_box") });
     if (!r) return;
-    const hecho = await enviar("/api/repo/uninstall", { repo: ruta, con_trabajo: r.casilla, confirmar: estado.nombre });
-    avisar("uxyngraphar quitado del proyecto");
-    recargar();
+    await post("/api/repo/uninstall", { repo: path, con_trabajo: r.casilla, confirmar: state.nombre });
+    notify(t("options.uninstalled"));
+    reload();
   };
-  const deshacer = async () => {
-    const lista = await obtener("/api/repo/backups", { repo: ruta });
-    if (!lista.length) { avisar("No hay cambios que deshacer en este proyecto"); return; }
-    const [ultimo] = lista;
-    const r = await confirmar({ titulo: "Deshacer el último cambio",
-      texto: `El proyecto vuelve a como estaba antes de «${ultimo.motivo}» (${ultimo.fecha.replace("T", " ")}). Tu trabajo en .uxyngraphar/trabajo no se toca. Si te arrepientes, vuelve a pulsar «Deshacer»: también se puede deshacer.`,
-      si: "Deshacer" });
+  const undo = async () => {
+    const list = await get("/api/repo/backups", { repo: path });
+    if (!list.length) { notify(t("options.no_undo")); return; }
+    const [last] = list;
+    const r = await confirm({ title: t("options.undo_confirm_title"),
+      text: t("options.undo_confirm_text", { reason: last.motivo, date: last.fecha.replace("T", " ") }),
+      yes: t("options.undo_yes") });
     if (!r) return;
-    await enviar("/api/repo/undo", { repo: ruta, respaldo: ultimo.nombre, confirmar: estado.nombre });
-    avisar("Cambio deshecho");
-    recargar();
+    await post("/api/repo/undo", { repo: path, respaldo: last.nombre, confirmar: state.nombre });
+    notify(t("options.undone"));
+    reload();
   };
-  const desinstalarBtn = boton("Quitar uxyngraphar…", desinstalar, { clase: "peligro" });
-  desinstalarBtn.disabled = !estado.sistemas.length;
+  const uninstallBtn = button(t("options.uninstall_btn"), uninstall, { class: "peligro" });
+  uninstallBtn.disabled = !state.sistemas.length;
   return h("div", { class: "pila" },
-    h("div", { class: "tarjeta" }, h("h3", { texto: "Carpeta del proyecto" }), h("p", {}, h("code", { texto: estado.ruta })),
-      boton("Copiar ruta", async () => { await navigator.clipboard.writeText(estado.ruta); avisar("Ruta copiada"); }, { clase: "pequeno" })),
-    estado.registrado ? h("div", { class: "tarjeta" }, h("h3", { texto: "Quitar de mi lista" }),
-      h("p", { class: "tenue", texto: "Solo desvincularlo del panel (sin tocar sus archivos) o quitar también todo lo que puso uxyngraphar: eliges y ves la lista antes." }), boton("Quitar del panel…", quitarLista)) : null,
-    estado.registrado ? h("div", { class: "tarjeta" }, h("h3", { texto: "Deshacer el último cambio" }),
-      h("p", { class: "tenue", texto: "Vuelve a como estaba antes de la última instalación, actualización o retirada de sistemas. No toca tu trabajo." }),
-      boton("Deshacer…", deshacer)) : null,
-    h("div", { class: "tarjeta" }, h("h3", { texto: "Quitar uxyngraphar de este proyecto" }),
-      h("p", { class: "tenue", texto: "Desinstala todos los sistemas y deja el proyecto como si nunca hubiera usado uxyngraphar (puedes conservar el trabajo)." }),
-      desinstalarBtn));
+    h("div", { class: "tarjeta" }, h("h3", { text: t("options.folder_title") }), h("p", {}, h("code", { text: state.ruta })),
+      button(t("options.copy_path"), async () => { await navigator.clipboard.writeText(state.ruta); notify(t("options.path_copied")); }, { class: "pequeno" })),
+    state.registrado ? h("div", { class: "tarjeta" }, h("h3", { text: t("options.unlink_title") }),
+      h("p", { class: "tenue", text: t("options.unlink_text") }), button(t("options.unlink_btn"), unlinkFlow)) : null,
+    state.registrado ? h("div", { class: "tarjeta" }, h("h3", { text: t("options.undo_title") }),
+      h("p", { class: "tenue", text: t("options.undo_text") }),
+      button(t("options.undo_btn"), undo)) : null,
+    h("div", { class: "tarjeta" }, h("h3", { text: t("options.uninstall_title") }),
+      h("p", { class: "tenue", text: t("options.uninstall_card_text") }),
+      uninstallBtn));
 }
