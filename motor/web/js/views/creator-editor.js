@@ -1,21 +1,23 @@
-// Editor del Taller: archivos + formulario + piezas. Las salidas (zip, sync, instalar, publicar)
-// viven en la barra de salida del taller; aquí quedan los retoques de versión.
+// Workshop editor: files + form + pieces. The outputs (zip, sync, install, publish) live in the workshop
+// output bar; only version touch-ups remain here.
 
 import { obtener, enviar, catalogo, nombreDe } from "../api.js";
-import { h, vaciar, boton, avisar, dialogo, pestanas, confirmar, pedirDatos, insignia, elegirVarios, icono } from "../ui.js";
+import { h, clear, button, notify, dialog, tabs, confirm, askFor, badge, pickMany } from "../ui.js";
 import { inicioConAgente } from "./creator-home.js";
-import { construirZip, descargarBlob } from "./system-zip.js";
+import { buildZip, downloadBlob } from "./system-zip.js";
 import { explorador } from "./file-editor.js";
 import { modoImportar } from "./import-system.js";
 import { crearSistema, formularioBasico } from './creator-editor.create.js';
+import { t } from "../i18n/index.js";
 
+// Piece/family ids are catalog data; only the labels translate.
 export const PIEZAS = {
-  proceso: "Proceso por fases", skills: "Habilidades del agente", componentes: "Componentes", herramientas: "Herramientas",
-  andamiaje: "Estructura de carpetas", plantillas: "Plantillas", referencia: "Referencia", ejemplos: "Ejemplos",
-  pruebas: "Pruebas", cambios: "Historial de cambios",
+  proceso: "ce.piece.proceso", skills: "ce.piece.skills", componentes: "ce.piece.componentes", herramientas: "ce.piece.herramientas",
+  andamiaje: "ce.piece.andamiaje", plantillas: "ce.piece.plantillas", referencia: "ce.piece.referencia", ejemplos: "ce.piece.ejemplos",
+  pruebas: "ce.piece.pruebas", cambios: "ce.piece.cambios",
 };
-export const FAMILIAS = { proceso: "Proceso", codigo: "Código", arquitectura: "Arquitectura", documentacion: "Documentación",
-  seguridad: "Seguridad", producto: "Producto", plataforma: "Plataforma" };
+export const FAMILIAS = { proceso: "flows.family.proceso", codigo: "flows.family.codigo", arquitectura: "flows.family.arquitectura", documentacion: "flows.family.documentacion",
+  seguridad: "flows.family.seguridad", producto: "flows.family.producto", plataforma: "flows.family.plataforma" };
 
 function bytesLegibles(n) {
   if (n < 1024) return `${n} bytes`;
@@ -23,7 +25,7 @@ function bytesLegibles(n) {
   return `${(n / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
-/** Descarga el sistema local como .zip (archivos de texto del catálogo). */
+/** Downloads the local system as a .zip (text files of the catalog). */
 export async function descargarZipSistema(id) {
   const lista = await obtener("/api/catalog/files", { id });
   const files = [];
@@ -31,58 +33,58 @@ export async function descargarZipSistema(id) {
     const { contenido } = await obtener("/api/catalog/file", { id, rel });
     files.push({ path: `${id}/${rel}`, data: new TextEncoder().encode(contenido) });
   }
-  if (!files.length) throw new Error("Este sistema no tiene archivos para empaquetar.");
-  descargarBlob(construirZip(files), `${id}.zip`);
-  avisar(`Descargado ${id}.zip`);
+  if (!files.length) throw new Error(t("ce.no_files"));
+  downloadBlob(buildZip(files), `${id}.zip`);
+  notify(t("ce.downloaded", { id: id }));
 }
 
-/** Diálogo: elige proyectos registrados e instala el sistema (`/api/catalog/install-into`). */
+/** Dialog: pick registered projects and install the system (`/api/catalog/install-into`). */
 export async function instalarEnProyecto(id, titulo) {
   const lista = (await obtener("/api/projects")).filter((p) => p.existe);
   if (!lista.length) {
-    avisar("Primero añade algún proyecto en «Proyectos».", "mal");
+    notify(t("flows.apply.no_projects"), "mal");
     return null;
   }
   const opciones = lista.map((p) => ({
     valor: p.ruta,
     titulo: p.nombre,
-    detalle: (p.sistemas || []).includes(id) ? "ya lo tiene" : (p.grupo || ""),
+    detalle: (p.sistemas || []).includes(id) ? t("ce.has_it") : (p.grupo || ""),
   }));
-  const eleccion = elegirVarios(opciones);
-  const repos = await dialogo({
-    titulo: `Instalar «${titulo || id}»`,
-    contenido: h("div", { class: "pila" },
-      h("p", { class: "tenue", texto: "Marca los proyectos donde quieres instalarlo." }),
-      eleccion.nodo),
-    acciones: [{
-      texto: "Instalar",
-      clase: "primario",
-      accion: () => eleccion.valores().length ? eleccion.valores() : (avisar("Marca al menos un proyecto", "mal"), false),
+  const eleccion = pickMany(opciones);
+  const repos = await dialog({
+    title: t("ce.install_title", { name: titulo || id }),
+    content: h("div", { class: "pila" },
+      h("p", { class: "tenue", text: t("ce.install_pick") }),
+      eleccion.node),
+    actions: [{
+      text: t("projects.folder.move_btn"),
+      class: "primario",
+      action: () => eleccion.values().length ? eleccion.values() : (notify(t("flows.apply.pick_one"), "mal"), false),
     }],
   });
   if (!repos) return null;
   const resultados = await enviar("/api/catalog/install-into", { ids: [id], repos });
   const zona = h("ul", { class: "lista" });
-  vaciar(zona, resultados.map((r) => h("li", {},
-    h("b", { class: "espacio", texto: nombreDe(r.ruta) }),
-    r.error ? h("span", { class: "insignia mal", texto: r.error })
-      : insignia(r.instalados.length ? "instalado" : "ya lo tenía", "bien"))));
-  await dialogo({ titulo: "Resultado", contenido: zona, cancelar: "Cerrar", acciones: [] });
+  clear(zona, resultados.map((r) => h("li", {},
+    h("b", { class: "espacio", text: nombreDe(r.ruta) }),
+    r.error ? h("span", { class: "insignia mal", text: r.error })
+      : badge(r.instalados.length ? t("ce.installed_badge") : t("ce.already_had"), "bien"))));
+  await dialog({ title: t("ce.result_title"), content: zona, cancel: t("common.close"), actions: [] });
   return resultados;
 }
 
-/** Proyectos donde está instalado este id. */
+/** Projects where this id is installed. */
 export async function proyectosConSistema(id) {
   const lista = await obtener("/api/projects").catch(() => []);
   return lista.filter((p) => p.existe && (p.sistemas || []).includes(id)).map((p) => p.nombre || nombreDe(p.ruta));
 }
 
-/** Publica el sistema en el Mercado (versión inmutable). Distinto de «Guardar borrador en la web». */
+/** Publishes the system in the Market (immutable version). Different from "Save draft to the web". */
 export async function publicarEnMercado(id, zona, { alPublicar = null } = {}) {
   const cuenta = await obtener("/api/account");
   const usuario = (cuenta.usuario || "").replace(/^@/, "");
   if (!usuario || cuenta.tipo === "ninguna") {
-    avisar("Inicia sesión en «Cuenta» antes de publicar en el Mercado.", "mal");
+    notify(t("ce.sign_in_first"), "mal");
     return;
   }
   const previa = await enviar("/api/catalog/publish", { id, simular: true });
@@ -93,41 +95,41 @@ export async function publicarEnMercado(id, zona, { alPublicar = null } = {}) {
 
   async function confirmarYSubir() {
     if (distinto && !marca?.checked) {
-      avisar(`Marca «Usar @${usuario} como editor» antes de publicar.`, "mal");
+      notify(t("ce.align_editor_first", { user: usuario }), "mal");
       return;
     }
     const r = await enviar("/api/catalog/publish", { id, simular: false, alinear_editor: !!marca?.checked });
-    vaciar(destino);
-    avisar(`Publicado ${r.editor}/${r.id}@${r.version}`);
+    clear(destino);
+    notify(t("ce.published", { editor: r.editor, id: r.id, version: r.version }));
     if (alPublicar) await alPublicar(r);
   }
 
-  vaciar(destino,
+  clear(destino,
     h("div", { class: "banda" },
-      h("b", { texto: "Publicar en el Mercado" }),
-      h("p", { texto: `${previa.editor || editor}/${previa.id}@${previa.version}` }),
-      h("p", { class: "tenue", texto: `${bytesLegibles(previa.tamano || 0)} · sha256 ${previa.sha256 || "?"}` }),
-      h("p", { texto: distinto
-        ? `El sistema declara editor «${editor}» y tu sesión es @${usuario}. Marca la casilla para alinearlo antes de publicar.`
-        : `Se publicará con tu cuenta @${usuario}. Esta versión queda fija: para cambiarla luego publicarás una versión nueva.` }),
-      distinto ? h("label", { class: "casilla" }, marca, h("span", { texto: `Usar @${usuario} como editor` })) : null,
+      h("b", { text: t("ce.publish_title") }),
+      h("p", { text: `${previa.editor || editor}/${previa.id}@${previa.version}` }),
+      h("p", { class: "tenue", text: `${bytesLegibles(previa.tamano || 0)} \u00B7 sha256 ${previa.sha256 || "?"}` }),
+      h("p", { text: distinto
+        ? t("ce.editor_mismatch", { editor: editor, user: usuario })
+        : t("ce.editor_match", { user: usuario }) }),
+      distinto ? h("label", { class: "casilla" }, marca, h("span", { text: t("ce.use_as_editor", { user: usuario }) })) : null,
       h("div", { class: "fila" },
-        boton("Cancelar", () => vaciar(destino), { clase: "pequeno fantasma" }),
-        boton("Publicar", confirmarYSubir, { clase: "pequeno primario" }))));
+        button(t("common.cancel"), () => clear(destino), { class: "pequeno fantasma" }),
+        button(t("ce.publish_btn"), confirmarYSubir, { class: "pequeno primario" }))));
 }
 
 const leerJSON = (texto) => { try { return JSON.parse(texto); } catch { return null; } };
 
-/** Formulario de lo básico de sistema.uxyn.json: título, qué resuelve, tipo, problemas y lo que queda fuera. */
+/** Form for the basics of sistema.uxyn.json: title, what it solves, type, problems and what is left out. */
 
 /**
- * Editor de un sistema del catálogo local. Archivos visibles por defecto.
- * Devuelve { nodo, rutaActual, textarea, recargar, abrirPestana, panelPublicar }.
+ * Editor of a local catalog system. Files visible by default.
+ * Returns { nodo, rutaActual, textarea, recargar, abrirPestana, panelPublicar }.
  */
 export async function editorSistema(id, { alCambiar = async () => {}, pestanaInicial = "archivos", alPedirSeccion = null } = {}) {
   const piezas = h("div", { class: "piezas" });
   const basico = h("div", { class: "pila" });
-  const sincronia = h("div", { class: "pila salida-panel", "aria-label": "Publicar en el Mercado" });
+  const sincronia = h("div", { class: "pila salida-panel", "aria-label": t("ce.publish_title") });
   const version = h("span", {});
   let elegirPestana = () => {};
 
@@ -135,27 +137,28 @@ export async function editorSistema(id, { alCambiar = async () => {}, pestanaIni
     const c = await obtener("/api/catalog/completeness", { id });
     const presentes = new Set(c.piezas || []);
     const recomendadas = new Set(c.faltan_recomendadas || []);
-    vaciar(piezas, Object.entries(PIEZAS).map(([p, nombre]) => {
+    clear(piezas, Object.entries(PIEZAS).map(([p, nameKey]) => {
       const casilla = h("input", { type: "checkbox", checked: presentes.has(p) });
       casilla.addEventListener("change", async () => {
         const accion = casilla.checked ? "agregar" : "quitar";
-        if (accion === "quitar" && !(await confirmar({ titulo: `Quitar «${nombre}»`, texto: "Se borran los archivos de esta pieza en el sistema.", si: "Quitar", peligro: true }))) {
+        const nombre = t(nameKey);
+        if (accion === "quitar" && !(await confirm({ title: t("ce.piece_remove_title", { name: nombre }), text: t("ce.piece_remove_text"), yes: t("agents.remove"), danger: true }))) {
           casilla.checked = true;
           return;
         }
         try {
           const r = await enviar("/api/catalog/piece", { id, accion, pieza: p });
-          avisar(`${nombre}: ${accion === "agregar" ? "añadida" : "quitada"}` + (r.length ? `. Pendiente: ${r.join("; ")}` : ""), r.length ? "mal" : "");
+          notify(`${nombre}: ${accion === "agregar" ? t("ce.piece_added") : t("ce.piece_removed")}` + (r.length ? `${t("ce.piece_pending")}${r.join("; ")}` : ""), r.length ? "mal" : "");
         } catch (e) { casilla.checked = !casilla.checked; throw e; }
         await recargar();
       });
-      return h("label", { class: "pieza" + (presentes.has(p) ? " activa" : "") }, casilla, h("span", { texto: nombre }),
-        recomendadas.has(p) ? insignia("recomendada", "nota") : null);
+      return h("label", { class: "pieza" + (presentes.has(p) ? " activa" : "") }, casilla, h("span", { text: t(nameKey) }),
+        recomendadas.has(p) ? badge(t("ce.piece_recommended"), "nota") : null);
     }));
   }
   const archivos = await explorador(id, {
     alGuardado: async (rel) => {
-      if (rel === "sistema.uxyn.json") vaciar(basico, await formularioBasico(id, recargar));
+      if (rel === "sistema.uxyn.json") clear(basico, await formularioBasico(id, recargar));
       await alCambiar();
     },
     alCambiarArchivos: async () => { await pintarPiezas(); await alCambiar(); },
@@ -163,21 +166,21 @@ export async function editorSistema(id, { alCambiar = async () => {}, pestanaIni
   async function subirVersion(nivel) {
     const v = await enviar("/api/catalog/version", { id, nivel });
     version.textContent = v;
-    avisar(`Versión ${v}. Actualiza tus proyectos para recibirla.`);
+    notify(t("ce.version_bumped", { version: v }));
     await alCambiar();
   }
   let primera = true;
   async function recargar({ notificar = true } = {}) {
     const meta = (await catalogo(true)).find((m) => m.id === id);
     version.textContent = meta?.version || "";
-    vaciar(basico, await formularioBasico(id, recargar));
-    // El explorador ya cargó al crearse: la primera vez no hace falta volver a leer los archivos.
+    clear(basico, await formularioBasico(id, recargar));
+    // The explorer already loaded when created: the first time the files need no re-read.
     await Promise.all([pintarPiezas(), primera ? null : archivos.recargar()]);
     primera = false;
-    // Evita tormenta de pintados al montar el editor (lista + franjas en cascada).
+    // Avoids a repaint storm when mounting the editor (list + strips in cascade).
     if (notificar) await alCambiar();
   }
-  // En el Taller guiado (sin pestañas) las secciones viven en pasos: abrir un archivo lleva al paso que lo trabaja.
+  // In the guided workshop (no tabs) the sections live in steps: opening a file jumps to the step that works it.
   const mostrarSeccion = (s, rel) => (alPedirSeccion ? alPedirSeccion(s, rel) : elegirPestana(s));
   async function abrirArchivo(rel, opciones) {
     await mostrarSeccion("archivos", rel);
@@ -191,17 +194,17 @@ export async function editorSistema(id, { alCambiar = async () => {}, pestanaIni
   const secciones = {
     archivos: h("div", { class: "pila" }, archivos.nodo),
     basico: h("div", { class: "pila" }, basico),
-    piezas: h("div", { class: "pila" }, h("p", { class: "tenue", texto: "Activa las partes que necesita tu sistema. Las marcadas como recomendadas suelen hacer falta." }), piezas),
+    piezas: h("div", { class: "pila" }, h("p", { class: "tenue", text: t("ce.pieces_hint") }), piezas),
     version: h("div", { class: "pila" },
-      h("div", { class: "fila" }, h("span", {}, "Versión local ", h("b", {}, version)), h("span", { class: "espacio" }),
-        boton("Arreglo pequeño", () => subirVersion("parche"), { clase: "pequeno", titulo: "+ parche" }),
-        boton("Mejora", () => subirVersion("menor"), { clase: "pequeno", titulo: "+ menor" }),
-        boton("Cambio grande", () => subirVersion("mayor"), { clase: "pequeno", titulo: "+ mayor" })),
-      h("p", { class: "tenue", texto: "Publicar y sincronizar están en la barra de salida del taller." })),
+      h("div", { class: "fila" }, h("span", {}, t("ce.local_version"), h("b", {}, version)), h("span", { class: "espacio" }),
+        button(t("ce.bump_patch"), () => subirVersion("parche"), { class: "pequeno", titulo: "+ parche" }),
+        button(t("ce.bump_minor"), () => subirVersion("menor"), { class: "pequeno", titulo: "+ menor" }),
+        button(t("ce.bump_major"), () => subirVersion("mayor"), { class: "pequeno", titulo: "+ mayor" })),
+      h("p", { class: "tenue", text: t("ce.version_hint") })),
   };
   const ids = ["archivos", "basico", "piezas", "version"];
-  const barra = pestanas(
-    [["archivos", "Archivos"], ["basico", "Lo básico"], ["piezas", "Piezas"], ["version", "Versión"]],
+  const barra = tabs(
+    [["archivos", t("fe.files")], ["basico", t("ce.tab.basics")], ["piezas", t("ce.tab.pieces")], ["version", t("ce.tab.version")]],
     (s) => {
       for (const [k, nodo] of Object.entries(secciones)) nodo.hidden = k !== s;
     },
@@ -233,7 +236,7 @@ export async function editorSistema(id, { alCambiar = async () => {}, pestanaIni
   };
 }
 
-/** Diálogo para crear un sistema: con lo mínimo (esqueleto) o desde una especificación. Devuelve el id creado. */
-/** Diálogo «Crear sistema». Devuelve el id creado, o { id, conversacion } si lo creó el agente; null si se cancela. */
+/** Dialog to create a system: with the minimum (skeleton) or from a specification. Returns the created id. */
+/** Dialog "Create system". Returns the created id, or { id, conversacion } if the agent created it; null if cancelled. */
 
 export { crearSistema };
