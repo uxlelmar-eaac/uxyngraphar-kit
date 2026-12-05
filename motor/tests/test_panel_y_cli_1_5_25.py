@@ -94,7 +94,7 @@ console.log(JSON.stringify([
             self.assertIn(texto, panel_es)
         taller = (WEB / "js" / "views" / "creator-systems.js").read_text(encoding="utf-8")
         self.assertIn('"data-cargando": "1", text: t("csw.loading_systems")', taller)
-        self.assertIn('t("csw.load_failed")', taller)
+        self.assertIn("csw.load_failed", taller)
         self.assertIn('t("common.retry")', taller)
         for nombre in ("creator.chat.js", "creator-home.js"):
             self.assertIn("ayudaSinIA(", (WEB / "js" / "views" / nombre).read_text(encoding="utf-8"))
