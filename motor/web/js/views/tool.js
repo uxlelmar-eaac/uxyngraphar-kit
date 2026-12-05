@@ -1,310 +1,314 @@
-// Herramienta y ajustes: versión, actualizar uxyngraphar y los sistemas de todos los proyectos, versiones guardadas,
-// accesos directos y desinstalar.
+// Tool and settings: version, update uxyngraphar and the systems of every project, saved versions,
+// shortcuts and uninstall.
 
-import { obtener, enviar, esperarServidor, nombreDe } from "../api.js";
+import { get, post, waitForServer, baseName } from "../api.js";
 import { t } from "../i18n/index.js";
-import { h, vaciar, cabecera, boton, insignia, avisar, confirmar, dialogo } from "../ui.js";
+import { h, clear, header, button, badge, notify, confirm, dialog } from "../ui.js";
 
-const TRAS_ACTUALIZAR = "uxyn-tras-actualizar";
+const AFTER_UPDATE = "uxyn-tras-actualizar";
 
 export async function vista() {
-  const info = await obtener("/api/tool");
-  const estadoVersion = h("div", { class: "pila" }, h("div", { class: "cargando" }, "Buscando versiones nuevas…"));
-  const registro = h("pre", { hidden: true, "aria-live": "polite" });
+  const info = await get("/api/tool");
+  const versionState = h("div", { class: "pila" }, h("div", { class: "cargando" }, t("tool.version.checking")));
+  const output = h("pre", { hidden: true, "aria-live": "polite" });
 
-  async function comprobar(forzar) {
-    const u = await obtener("/api/tool/latest", forzar ? { forzar: 1 } : {});
+  async function checkLatest(force) {
+    const u = await get("/api/tool/latest", force ? { forzar: 1 } : {});
     if (u.hay_nueva) {
-      vaciar(estadoVersion, h("div", { class: "banda acento" }, h("b", { texto: `Hay una versión nueva: ${u.ultima}` }), h("span", { class: "espacio" }),
-        boton(`Actualizar a ${u.ultima}`, () => actualizar(""), { clase: "primario", icono: "descargar" })));
+      clear(versionState, h("div", { class: "banda acento" }, h("b", { text: t("tool.version.new", { version: u.ultima }) }), h("span", { class: "espacio" }),
+        button(t("tool.version.update_to", { version: u.ultima }), () => updateTo(""), { class: "primario", icono: "descargar" })));
     } else if (u.error) {
-      vaciar(estadoVersion, h("div", { class: "banda aviso" }, "No pude consultar si hay versiones nuevas (¿sin internet?).", h("span", { class: "espacio" }),
-        boton("Reintentar", () => comprobar(true), { clase: "pequeno" })));
+      clear(versionState, h("div", { class: "banda aviso" }, t("tool.version.check_failed"), h("span", { class: "espacio" }),
+        button(t("common.retry"), () => checkLatest(true), { class: "pequeno" })));
     } else {
-      vaciar(estadoVersion, h("div", { class: "banda bien" }, `Tienes la última versión (${u.actual}).`, h("span", { class: "espacio" }),
-        boton("Buscar de nuevo", () => comprobar(true), { clase: "pequeno" })));
+      clear(versionState, h("div", { class: "banda bien" }, t("tool.version.up_to_date", { version: u.actual }), h("span", { class: "espacio" }),
+        button(t("tool.version.check_again"), () => checkLatest(true), { class: "pequeno" })));
     }
   }
 
-  async function seguir(progreso) {
-    registro.hidden = false;
-    let p = progreso;
+  async function follow(progress) {
+    output.hidden = false;
+    let p = progress;
     while (p.estado === "en_curso") {
-      registro.textContent = p.lineas.join("\n");
-      registro.scrollTop = registro.scrollHeight;
+      output.textContent = p.lineas.join("\n");
+      output.scrollTop = output.scrollHeight;
       await new Promise((r) => setTimeout(r, 1000));
-      p = await obtener("/api/tool/progress");
+      p = await get("/api/tool/progress");
     }
-    registro.textContent = p.lineas.join("\n");
-    if (p.estado === "error") throw new Error("La actualización no se completó. Revisa el registro de abajo.");
-    if (!p.reiniciar) { avisar("Ya tenías esa versión activa."); return; }
-    vaciar(estadoVersion, h("div", { class: "cargando" }, h("span", { class: "giro" }), `Reiniciando el panel con la versión ${p.version}…`));
-    sessionStorage.setItem(TRAS_ACTUALIZAR, p.version);
-    await enviar("/api/restart");
-    if (await esperarServidor()) location.reload();
-    else throw new Error("El panel no volvió a arrancar. Ábrelo de nuevo con el acceso directo o el comando uxyngraphar.");
+    output.textContent = p.lineas.join("\n");
+    if (p.estado === "error") throw new Error(t("tool.update.incomplete"));
+    if (!p.reiniciar) { notify(t("tool.update.already_active")); return; }
+    clear(versionState, h("div", { class: "cargando" }, h("span", { class: "giro" }), t("tool.update.restarting", { version: p.version })));
+    sessionStorage.setItem(AFTER_UPDATE, p.version);
+    await post("/api/restart");
+    if (await waitForServer()) location.reload();
+    else throw new Error(t("tool.update.no_boot"));
   }
 
-  const actualizar = async (version) => seguir(await enviar("/api/tool/update", { version }));
-  const usar = (v) => async () => {
-    if (!(await confirmar({ titulo: `Usar la versión ${v}`, texto: "El panel se reiniciará con esa versión. Tus proyectos no cambian hasta que actualices sus sistemas.", si: "Cambiar de versión" }))) return;
-    await seguir(await enviar("/api/tool/use", { version: v }));
+  const updateTo = async (version) => follow(await post("/api/tool/update", { version }));
+  const useVersion = (v) => async () => {
+    if (!(await confirm({ title: t("tool.use.title", { version: v }), text: t("tool.use.text"), yes: t("tool.use.yes") }))) return;
+    await follow(await post("/api/tool/use", { version: v }));
   };
 
-  const recienActualizado = sessionStorage.getItem(TRAS_ACTUALIZAR);
-  sessionStorage.removeItem(TRAS_ACTUALIZAR);
-  if (info.instalada) comprobar(false).catch(() => {});
-  else vaciar(estadoVersion, h("div", { class: "banda aviso" }, "Estás usando la copia del repositorio: se actualiza con git, no desde aquí."));
+  const justUpdated = sessionStorage.getItem(AFTER_UPDATE);
+  sessionStorage.removeItem(AFTER_UPDATE);
+  if (info.instalada) checkLatest(false).catch(() => {});
+  else clear(versionState, h("div", { class: "banda aviso" }, t("tool.repo_copy")));
 
   return h("div", {},
-    cabecera(t("tool.title"), t("tool.subtitle")),
-    recienActualizado ? h("div", { class: "banda bien", style: "margin-bottom:16px" }, h("b", { texto: `uxyngraphar se actualizó a ${recienActualizado}.` }),
-      " Los sistemas de tus proyectos pueden tener mejoras.", h("span", { class: "espacio" }), boton("Actualizar todos mis proyectos", actualizarProyectos, { clase: "primario" })) : null,
-    h("div", { class: "tarjeta pila" }, h("div", { class: "fila separada" }, h("h2", { texto: "Versión" }), insignia(info.version, "acento")), estadoVersion, registro),
-    await tarjetaCuenta(),
-    await tarjetaBiblioteca(),
-    h("div", { class: "tarjeta pila" }, h("h2", { texto: "Sistemas de mis proyectos" }),
-      h("p", { class: "tenue", texto: "Actualiza (o repara) de una vez los sistemas de todos tus proyectos con la versión del catálogo que tienes ahora." }),
-      h("div", {}, boton("Actualizar todos mis proyectos", actualizarProyectos, { icono: "descargar" }))),
-    info.instalada && info.anterior && info.anterior !== info.activa ? h("div", { class: "tarjeta pila" }, h("h2", { texto: "¿Algo no va bien tras actualizar?" }),
-      h("p", { class: "tenue", texto: `Vuelve a la versión que tenías antes (${info.anterior}). Tus datos se respaldan y la versión se comprueba antes de activarla; si algo falla, todo queda como estaba.` }),
-      h("div", {}, boton(`Volver a la versión anterior (${info.anterior})`, volverAnterior, { icono: "deshacer" }))) : null,
-    info.guardadas.length > 1 ? h("div", { class: "tarjeta pila" }, h("h2", { texto: "Versiones guardadas" }),
-      h("p", { class: "tenue", texto: "Si algo falla tras actualizar, puedes volver a una versión anterior." }),
-      h("ul", { class: "lista" }, info.guardadas.map((v) => h("li", {}, h("span", { class: "espacio", texto: v }),
-        v === info.activa ? insignia("activa", "bien") : boton("Usar esta", usar(v), { clase: "pequeno" }))))) : null,
-    h("div", { class: "tarjeta pila" }, h("h2", { texto: "Reparar" }),
-      h("p", { class: "tenue", texto: "Revisa la herramienta (versión activa, archivos dañados, comando, PATH, accesos directos) y, si quieres, tus proyectos (cambios cortados, sistemas alterados, flujo inválido). No cambia de versión ni toca tu trabajo." }),
-      h("div", { class: "fila" }, boton("Reparar la herramienta", () => reparar(false)), boton("Reparar herramienta y proyectos", () => reparar(true)))),
-    await tarjetaAccesos(),
-    await tarjetaHistorial(),
-    h("div", { class: "tarjeta pila" }, h("h2", { texto: "Carpeta de uxyngraphar" }), h("p", {}, h("code", { texto: info.carpeta })),
-      h("p", { class: "tenue", texto: "Aquí se guardan la herramienta, tu lista de proyectos, tus flujos guardados y los respaldos." })),
-    h("div", { class: "tarjeta pila", style: "border-color:var(--mal)" }, h("h2", { texto: "Desinstalar" }),
-      h("p", { class: "tenue", texto: "Eliges qué quitar: todo, solo la herramienta (núcleo y panel), uxyngraphar de tus proyectos o solo los accesos directos. Antes de borrar nada verás la lista exacta." }),
-      h("div", {}, boton("Desinstalar…", desinstalar, { clase: "peligro" }))));
+    header(t("tool.title"), t("tool.subtitle")),
+    justUpdated ? h("div", { class: "banda bien", style: "margin-bottom:16px" }, h("b", { text: t("tool.just_updated", { version: justUpdated }) }),
+      t("tool.just_updated_hint"), h("span", { class: "espacio" }), button(t("tool.update_all_projects"), updateProjects, { class: "primario" })) : null,
+    h("div", { class: "tarjeta pila" }, h("div", { class: "fila separada" }, h("h2", { text: t("tool.version_title") }), badge(info.version, "acento")), versionState, output),
+    await accountCard(),
+    await libraryCard(),
+    h("div", { class: "tarjeta pila" }, h("h2", { text: t("tool.projects_systems_title") }),
+      h("p", { class: "tenue", text: t("tool.projects_systems_text") }),
+      h("div", {}, button(t("tool.update_all_projects"), updateProjects, { icono: "descargar" }))),
+    info.instalada && info.anterior && info.anterior !== info.activa ? h("div", { class: "tarjeta pila" }, h("h2", { text: t("tool.trouble_title") }),
+      h("p", { class: "tenue", text: t("tool.previous_text", { version: info.anterior }) }),
+      h("div", {}, button(t("tool.previous_button", { version: info.anterior }), backToPrevious, { icono: "deshacer" }))) : null,
+    info.guardadas.length > 1 ? h("div", { class: "tarjeta pila" }, h("h2", { text: t("tool.saved_title") }),
+      h("p", { class: "tenue", text: t("tool.saved_text") }),
+      h("ul", { class: "lista" }, info.guardadas.map((v) => h("li", {}, h("span", { class: "espacio", text: v }),
+        v === info.activa ? badge(t("tool.active_badge"), "bien") : button(t("tool.use_this"), useVersion(v), { class: "pequeno" }))))) : null,
+    h("div", { class: "tarjeta pila" }, h("h2", { text: t("tool.repair_title") }),
+      h("p", { class: "tenue", text: t("tool.repair_text") }),
+      h("div", { class: "fila" }, button(t("tool.repair_tool"), () => repair(false)), button(t("tool.repair_both"), () => repair(true)))),
+    await shortcutsCard(),
+    await historyCard(),
+    h("div", { class: "tarjeta pila" }, h("h2", { text: t("tool.folder_title") }), h("p", {}, h("code", { text: info.carpeta })),
+      h("p", { class: "tenue", text: t("tool.folder_text") })),
+    h("div", { class: "tarjeta pila", style: "border-color:var(--mal)" }, h("h2", { text: t("tool.uninstall_title") }),
+      h("p", { class: "tenue", text: t("tool.uninstall_text") }),
+      h("div", {}, button(t("tool.uninstall_button"), uninstallFlow, { class: "peligro" }))));
 
-  async function volverAnterior() {
-    if (!(await confirmar({ titulo: `Volver a la versión ${info.anterior}`, texto: "El panel se reiniciará con esa versión. Tus proyectos no cambian.", si: "Volver" }))) return;
-    await seguir(await enviar("/api/tool/previous"));
+  async function backToPrevious() {
+    if (!(await confirm({ title: t("tool.previous_title", { version: info.anterior }), text: t("tool.previous_confirm_text"), yes: t("tool.previous_yes") }))) return;
+    await follow(await post("/api/tool/previous"));
   }
 
-  async function reparar(conProyectos) {
-    const r = await enviar("/api/tool/repair", { proyectos: conProyectos });
-    const filas = [...r.hechos.map((x) => ["bien", x]), ...r.problemas.map((x) => ["mal", x]),
-      ...(r.proyectos || []).map((p) => [p.error ? "mal" : "bien", `${nombreDe(p.ruta)}: ${p.error || p.hechos.join("; ") || "sano"}`])];
-    await dialogo({ titulo: "Reparación", cancelar: "Cerrar", contenido: filas.length
-      ? h("ul", { class: "lista" }, filas.map(([tipo, texto]) => h("li", {}, insignia(tipo === "bien" ? "ok" : "problema", tipo), h("span", { texto }))))
-      : h("p", { texto: "Todo estaba bien: no hubo nada que reparar." }) });
+  async function repair(withProjects) {
+    const r = await post("/api/tool/repair", { proyectos: withProjects });
+    const rows = [...r.hechos.map((x) => ["bien", x]), ...r.problemas.map((x) => ["mal", x]),
+      ...(r.proyectos || []).map((p) => [p.error ? "mal" : "bien", `${baseName(p.ruta)}: ${p.error || p.hechos.join("; ") || t("tool.repair_healthy")}`])];
+    await dialog({ title: t("tool.repair_done_title"), cancel: t("common.close"), content: rows.length
+      ? h("ul", { class: "lista" }, rows.map(([kind, text]) => h("li", {}, badge(kind === "bien" ? t("tool.repair.badge_ok") : t("tool.repair.badge_problem"), kind), h("span", { text }))))
+      : h("p", { text: t("tool.repair_ok") }) });
   }
 
-  async function desinstalar() {
-    const alcances = [
-      ["herramienta", "Solo la herramienta (núcleo y panel)", "Quita el comando, el panel, el PATH, los accesos directos, tu lista de proyectos y tus flujos guardados. Tus proyectos no se tocan."],
-      ["proyectos", "uxyngraphar de mis proyectos", "Quita uxyngraphar de los proyectos que elijas. La herramienta se queda."],
-      ["todo", "Todo", "La herramienta y uxyngraphar de todos tus proyectos registrados."],
-      ["accesos", "Solo los accesos directos", "Quita los accesos del menú, el escritorio y la barra. Nada más."],
+  async function uninstallFlow() {
+    const scopes = [
+      ["herramienta", "tool.uninstall.scope_tool", "tool.uninstall.scope_tool_text"],
+      ["proyectos", "tool.uninstall.scope_projects", "tool.uninstall.scope_projects_text"],
+      ["todo", "tool.uninstall.scope_all", "tool.uninstall.scope_all_text"],
+      ["accesos", "tool.uninstall.scope_shortcuts", "tool.uninstall.scope_shortcuts_text"],
     ];
-    const radios = alcances.map(([valor], i) => h("input", { type: "radio", name: "alcance", value: valor, checked: i === 0 }));
-    const lista = await obtener("/api/projects").catch(() => []);
-    const marcas = lista.map((p) => h("input", { type: "checkbox", value: p.ruta, checked: true }));
-    const proyectosZona = h("div", { class: "pila", hidden: true }, h("b", { texto: "Proyectos" }),
-      lista.length ? h("ul", { class: "lista desplazable" }, lista.map((p, i) => h("li", {}, h("label", { class: "casilla", style: "flex:1" }, marcas[i],
-        h("span", {}, h("b", { texto: p.nombre }), h("div", { class: "tenue", texto: p.ruta }))))))
-        : h("p", { class: "tenue", texto: "No tienes proyectos en tu lista." }));
-    const trabajo = h("input", { type: "checkbox" });
-    const trabajoZona = h("label", { class: "casilla", hidden: true }, trabajo, h("span", { texto: "Borrar también el trabajo guardado de cada proyecto (.uxyngraphar/trabajo)" }));
-    const elegido = () => radios.find((r) => r.checked).value;
-    const refrescar = () => {
-      proyectosZona.hidden = elegido() !== "proyectos";
-      trabajoZona.hidden = !["todo", "proyectos"].includes(elegido());
+    const radios = scopes.map(([value], i) => h("input", { type: "radio", name: "alcance", value: value, checked: i === 0 }));
+    const projects = await get("/api/projects").catch(() => []);
+    const boxes = projects.map((p) => h("input", { type: "checkbox", value: p.ruta, checked: true }));
+    const projectsZone = h("div", { class: "pila", hidden: true }, h("b", { text: t("tool.uninstall.projects") }),
+      projects.length ? h("ul", { class: "lista desplazable" }, projects.map((p, i) => h("li", {}, h("label", { class: "casilla", style: "flex:1" }, boxes[i],
+        h("span", {}, h("b", { text: p.nombre }), h("div", { class: "tenue", text: p.ruta }))))))
+        : h("p", { class: "tenue", text: t("tool.uninstall.no_projects") }));
+    const workBox = h("input", { type: "checkbox" });
+    const workZone = h("label", { class: "casilla", hidden: true }, workBox, h("span", { text: t("tool.uninstall.work_box") }));
+    const picked = () => radios.find((r) => r.checked).value;
+    const refresh = () => {
+      projectsZone.hidden = picked() !== "proyectos";
+      workZone.hidden = !["todo", "proyectos"].includes(picked());
     };
-    radios.forEach((r) => r.addEventListener("change", refrescar));
-    const contenido = h("div", { class: "pila" },
-      h("ul", { class: "lista" }, alcances.map(([, titulo, texto], i) => h("li", {}, h("label", { class: "casilla", style: "flex:1" }, radios[i],
-        h("span", {}, h("b", { texto: titulo }), h("div", { class: "tenue", texto })))))),
-      proyectosZona, trabajoZona);
-    const pedido = await dialogo({ titulo: "Desinstalar", contenido, acciones: [{ texto: "Ver lo que se quitará", clase: "primario", accion: () => ({
-      alcance: elegido(), rutas: elegido() === "proyectos" ? marcas.filter((m) => m.checked).map((m) => m.value) : [], con_trabajo: trabajo.checked }) }] });
-    if (!pedido) return;
-    if (pedido.alcance === "proyectos" && !pedido.rutas.length) return avisar("No elegiste ningún proyecto.", "mal");
-    const plan = await enviar("/api/tool/uninstall", { ...pedido, simular: true });
-    const propios = plan.catalogo || [];
-    const borrarPropios = h("input", { type: "checkbox" });
-    const seguro = await dialogo({ titulo: "Esto es lo que se quitará", contenido: h("div", { class: "pila" },
-      h("pre", { texto: plan.texto, style: "max-height:50vh;overflow:auto" }),
-      propios.length ? h("label", { class: "casilla" }, borrarPropios,
-        h("span", { texto: `Borrar también los ${propios.length} sistemas que escribiste (si no, no se desinstala nada)` })) : null),
-      acciones: [{ texto: "Desinstalar", clase: "peligro lleno" }] });
-    if (!seguro) return;
-    if (propios.length && !borrarPropios.checked) {
-      return avisar("No se desinstaló nada: tus sistemas siguen donde estaban. Muévelos fuera de la carpeta de uxyngraphar o marca la casilla.", "mal");
+    radios.forEach((r) => r.addEventListener("change", refresh));
+    const content = h("div", { class: "pila" },
+      h("ul", { class: "lista" }, scopes.map(([, titleKey, textKey], i) => h("li", {}, h("label", { class: "casilla", style: "flex:1" }, radios[i],
+        h("span", {}, h("b", { text: t(titleKey) }), h("div", { class: "tenue", text: t(textKey) })))))),
+      projectsZone, workZone);
+    const request = await dialog({ title: t("tool.uninstall_title"), content, actions: [{ text: t("tool.uninstall.preview_button"), class: "primario", action: () => ({
+      alcance: picked(), rutas: picked() === "proyectos" ? boxes.filter((b) => b.checked).map((b) => b.value) : [], con_trabajo: workBox.checked }) }] });
+    if (!request) return;
+    if (request.alcance === "proyectos" && !request.rutas.length) return notify(t("tool.uninstall.none_picked"), "mal");
+    const plan = await post("/api/tool/uninstall", { ...request, simular: true });
+    const ownSystems = plan.catalogo || [];
+    const deleteOwn = h("input", { type: "checkbox" });
+    const sure = await dialog({ title: t("tool.uninstall.confirm_title"), content: h("div", { class: "pila" },
+      h("pre", { text: plan.texto, style: "max-height:50vh;overflow:auto" }),
+      ownSystems.length ? h("label", { class: "casilla" }, deleteOwn,
+        h("span", { text: t("tool.uninstall.delete_own", { count: ownSystems.length }) })) : null),
+      actions: [{ text: t("tool.uninstall.confirm_button"), class: "peligro lleno" }] });
+    if (!sure) return;
+    if (ownSystems.length && !deleteOwn.checked) {
+      return notify(t("tool.uninstall.nothing_removed"), "mal");
     }
-    pedido.con_catalogo = propios.length > 0;
-    const informe = await enviar("/api/tool/uninstall", pedido);
-    if (["todo", "herramienta"].includes(pedido.alcance)) {
-      document.querySelector("#desconectado h2").textContent = informe.pendiente.length ? "Desinstalación con avisos" : "uxyngraphar se desinstaló";
-      document.querySelector("#desconectado p").textContent = informe.texto;
+    request.con_catalogo = ownSystems.length > 0;
+    const report = await post("/api/tool/uninstall", request);
+    if (["todo", "herramienta"].includes(request.alcance)) {
+      document.querySelector("#desconectado h2").textContent = report.pendiente.length ? t("tool.uninstall.done_warnings") : t("tool.uninstall.done");
+      document.querySelector("#desconectado p").textContent = report.texto;
       document.getElementById("desconectado").hidden = false;
       return;
     }
-    await dialogo({ titulo: "Desinstalación terminada", cancelar: "Cerrar", contenido: h("pre", { texto: informe.texto, style: "max-height:50vh;overflow:auto" }) });
+    await dialog({ title: t("tool.uninstall.done_title"), cancel: t("common.close"), content: h("pre", { text: report.texto, style: "max-height:50vh;overflow:auto" }) });
     location.reload();
   }
 }
 
-export async function actualizarProyectos() {
-  const resultados = await enviar("/api/tool/projects");
-  if (!resultados.length) return avisar("No tienes proyectos en tu lista.");
-  await dialogo({ titulo: "Proyectos actualizados", cancelar: "Cerrar", contenido: h("ul", { class: "lista" }, resultados.map((r) => h("li", {},
-    h("b", { class: "espacio", texto: nombreDe(r.ruta) }),
-    r.error ? h("span", { class: "insignia mal", texto: r.error }) : insignia(r.actualizados.length ? `${r.actualizados.length} actualizado(s)` : "ya estaba al día", "bien")))) });
+export async function updateProjects() {
+  const results = await post("/api/tool/projects");
+  if (!results.length) return notify(t("tool.uninstall.no_projects"));
+  await dialog({ title: t("tool.projects_updated_title"), cancel: t("common.close"), content: h("ul", { class: "lista" }, results.map((r) => h("li", {},
+    h("b", { class: "espacio", text: baseName(r.ruta) }),
+    r.error ? h("span", { class: "insignia mal", text: r.error }) : badge(r.actualizados.length ? t("tool.projects_updated_count", { count: r.actualizados.length }) : t("tool.projects_up_to_date"), "bien")))) });
 }
 
-export async function tarjetaAccesos({ titulo = "Accesos directos", explicacion = "Abre el panel sin usar la terminal, desde el menú, el escritorio o la barra de tareas.", marcarPorDefecto = false } = {}) {
-  const datos = await obtener("/api/shortcuts");
-  const zona = h("div", { class: "tarjeta pila" });
-  const pintar = (d) => {
-    const ninguno = !d.disponibles.some((a) => a.creado);
-    const casillas = d.disponibles.map((a) => h("input", { type: "checkbox", value: a.tipo, disabled: !a.posible,
-      checked: a.creado || (marcarPorDefecto && ninguno && a.posible && a.tipo === "menu") }));
-    vaciar(zona, h("h2", { texto: titulo }), h("p", { class: "tenue", texto: explicacion }),
-      !d.lanzador ? h("div", { class: "banda aviso", texto: "Los accesos directos necesitan la herramienta instalada con el comando de instalación de una línea." }) : null,
+// `tarjetaAccesos`: legacy Spanish name still imported by welcome.js until its next touch-up.
+export async function shortcutsCard({ title = t("tool.shortcuts_title"), description = t("tool.shortcuts_exp"), markByDefault = false } = {}) {
+  const data = await get("/api/shortcuts");
+  const zone = h("div", { class: "tarjeta pila" });
+  const render = (d) => {
+    const none = !d.disponibles.some((a) => a.creado);
+    const boxes = d.disponibles.map((a) => h("input", { type: "checkbox", value: a.tipo, disabled: !a.posible,
+      checked: a.creado || (markByDefault && none && a.posible && a.tipo === "menu") }));
+    clear(zone, h("h2", { text: title }), h("p", { class: "tenue", text: description }),
+      !d.lanzador ? h("div", { class: "banda aviso", text: t("tool.shortcuts.need_install") }) : null,
       h("ul", { class: "lista" }, d.disponibles.map((a, i) => h("li", { style: "flex-direction:column;align-items:stretch" },
-        h("label", { class: "casilla" }, casillas[i], h("span", {}, h("b", { texto: a.etiqueta }), a.creado ? " " : null, a.creado ? insignia("creado", "bien") : null)),
-        a.nota ? h("div", { class: "tenue", texto: a.nota }) : null))),
-      h("div", {}, boton("Guardar accesos directos", async () => {
-        const r = await enviar("/api/shortcuts", { tipos: casillas.filter((c) => c.checked && !c.disabled).map((c) => c.value) });
-        (r.avisos || []).forEach((a) => avisar(a));
-        avisar("Accesos directos actualizados");
-        pintar(r);
-      }, { clase: "primario" })));
+        h("label", { class: "casilla" }, boxes[i], h("span", {}, h("b", { text: a.etiqueta }), a.creado ? " " : null, a.creado ? badge(t("tool.shortcuts.created"), "bien") : null)),
+        a.nota ? h("div", { class: "tenue", text: a.nota }) : null))),
+      h("div", {}, button(t("tool.shortcuts.save"), async () => {
+        const r = await post("/api/shortcuts", { tipos: boxes.filter((c) => c.checked && !c.disabled).map((c) => c.value) });
+        (r.avisos || []).forEach((a) => notify(a));
+        notify(t("tool.shortcuts.saved"));
+        render(r);
+      }, { class: "primario" })));
   };
-  pintar(datos);
-  return zona;
+  render(data);
+  return zone;
 }
 
 
-// Historial: las últimas acciones que cambiaron algo (registros/acciones.jsonl), desde la CLI o desde el panel.
-async function tarjetaHistorial() {
-  const acciones = await obtener("/api/history", { limite: 30 }).catch(() => []);
-  const fila = (a) => h("li", {}, insignia(a.resultado === "ok" ? "ok" : "error", a.resultado === "ok" ? "bien" : "mal"),
-    h("span", { class: "espacio", texto: `${a.fecha.replace("T", " ")} · ${a.accion}${a.proyecto ? " · " + nombreDe(a.proyecto) : ""}${a.ids?.length ? " · " + a.ids.join(", ") : ""}${a.error ? " · " + a.error : ""}` }),
-    h("span", { class: "tenue", texto: a.origen }));
-  return h("div", { class: "tarjeta pila" }, h("h2", { texto: "Historial" }),
-    h("p", { class: "tenue", texto: "Las últimas acciones que cambiaron algo en tus proyectos o en la herramienta, desde el panel o desde la terminal." }),
-    acciones.length ? h("ul", { class: "lista desplazable" }, acciones.map(fila)) : h("p", { class: "tenue", texto: "Aún no hay acciones registradas." }));
+// History: the latest actions that changed something (registros/acciones.jsonl), from the CLI or the panel.
+async function historyCard() {
+  const actions = await get("/api/history", { limite: 30 }).catch(() => []);
+  const row = (a) => h("li", {}, badge(a.resultado === "ok" ? "ok" : "error", a.resultado === "ok" ? "bien" : "mal"),
+    h("span", { class: "espacio", text: `${a.fecha.replace("T", " ")} ${t("tool.history.sep")} ${a.accion}${a.proyecto ? ` ${t("tool.history.sep")} ` + baseName(a.proyecto) : ""}${a.ids?.length ? ` ${t("tool.history.sep")} ` + a.ids.join(", ") : ""}${a.error ? ` ${t("tool.history.sep")} ` + a.error : ""}` }),
+    h("span", { class: "tenue", text: a.origen }));
+  return h("div", { class: "tarjeta pila" }, h("h2", { text: t("tool.history_title") }),
+    h("p", { class: "tenue", text: t("tool.history_text") }),
+    actions.length ? h("ul", { class: "lista desplazable" }, actions.map(row)) : h("p", { class: "tenue", text: t("tool.history_empty") }));
 }
 
 
-// Cuenta (K01): conecta este equipo con tu cuenta de uxyngraphar sin copiar tokens (flujo de dispositivo).
-export async function tarjetaCuenta() {
-  const zona = h("div", { class: "tarjeta pila" });
-  let cancelado = false;
+// Account (K01): connects this device with your uxyngraphar account without copying tokens (device flow).
+export async function accountCard() {
+  const zone = h("div", { class: "tarjeta pila" });
+  let cancelled = false;
 
-  async function pintar(comprobar = true) {
-    const c = await obtener("/api/account", comprobar ? { comprobar: 1 } : {});
-    const titulo = h("div", { class: "fila separada" }, h("h2", { texto: "Tu cuenta" }),
-      c.tipo === "sesion" ? insignia(c.valida === false ? "sesión caducada" : `@${c.usuario || "?"}`, c.valida === false ? "mal" : "bien") : null);
+  async function render(check = true) {
+    const c = await get("/api/account", check ? { comprobar: 1 } : {});
+    const title = h("div", { class: "fila separada" }, h("h2", { text: t("tool.account_title") }),
+      c.tipo === "sesion" ? badge(c.valida === false ? t("tool.account.badge_expired") : `@${c.usuario || "?"}`, c.valida === false ? "mal" : "bien") : null);
     if (c.tipo === "sesion" && c.valida !== false) {
-      vaciar(zona, titulo,
-        h("p", { class: "tenue", texto: `Este equipo${c.equipo ? ` («${c.equipo}»)` : ""} está conectado. Tu biblioteca se descarga sola y puedes publicar desde aquí.` }),
-        c.error ? h("div", { class: "banda aviso", texto: `Sin conexión con el servidor ahora: ${c.error}` }) : null,
-        h("div", { class: "fila" }, boton("Cerrar sesión en este equipo", cerrar, { clase: "peligro" })));
+      clear(zone, title,
+        h("p", { class: "tenue", text: t("tool.account.connected", { device: c.equipo ? ` (\u00AB${c.equipo}\u00BB)` : "" }) }),
+        c.error ? h("div", { class: "banda aviso", text: t("tool.account.offline", { error: c.error }) }) : null,
+        h("div", { class: "fila" }, button(t("tool.account.logout_device"), signOut, { class: "peligro" })));
       return;
     }
     if (c.tipo === "publicacion") {
-      vaciar(zona, titulo,
-        h("p", { class: "tenue", texto: "Este equipo usa un token de automatización. Para conectarlo con tu cuenta (biblioteca, compras y Creador), inicia sesión." }),
-        h("div", { class: "fila" }, boton("Iniciar sesión", iniciar, { clase: "primario" })));
+      clear(zone, title,
+        h("p", { class: "tenue", text: t("tool.account.token_text") }),
+        h("div", { class: "fila" }, button(t("tool.account.sign_in"), startLogin, { class: "primario" })));
       return;
     }
-    vaciar(zona, titulo,
-      h("p", { class: "tenue", texto: c.valida === false
-        ? "La sesión de este equipo caducó o se revocó desde la web. Vuelve a conectarlo."
-        : "Conecta este equipo con tu cuenta: tus sistemas obtenidos o comprados se descargan solos y puedes publicar los tuyos." }),
-      c.error ? h("div", { class: "banda aviso", texto: c.error }) : null,
-      h("div", { class: "fila" }, boton("Iniciar sesión", iniciar, { clase: "primario" })));
+    clear(zone, title,
+      h("p", { class: "tenue", text: c.valida === false
+        ? t("tool.account.expired_text")
+        : t("tool.account.connect_text") }),
+      c.error ? h("div", { class: "banda aviso", text: c.error }) : null,
+      h("div", { class: "fila" }, button(t("tool.account.sign_in"), startLogin, { class: "primario" })));
   }
 
-  async function iniciar() {
-    const datos = await enviar("/api/account/login", {});
-    cancelado = false;
-    vaciar(zona, h("h2", { texto: "Aprueba este equipo en la web" }),
-      h("p", {}, "Tu código: ", h("b", { class: "codigo-grande", texto: datos.codigo_usuario })),
-      h("p", { class: "tenue", texto: "Abre el enlace, comprueba que el código coincide y pulsa «Aprobar»." }),
+  async function startLogin() {
+    const data = await post("/api/account/login", {});
+    cancelled = false;
+    clear(zone, h("h2", { text: t("tool.account.approve_title") }),
+      h("p", {}, t("tool.account.your_code"), h("b", { class: "codigo-grande", text: data.codigo_usuario })),
+      h("p", { class: "tenue", text: t("tool.account.approve_text") }),
       h("div", { class: "fila" },
-        h("a", { class: "boton primario", href: datos.url_completa, target: "_blank", rel: "noopener noreferrer", texto: "Abrir uxyngraphar en el navegador" }),
-        boton("Cancelar", () => { cancelado = true; pintar(false); })),
-      h("div", { class: "cargando" }, h("span", { class: "giro" }), "Esperando la aprobación…"));
-    let intervalo = Math.max(1, datos.intervalo || 5) * 1000;
-    const limite = Date.now() + (datos.caduca_en || 600) * 1000;
-    while (!cancelado && Date.now() < limite) {
-      await new Promise((r) => setTimeout(r, intervalo));
-      if (cancelado) return;
-      const r = await enviar("/api/account/lookup", { codigo_dispositivo: datos.codigo_dispositivo });
+        h("a", { class: "boton primario", href: data.url_completa, target: "_blank", rel: "noopener noreferrer", text: t("tool.account.open_browser") }),
+        button(t("common.cancel"), () => { cancelled = true; render(false); })),
+      h("div", { class: "cargando" }, h("span", { class: "giro" }), t("tool.account.waiting")));
+    let interval = Math.max(1, data.intervalo || 5) * 1000;
+    const deadline = Date.now() + (data.caduca_en || 600) * 1000;
+    while (!cancelled && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, interval));
+      if (cancelled) return;
+      const r = await post("/api/account/lookup", { codigo_dispositivo: data.codigo_dispositivo });
       if (r.estado === "aprobado") {
-        avisar(`Equipo conectado como @${r.usuario || "?"}. Descargando tu biblioteca…`);
-        return pintar(false);
+        notify(t("tool.account.approved", { user: r.usuario || "?" }));
+        return render(false);
       }
-      if (r.estado === "lento") intervalo += 5000;
-      if (r.estado === "denegado") { avisar("Se rechazó la conexión de este equipo.", "mal"); return pintar(false); }
+      if (r.estado === "lento") interval += 5000;
+      if (r.estado === "denegado") { notify(t("tool.account.denied"), "mal"); return render(false); }
       if (r.estado === "caducado") break;
     }
-    if (!cancelado) { avisar("El código caducó sin aprobarse. Vuelve a intentarlo.", "mal"); pintar(false); }
+    if (!cancelled) { notify(t("tool.account.code_expired"), "mal"); render(false); }
   }
 
-  async function cerrar() {
-    if (!(await confirmar({ titulo: "Cerrar sesión en este equipo", texto: "El kit deja de descargar tu biblioteca y de publicar en tu nombre. Lo instalado en tus proyectos no cambia.", si: "Cerrar sesión" }))) return;
-    const r = await enviar("/api/account/logout", {});
-    avisar(r.revocada ? "Sesión cerrada" : "Sesión cerrada en este equipo (sin red: revócala también en la web, «Equipos conectados»)");
-    pintar(false);
+  async function signOut() {
+    if (!(await confirm({ title: t("tool.account.logout_device"), text: t("tool.account.logout_text"), yes: t("tool.account.logout_yes") }))) return;
+    const r = await post("/api/account/logout", {});
+    notify(r.revocada ? t("tool.account.logged_out") : t("tool.account.logged_out_offline"));
+    render(false);
   }
 
-  await pintar(true).catch((e) => vaciar(zona, h("h2", { texto: "Tu cuenta" }), h("div", { class: "banda aviso", texto: String(e.message || e) })));
-  return zona;
+  await render(true).catch((e) => clear(zone, h("h2", { text: t("tool.account_title") }), h("div", { class: "banda aviso", text: String(e.message || e) })));
+  return zone;
 }
 
 
-// Mi biblioteca (ADR 0012): lo obtenido, comprado y propio, descargado a la caché. Nunca toca los proyectos.
-const ORIGENES = { gratis: "gratis", compra: "comprado", regalo: "regalo", propio: "tuyo" };
+// My library (ADR 0012): obtained, purchased and own systems, downloaded to the cache. Never touches projects.
+const ORIGIN_LABELS = { gratis: "tool.library.origin.free", compra: "tool.library.origin.purchase", regalo: "tool.library.origin.gift", propio: "tool.library.origin.own" };
 
-export async function tarjetaBiblioteca() {
-  const zona = h("div", { class: "tarjeta pila" });
+export async function libraryCard() {
+  const zone = h("div", { class: "tarjeta pila" });
 
-  function fila(s) {
+  function row(s) {
     return h("li", { class: "fila separada" },
-      h("span", {}, h("b", { texto: s.titulo || s.id }), h("span", { class: "tenue", texto: ` ${s.editor}/${s.id}${s.version ? ` · ${s.version}` : ""}` })),
+      h("span", {}, h("b", { text: s.titulo || s.id }), h("span", { class: "tenue", text: ` ${s.editor}/${s.id}${s.version ? ` \u00B7 ${s.version}` : ""}` })),
       h("span", { class: "fila" },
-        s.origen && s.origen !== "gratis" ? insignia(ORIGENES[s.origen] || s.origen, s.origen === "propio" ? "acento" : "bien") : null,
-        s.privado ? insignia("privado") : null,
-        insignia(s.traido ? "descargado" : "pendiente", s.traido ? "bien" : "aviso")));
+        s.origen && s.origen !== "gratis" ? badge(ORIGIN_LABELS[s.origen] ? t(ORIGIN_LABELS[s.origen]) : s.origen, s.origen === "propio" ? "acento" : "bien") : null,
+        s.privado ? badge(t("tool.library.private")) : null,
+        badge(s.traido ? t("tool.library.downloaded") : t("tool.library.pending"), s.traido ? "bien" : "aviso")));
   }
 
-  async function pintar() {
-    const b = await obtener("/api/library");
-    const titulo = h("div", { class: "fila separada" }, h("h2", { texto: "Mi biblioteca" }),
-      b.en_curso ? insignia("sincronizando…", "acento") : b.sistemas.length ? insignia(`${b.sistemas.length} sistemas`) : null);
+  async function render() {
+    const b = await get("/api/library");
+    const title = h("div", { class: "fila separada" }, h("h2", { text: t("tool.library_title") }),
+      b.en_curso ? badge(t("tool.library.syncing"), "acento") : b.sistemas.length ? badge(t("tool.library.count", { count: b.sistemas.length })) : null);
     if (!b.sesion) {
-      vaciar(zona, titulo, h("p", { class: "tenue", texto: "Inicia sesión arriba y lo que obtengas o compres en el Mercado se descargará solo en este equipo." }));
+      clear(zone, title, h("p", { class: "tenue", text: t("tool.library.no_session") }));
       return;
     }
     const r = b.resultado;
-    vaciar(zona, titulo,
-      h("p", { class: "tenue", texto: "Se descarga al abrir el panel y al iniciar sesión. Las versiones nuevas no se aplican solas: cada proyecto te avisa con «Actualización disponible»." }),
-      b.error ? h("div", { class: "banda aviso", texto: `No se pudo sincronizar: ${b.error}. Lo ya descargado sigue sirviendo.` }) : null,
-      r && r.fallidos && r.fallidos.length ? h("div", { class: "banda mal", texto: `Fallaron: ${r.fallidos.map((f) => `${f.ref} (${f.error})`).join("; ")}` }) : null,
-      b.sistemas.length ? h("ul", { class: "lista desplazable" }, b.sistemas.map(fila))
-        : h("p", { class: "tenue", texto: b.en_curso ? "Consultando tu biblioteca…" : "Tu biblioteca está vacía: obtén sistemas en el Mercado." }),
-      b.en_curso ? null : h("div", { class: "fila" }, boton("Sincronizar ahora", sincronizar, { icono: "descargar" })));
-    if (b.en_curso) setTimeout(() => pintar().catch(() => {}), 1500);
+    clear(zone, title,
+      h("p", { class: "tenue", text: t("tool.library.text") }),
+      b.error ? h("div", { class: "banda aviso", text: t("tool.library.sync_error", { error: b.error }) }) : null,
+      r && r.fallidos && r.fallidos.length ? h("div", { class: "banda mal", text: t("tool.library.failed", { list: r.fallidos.map((f) => `${f.ref} (${f.error})`).join("; ") }) }) : null,
+      b.sistemas.length ? h("ul", { class: "lista desplazable" }, b.sistemas.map(row))
+        : h("p", { class: "tenue", text: b.en_curso ? t("tool.library.consulting") : t("tool.library.empty") }),
+      b.en_curso ? null : h("div", { class: "fila" }, button(t("tool.library.sync_now"), syncNow, { icono: "descargar" })));
+    if (b.en_curso) setTimeout(() => render().catch(() => {}), 1500);
   }
 
-  async function sincronizar() {
-    await enviar("/api/library/sync", {});
-    await pintar();
+  async function syncNow() {
+    await post("/api/library/sync", {});
+    await render();
   }
 
-  await pintar().catch((e) => vaciar(zona, h("h2", { texto: "Mi biblioteca" }), h("div", { class: "banda aviso", texto: String(e.message || e) })));
-  return zona;
+  await render().catch((e) => clear(zone, h("h2", { text: t("tool.library_title") }), h("div", { class: "banda aviso", text: String(e.message || e) })));
+  return zone;
 }
+
+// Spanish aliases (1.x compatibility): still imported by welcome.js.
+export { shortcutsCard as tarjetaAccesos, updateProjects as actualizarProyectos, accountCard as tarjetaCuenta, libraryCard as tarjetaBiblioteca };

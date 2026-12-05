@@ -1,144 +1,144 @@
-// Agentes: vínculos con agentes locales (Claude Code, Cursor, Codex, Gemini CLI, OpenCode…).
+// Agents: links with local agents (Claude Code, Cursor, Codex, Gemini CLI, OpenCode...).
 
-import { obtener, enviar, nombreDe } from "../api.js";
+import { get, post, baseName } from "../api.js";
 import { t } from "../i18n/index.js";
-import { h, cabecera, boton, avisar, dialogo, elegirVarios } from "../ui.js";
+import { h, header, button, notify, dialog, pickMany } from "../ui.js";
 
-const CLAVE_AUSENTES = "uxyn-agentes-ausentes-abiertos";
+const MISSING_KEY = "uxyn-agentes-ausentes-abiertos";
 
-function monograma(nombre) {
-  const ruido = /^(cli|code|vs|code\)?|\(vs)$/i;
-  const partes = String(nombre || "").trim().split(/[\s/]+/).filter(Boolean);
-  const utiles = partes.filter((p) => !ruido.test(p.replace(/[()]/g, "")));
-  const base = utiles.length ? utiles : partes;
+function monogram(name) {
+  const noise = /^(cli|code|vs|code\)?|\(vs)$/i;
+  const parts = String(name || "").trim().split(/[\s/]+/).filter(Boolean);
+  const useful = parts.filter((p) => !noise.test(p.replace(/[()]/g, "")));
+  const base = useful.length ? useful : parts;
   if (!base.length) return "?";
   if (base.length === 1) return base[0].slice(0, 2).toUpperCase();
   return (base[0][0] + base[1][0]).toUpperCase();
 }
 
-export async function vista(_params, { recargar }) {
-  const [datos, lista] = await Promise.all([
-    obtener("/api/connections"),
-    obtener("/api/projects"),
+export async function vista(_params, { recargar: reload }) {
+  const [data, projects] = await Promise.all([
+    get("/api/connections"),
+    get("/api/projects"),
   ]);
-  const existentes = lista.filter((p) => p.existe);
+  const existing = projects.filter((p) => p.existe);
 
-  async function elegir(agente, accion) {
-    const opciones = (accion === "desconectar" ? lista.filter((p) => agente.proyectos.includes(p.ruta)) : existentes)
-      .map((p) => ({ valor: p.ruta, titulo: p.nombre || nombreDe(p.ruta), detalle: p.ruta }));
-    const marcados = accion === "desconectar"
-      ? agente.proyectos
-      : opciones.map((o) => o.valor).filter((r) => !agente.proyectos.includes(r));
-    if (!opciones.length) {
-      avisar(accion === "conectar"
-        ? "Añade antes un proyecto en Proyectos e instala algún sistema."
-        : "No está conectado a ningún proyecto.", "mal");
+  async function pick(agent, action) {
+    const options = (action === "desconectar" ? projects.filter((p) => agent.proyectos.includes(p.ruta)) : existing)
+      .map((p) => ({ value: p.ruta, title: p.nombre || baseName(p.ruta), detail: p.ruta }));
+    const checked = action === "desconectar"
+      ? agent.proyectos
+      : options.map((o) => o.value).filter((r) => !agent.proyectos.includes(r));
+    if (!options.length) {
+      notify(action === "conectar"
+        ? t("agents.connect_first")
+        : t("agents.not_connected"), "mal");
       return;
     }
-    const sel = elegirVarios(opciones, marcados);
-    const elegidos = await dialogo({
-      titulo: `${accion === "conectar" ? "Conectar" : "Desconectar"} ${agente.nombre}`,
-      contenido: h("div", { class: "pila" },
-        h("p", { class: "tenue", texto: accion === "conectar"
-          ? `Se añaden las instrucciones de uxyngraphar a ${agente.instrucciones}` + (agente.mcp ? " y el MCP." : ".")
-          : "Se quita uxyngraphar de su configuración. Tus sistemas no se tocan." }),
-        sel.nodo),
-      acciones: [{
-        texto: accion === "conectar" ? "Conectar" : "Desconectar",
-        clase: accion === "conectar" ? "primario" : "peligro",
-        accion: () => sel.valores(),
+    const sel = pickMany(options, checked);
+    const picked = await dialog({
+      title: `${action === "conectar" ? t("agents.connect") : t("agents.disconnect")} ${agent.nombre}`,
+      content: h("div", { class: "pila" },
+        h("p", { class: "tenue", text: action === "conectar"
+          ? t("agents.connect_text", { file: agent.instrucciones }) + (agent.mcp ? t("agents.connect_mcp") : ".")
+          : t("agents.disconnect_text") }),
+        sel.node),
+      actions: [{
+        text: action === "conectar" ? t("agents.connect") : t("agents.disconnect"),
+        class: action === "conectar" ? "primario" : "peligro",
+        action: () => sel.values(),
       }],
     });
-    if (!elegidos?.length) return;
-    await enviar(`/api/conexiones/${accion}`, { agente: agente.id, proyectos: elegidos });
-    avisar(`${agente.nombre}: ${accion === "conectar" ? "conectado" : "desconectado"}`);
-    recargar();
+    if (!picked?.length) return;
+    await post(`/api/conexiones/${action}`, { agente: agent.id, proyectos: picked });
+    notify(`${agent.nombre}: ${action === "conectar" ? t("agents.connected") : t("agents.disconnected")}`);
+    reload();
   }
 
-  function filaAgente(a) {
-    const conectado = a.proyectos.length > 0;
-    const estado = !a.detectado ? "ausente" : (conectado ? "conectado" : "listo");
-    const detalle = conectado
-      ? a.proyectos.map(nombreDe).join(", ")
-      : (a.detectado ? "Detectado · sin vincular" : "No está en este equipo");
-    const etiqueta = conectado
-      ? (a.proyectos.length === 1 ? "1 proyecto" : `${a.proyectos.length} proyectos`)
-      : (a.detectado ? "Listo" : "Ausente");
+  function agentCard(a) {
+    const connected = a.proyectos.length > 0;
+    const state = !a.detectado ? "ausente" : (connected ? "conectado" : "listo");
+    const detail = connected
+      ? a.proyectos.map(baseName).join(", ")
+      : (a.detectado ? t("mcp.detected_unlinked") : t("mcp.not_on_device"));
+    const label = connected
+      ? t("agents.project_count", { count: a.proyectos.length })
+      : (a.detectado ? t("agents.ready") : t("agents.missing"));
 
-    const acciones = [];
+    const actions = [];
     if (a.detectado) {
-      acciones.push(boton(conectado ? "Añadir" : "Conectar", () => elegir(a, "conectar"), {
-        clase: conectado ? "pequeno fantasma" : "pequeno",
+      actions.push(button(connected ? t("agents.add") : t("agents.connect"), () => pick(a, "conectar"), {
+        class: connected ? "pequeno fantasma" : "pequeno",
       }));
-      if (conectado) {
-        acciones.push(boton("Quitar", () => elegir(a, "desconectar"), { clase: "pequeno fantasma" }));
+      if (connected) {
+        actions.push(button(t("agents.remove"), () => pick(a, "desconectar"), { class: "pequeno fantasma" }));
       }
     }
 
     return h("article", {
-      class: `agentes-fila ${estado}`,
+      class: `agentes-fila ${state}`,
       role: "listitem",
       "data-agente": a.id,
-      title: detalle,
+      title: detail,
     },
       h("div", { class: "agentes-fila-marca", "aria-hidden": "true" },
-        h("span", { class: "agentes-mono", texto: monograma(a.nombre) }),
+        h("span", { class: "agentes-mono", text: monogram(a.nombre) }),
         h("span", { class: "agentes-fila-punto" })),
       h("div", { class: "agentes-fila-cuerpo" },
-        h("strong", { class: "agentes-fila-nombre", texto: a.nombre }),
+        h("strong", { class: "agentes-fila-nombre", text: a.nombre }),
         h("p", { class: "agentes-fila-detalle" },
-          h("span", { class: `agentes-estado agentes-estado-${estado}`, texto: etiqueta }),
-          h("span", { class: "agentes-fila-sep", "aria-hidden": "true", texto: "·" }),
-          h("span", { texto: conectado
-            ? a.proyectos.map(nombreDe).join(", ")
-            : (a.detectado ? "sin vincular" : "no instalado") }))),
-      acciones.length
-        ? h("div", { class: "agentes-fila-acciones" }, ...acciones)
+          h("span", { class: `agentes-estado agentes-estado-${state}`, text: label }),
+          h("span", { class: "agentes-fila-sep", "aria-hidden": "true", text: "\u00B7" }),
+          h("span", { text: connected
+            ? a.proyectos.map(baseName).join(", ")
+            : (a.detectado ? t("agents.unlinked") : t("agents.not_installed")) }))),
+      actions.length
+        ? h("div", { class: "agentes-fila-acciones" }, ...actions)
         : null);
   }
 
-  function grupo(titulo, agentes, { vacio } = {}) {
-    if (!agentes.length && !vacio) return null;
-    const cuerpo = h("div", { class: "agentes-grupo-lista", role: "list" },
-      agentes.length
-        ? agentes.map(filaAgente)
-        : h("p", { class: "agentes-grupo-vacio", texto: vacio || "Ninguno" }));
+  function group(title, agents, { empty } = {}) {
+    if (!agents.length && !empty) return null;
+    const body = h("div", { class: "agentes-grupo-lista", role: "list" },
+      agents.length
+        ? agents.map(agentCard)
+        : h("p", { class: "agentes-grupo-vacio", text: empty || t("agents.none") }));
     return h("section", { class: "tarjeta agentes-grupo" },
       h("header", { class: "agentes-grupo-cabeza" },
-        h("h3", { class: "agentes-grupo-titulo", texto: titulo }),
-        h("span", { class: "agentes-grupo-cuenta", texto: String(agentes.length) })),
-      cuerpo);
+        h("h3", { class: "agentes-grupo-titulo", text: title }),
+        h("span", { class: "agentes-grupo-cuenta", text: String(agents.length) })),
+      body);
   }
 
-  let ausentesAbiertos = false;
+  let missingOpen = false;
   try {
-    ausentesAbiertos = localStorage.getItem(CLAVE_AUSENTES) === "1";
+    missingOpen = localStorage.getItem(MISSING_KEY) === "1";
   } catch { /* */ }
 
-  const vinculados = datos.agentes.filter((a) => a.proyectos.length > 0);
-  const disponibles = datos.agentes.filter((a) => a.detectado && !a.proyectos.length);
-  const ausentes = datos.agentes.filter((a) => !a.detectado);
+  const linked = data.agentes.filter((a) => a.proyectos.length > 0);
+  const available = data.agentes.filter((a) => a.detectado && !a.proyectos.length);
+  const missing = data.agentes.filter((a) => !a.detectado);
 
-  const resumen = vinculados.length
-    ? `${vinculados.length} vinculado${vinculados.length === 1 ? "" : "s"} · conecta tus agentes locales con instrucciones y MCP.`
-    : (disponibles.length
-      ? `${disponibles.length} listo${disponibles.length === 1 ? "" : "s"} para conectar · conecta tus agentes locales con instrucciones y MCP.`
-      : "Ningún agente detectado en este equipo.");
+  const summary = linked.length
+    ? t("agents.summary.linked", { count: linked.length })
+    : (available.length
+      ? t("agents.summary.ready", { count: available.length })
+      : t("agents.summary.none"));
 
-  const detallesAusentes = h("details", { class: "tarjeta agentes-ausentes" },
+  const missingDetails = h("details", { class: "tarjeta agentes-ausentes" },
     h("summary", { class: "agentes-ausentes-sumario" },
-      h("span", { texto: "No detectados" }),
-      h("span", { class: "agentes-grupo-cuenta", texto: String(ausentes.length) })),
-    h("div", { class: "agentes-grupo-lista", role: "list" }, ...ausentes.map(filaAgente)));
-  if (ausentesAbiertos) detallesAusentes.open = true;
-  detallesAusentes.addEventListener("toggle", () => {
-    try { localStorage.setItem(CLAVE_AUSENTES, detallesAusentes.open ? "1" : "0"); } catch { /* */ }
+      h("span", { text: t("agents.not_detected") }),
+      h("span", { class: "agentes-grupo-cuenta", text: String(missing.length) })),
+    h("div", { class: "agentes-grupo-lista", role: "list" }, ...missing.map(agentCard)));
+  if (missingOpen) missingDetails.open = true;
+  missingDetails.addEventListener("toggle", () => {
+    try { localStorage.setItem(MISSING_KEY, missingDetails.open ? "1" : "0"); } catch { /* */ }
   });
 
   return h("div", { class: "agentes-pagina" },
-    cabecera(t("agents.title"), resumen),
+    header(t("agents.title"), summary),
     h("div", { class: "agentes-pagina-cuerpo" },
-      grupo("Vinculados", vinculados, { vacio: "Todavía no hay ninguno. Conecta uno de abajo." }),
-      grupo("En este equipo", disponibles),
-      ausentes.length ? detallesAusentes : null));
+      group(t("agents.group.linked"), linked, { empty: t("agents.group.linked_empty") }),
+      group(t("agents.group.device"), available),
+      missing.length ? missingDetails : null));
 }

@@ -1,100 +1,97 @@
-// MCP: servidor del kit (lectura, núcleo y escritura confirmada).
+// MCP: kit server (read, core query and confirmed write).
 
-import { obtener, nombreDe } from "../api.js";
-import { h, cabecera, boton, insignia, avisar } from "../ui.js";
+import { get, baseName } from "../api.js";
+import { h, header, button, badge, notify } from "../ui.js";
 import { t } from "../i18n/index.js";
 
-const CAPA_ORDEN = ["lectura", "consulta_nucleo", "escritura"];
-const layerLabel = (capa) => ({
+const LAYER_ORDER = ["lectura", "consulta_nucleo", "escritura"];
+const layerLabel = (layer) => ({
   lectura: t("mcp.layer.read"),
   consulta_nucleo: t("mcp.layer.core_query"),
   escritura: t("mcp.layer.write"),
-}[capa] || capa || t("mcp.layer.read"));
+}[layer] || layer || t("mcp.layer.read"));
 
-export async function vista(_params, { ir }) {
-  const datos = await obtener("/api/mcp");
-  const manual = JSON.stringify({ mcpServers: { uxyngraphar: datos.mcp_manual } }, null, 2);
-  const conMcp = (datos.agentes || []).filter((a) => a.mcp);
-  const sinMcp = (datos.agentes || []).filter((a) => !a.mcp);
-  const vinculados = conMcp.filter((a) => (a.proyectos || []).length > 0);
-  const porCapa = {};
-  for (const t of datos.herramientas || []) {
-    const c = t.capa || "lectura";
-    (porCapa[c] || (porCapa[c] = [])).push(t);
+export async function vista(_params, { ir: go }) {
+  const data = await get("/api/mcp");
+  const manual = JSON.stringify({ mcpServers: { uxyngraphar: data.mcp_manual } }, null, 2);
+  const withMcp = (data.agentes || []).filter((a) => a.mcp);
+  const withoutMcp = (data.agentes || []).filter((a) => !a.mcp);
+  const linked = withMcp.filter((a) => (a.proyectos || []).length > 0);
+  const byLayer = {};
+  for (const tool of data.herramientas || []) {
+    const c = tool.capa || "lectura";
+    (byLayer[c] || (byLayer[c] = [])).push(tool);
   }
 
-  async function copiar(texto, aviso = t("mcp.copied")) {
-    await navigator.clipboard.writeText(texto);
-    avisar(aviso);
+  async function copy(text, message = t("mcp.copied")) {
+    await navigator.clipboard.writeText(text);
+    notify(message);
   }
 
-  const filaHerramienta = (item) => h("li", { class: "mcp-herramienta" },
+  const toolRow = (item) => h("li", { class: "mcp-herramienta" },
     h("div", { class: "mcp-herramienta-cabeza" },
-      h("code", { class: "mcp-herramienta-nombre", texto: item.nombre }),
-      insignia(layerLabel(item.capa), item.capa === "escritura" ? "aviso" : (item.capa === "consulta_nucleo" ? "acento" : "")),
-      item.requeridos?.length ? insignia(item.requeridos.join(", ")) : insignia(t("mcp.no_args"))),
-    h("p", { class: "mcp-herramienta-desc", texto: item.descripcion }),
+      h("code", { class: "mcp-herramienta-nombre", text: item.nombre }),
+      badge(layerLabel(item.capa), item.capa === "escritura" ? "aviso" : (item.capa === "consulta_nucleo" ? "acento" : "")),
+      item.requeridos?.length ? badge(item.requeridos.join(", ")) : badge(t("mcp.no_args"))),
+    h("p", { class: "mcp-herramienta-desc", text: item.descripcion }),
     item.parametros?.length
-      ? h("p", { class: "tenue mcp-herramienta-params", texto: t("mcp.params", { params: item.parametros.join(", ") }) })
+      ? h("p", { class: "tenue mcp-herramienta-params", text: t("mcp.params", { params: item.parametros.join(", ") }) })
       : null);
 
-  const filaAgente = (a) => {
+  const agentRow = (a) => {
     const n = (a.proyectos || []).length;
-    const detalle = n
-      ? a.proyectos.map(nombreDe).join(", ")
-      : (a.detectado ? "Detectado · sin vincular" : "No está en este equipo");
+    const detail = n
+      ? a.proyectos.map(baseName).join(", ")
+      : (a.detectado ? t("mcp.detected_unlinked") : t("mcp.not_on_device"));
     return h("li", {},
       h("div", { class: "mcp-agente-fila" },
-        h("strong", { texto: a.nombre }),
-        a.mcp ? insignia("MCP", "bien") : insignia("manual", "aviso"),
-        n ? insignia(`${n} proyecto${n === 1 ? "" : "s"}`, "acento") : null),
-      h("p", { class: "tenue", texto: detalle }));
+        h("strong", { text: a.nombre }),
+        a.mcp ? badge("MCP", "bien") : badge(t("mcp.badge_manual"), "aviso"),
+        n ? badge(t("mcp.projects_count", { count: n }), "acento") : null),
+      h("p", { class: "tenue", text: detail }));
   };
 
   return h("div", { class: "mcp-pagina" },
-    cabecera("MCP", t("mcp.subtitle"),
-      boton(t("nav.connect"), () => ir("connect"), { clase: "pequeno", icono: "conectar" }),
-      boton(t("nav.agents"), () => ir("agents"), { clase: "pequeno fantasma", icono: "conexiones" })),
-    h("p", { class: "tenue mcp-intro", texto: t("mcp.intro") }),
+    header("MCP", t("mcp.subtitle"),
+      button(t("nav.connect"), () => go("connect"), { class: "pequeno", icono: "conectar" }),
+      button(t("nav.agents"), () => go("agents"), { class: "pequeno fantasma", icono: "conexiones" })),
+    h("p", { class: "tenue mcp-intro", text: t("mcp.intro") }),
     h("section", { class: "tarjeta pila mcp-bloque" },
       h("header", { class: "mcp-bloque-cabeza" },
-        h("h2", { texto: t("mcp.startup") }),
-        datos.escritura_confirmada ? insignia(t("mcp.write_confirmed"), "aviso") : insignia(t("mcp.read_only"), "bien")),
+        h("h2", { text: t("mcp.startup") }),
+        data.escritura_confirmada ? badge(t("mcp.write_confirmed"), "aviso") : badge(t("mcp.read_only"), "bien")),
       h("p", { class: "tenue",
-        texto: `Protocolo ${datos.protocolo}. Capas: ${(datos.capas || []).join(", ") || "lectura"}.` }),
+        text: t("mcp.protocol_line", { protocol: data.protocolo, layers: (data.capas || []).join(", ") || t("mcp.layers_default") }) }),
       h("div", { class: "mcp-comando" },
-        h("code", { texto: datos.comando || "uxyngraphar mcp" }),
-        boton(t("mcp.copy"), () => copiar(datos.comando || "uxyngraphar mcp", t("mcp.command_copied")), { clase: "pequeno fantasma", icono: "copiar" })),
-      vinculados.length
-        ? h("p", { class: "tenue",
-          texto: `${vinculados.length} agente${vinculados.length === 1 ? "" : "s"} ya lo usan en algún proyecto.` })
-        : h("p", { class: "tenue", texto: t("mcp.no_agents_linked") })),
-    ...CAPA_ORDEN.filter((c) => porCapa[c]?.length).map((capa) =>
+        h("code", { text: data.comando || "uxyngraphar mcp" }),
+        button(t("mcp.copy"), () => copy(data.comando || "uxyngraphar mcp", t("mcp.command_copied")), { class: "pequeno fantasma", icono: "copiar" })),
+      linked.length
+        ? h("p", { class: "tenue", text: t("mcp.linked_count", { count: linked.length }) })
+        : h("p", { class: "tenue", text: t("mcp.no_agents_linked") })),
+    ...LAYER_ORDER.filter((c) => byLayer[c]?.length).map((layer) =>
       h("section", { class: "tarjeta pila mcp-bloque" },
         h("header", { class: "mcp-bloque-cabeza" },
-          h("h2", { texto: layerLabel(capa) }),
-          h("span", { class: "agentes-grupo-cuenta", texto: String(porCapa[capa].length) })),
-        capa === "escritura"
-          ? h("p", { class: "tenue",
-            texto: "Primera llamada sin confirmación → JSON con requiere_confirmacion. La persona aprueba la frase; el agente rellama." })
+          h("h2", { text: layerLabel(layer) }),
+          h("span", { class: "agentes-grupo-cuenta", text: String(byLayer[layer].length) })),
+        layer === "escritura"
+          ? h("p", { class: "tenue", text: t("mcp.write_flow") })
           : null,
-        h("ul", { class: "lista mcp-herramientas" }, ...porCapa[capa].map(filaHerramienta)))),
+        h("ul", { class: "lista mcp-herramientas" }, ...byLayer[layer].map(toolRow)))),
     h("section", { class: "tarjeta pila mcp-bloque" },
-      h("h2", { texto: t("mcp.manual_title") }),
-      h("p", { class: "tenue",
-        texto: "Para Grok u otro cliente sin conector automático. Mejor: sección Conectar con prompt humano." }),
-      h("pre", { class: "informe mcp-manual", texto: manual }),
+      h("h2", { text: t("mcp.manual_title") }),
+      h("p", { class: "tenue", text: t("mcp.manual_hint") }),
+      h("pre", { class: "informe mcp-manual", text: manual }),
       h("div", { class: "fila" },
-        boton(t("mcp.manual_copy"), () => copiar(manual, t("mcp.config_copied")), { clase: "pequeno", icono: "copiar" }),
-        boton(t("mcp.open_connect"), () => ir("connect"), { clase: "pequeno fantasma", icono: "conectar" }))),
+        button(t("mcp.manual_copy"), () => copy(manual, t("mcp.config_copied")), { class: "pequeno", icono: "copiar" }),
+        button(t("mcp.open_connect"), () => go("connect"), { class: "pequeno fantasma", icono: "conectar" }))),
     h("section", { class: "tarjeta pila mcp-bloque" },
       h("header", { class: "mcp-bloque-cabeza" },
-        h("h2", { texto: "Agentes" }),
-        boton("Gestionar vínculos", () => ir("agentes"), { clase: "pequeno fantasma" })),
-      conMcp.length ? h("ul", { class: "lista" }, ...conMcp.map(filaAgente)) : null,
-      sinMcp.length
+        h("h2", { text: t("mcp.agents_title") }),
+        button(t("mcp.manage_links"), () => go("agentes"), { class: "pequeno fantasma" })),
+      withMcp.length ? h("ul", { class: "lista" }, ...withMcp.map(agentRow)) : null,
+      withoutMcp.length
         ? h("div", { class: "mcp-sin-auto" },
-          h("h3", { texto: "Sin MCP automático" }),
-          h("ul", { class: "lista" }, ...sinMcp.map(filaAgente)))
+          h("h3", { text: t("mcp.no_auto_title") }),
+          h("ul", { class: "lista" }, ...withoutMcp.map(agentRow)))
         : null));
 }
