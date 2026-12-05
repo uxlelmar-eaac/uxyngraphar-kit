@@ -35,7 +35,7 @@ export const EJEMPLOS = [
   ["Publicación de contenido", "Agente que prepara publicaciones: quién aprueba, tono de marca, fuentes permitidas y qué no se publica nunca."],
 ];
 
-const estricto = new TextDecoder("utf-8", { fatal: true });
+export const estricto = new TextDecoder("utf-8", { fatal: true });
 
 
 /** Orden de interés para el agente: documentos, configuración, código, el resto (igual que en la web). */

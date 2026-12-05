@@ -294,8 +294,11 @@ console.log(JSON.stringify({
     def test_por_revisar_no_bloquea(self):
         js = (WEB / "js" / "views" / "creator.suggestions.js").read_text(encoding="utf-8")
         self.assertNotIn("antes de seguir", js)
-        for texto in ("Aceptar todo", "Descartar todo", "Aceptar igualmente (sobrescribe)", "Abrir en el editor", "forzar: true"):
+        for texto in ('t("csg.accept_all")', 't("csg.discard_all")', 't("csg.accept_anyway")', 't("csg.open_editor")', "forzar: true"):
             self.assertIn(texto, js)
+        panel_es = (WEB.parents[1] / "locales" / "es" / "panel.json").read_text(encoding="utf-8")
+        for texto in ("Aceptar todo", "Descartar todo", "Aceptar igualmente (sobrescribe)", "Abrir en el editor"):
+            self.assertIn(texto, panel_es)
         taller = "\n".join((WEB / "js" / "views" / n).read_text(encoding="utf-8")
                            for n in ("creator-systems.list.js", "creator-systems.agent.js"))
         self.assertIn("Traer de la web para editar", taller)

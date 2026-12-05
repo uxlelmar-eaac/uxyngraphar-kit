@@ -1,63 +1,59 @@
+// Web draft sync: pull a draft to this device or push local changes, with web-vs-device conflict cards.
+
 import { obtener, enviar } from "../api.js";
-import { h, vaciar, boton, avisar, insignia } from "../ui.js";
-import { anotar } from "../log.js";
-import { cajaAgente, PREFIJO_CREAR } from "./creator-home.js";
-import { pedidoParaUxyn } from "./text-annotations.js";
-import { PEDIDO_COMPLETAR, ayudaSinIA, capacidadesAgente, mensajeAgente, nuevoIdProgreso, trabajando } from "./agent-chat.js";
-import { diferenciasLineas, filtrarPropuestasPendientes, selectorIA, textoMostrado, vistaDiferencias } from './creator.ai.js';
-import { decidirTodas, panelSugerencias } from './creator.suggestions.js';
-
-
+import { h, clear, button, badge, notify } from "../ui.js";
+import { record } from "../log.js";
+import { t } from "../i18n/index.js";
 
 export function conflicto(r, alElegir) {
   return h("div", { class: "pila" },
-    h("div", { class: "banda aviso", texto: `«${r.slug}» cambió en la web (revisión ${r.revision_web}) y en este equipo. Elige qué versión conservar.` }),
-    r.diferencias.map((d) => h("details", {}, h("summary", { texto: `${d.ruta} (${d.cambio})` }), h("pre", { class: "diferencias", texto: d.diff }))),
-    h("div", { class: "fila" }, boton("Conservar la de la web", () => alElegir("web"), { clase: "pequeno" }),
-      boton("Conservar la de este equipo", () => alElegir("local"), { clase: "pequeno" })));
+    h("div", { class: "banda aviso", text: t("csync.conflict_banner", { slug: r.slug, rev: r.revision_web }) }),
+    r.diferencias.map((d) => h("details", {}, h("summary", { text: `${d.ruta} (${d.cambio})` }), h("pre", { class: "diferencias", text: d.diff }))),
+    h("div", { class: "fila" }, button(t("csync.keep_web"), () => alElegir("web"), { class: "pequeno" }),
+      button(t("csync.keep_local"), () => alElegir("local"), { class: "pequeno" })));
 }
 
 export async function sincronizarBorrador(accion, slug, zona, alTerminar, conservar) {
   const r = await enviar(`/api/creador/${accion}`, { slug, ...(conservar ? { conservar } : {}) });
   if (r.conflicto) {
-    vaciar(zona, conflicto(r, (c) => sincronizarBorrador(accion, slug, zona, alTerminar, c)));
+    clear(zona, conflicto(r, (c) => sincronizarBorrador(accion, slug, zona, alTerminar, c)));
     return;
   }
-  vaciar(zona);
-  avisar(accion === "subir" ? `Borrador «${slug}» guardado en la web` : r.accion === "al_dia" ? `«${slug}» ya estaba al día` : `«${slug}» está en tu catálogo local`);
+  clear(zona);
+  notify(accion === "subir" ? t("csync.pushed", { slug: slug }) : r.accion === "al_dia" ? t("csync.up_to_date", { slug: slug }) : t("csync.pulled", { slug: slug }));
   if (alTerminar) await alTerminar(r);
 }
 
+// `tarjetaCreador`: legacy Spanish name still imported by unmigrated views.
 export async function tarjetaCreador({ alTraer } = {}) {
   const zona = h("div", { class: "pila" });
   const detalle = h("div", { class: "pila" });
 
-  async function pintar() {
+  async function render() {
     const cuenta = await obtener("/api/account");
     if (!cuenta || cuenta.tipo !== "sesion") {
-      vaciar(zona, h("p", { class: "tenue", texto: "Inicia sesión en «Cuenta» para sincronizar borradores con la web." }));
+      clear(zona, h("p", { class: "tenue", text: t("csync.sign_in") }));
       return;
     }
     let filas = [];
     try {
       filas = await obtener("/api/creator/drafts");
     } catch (e) {
-      vaciar(zona, h("div", { class: "banda aviso", texto: `No se pudo consultar: ${e.message || e}` }));
+      clear(zona, h("div", { class: "banda aviso", text: t("csync.query_failed", { error: e.message || e }) }));
       return;
     }
-    vaciar(zona,
-      h("p", { class: "tenue", texto: "Trae un borrador de la web a este equipo, o guarda aquí cambios en la web. En el Taller también puedes usar la barra de salida." }),
+    clear(zona,
+      h("p", { class: "tenue", text: t("csync.hint") }),
       filas.length ? h("ul", { class: "lista" }, filas.map((f) => h("li", { class: "fila separada" },
-        h("span", {}, h("b", { texto: f.titulo || f.slug }), h("span", { class: "tenue", texto: ` ${f.slug}` })),
+        h("span", {}, h("b", { text: f.titulo || f.slug }), h("span", { class: "tenue", text: ` ${f.slug}` })),
         h("span", { class: "fila" },
-          f.en_equipo ? insignia(f.revision_equipo === f.revision ? "al día" : "aquí", "bien") : null,
-          boton("Traer", () => sincronizarBorrador("bajar", f.slug, detalle, async (r) => { await pintar(); if (alTraer) await alTraer(r, f.slug); }), { clase: "pequeno" }),
-          f.en_equipo ? boton("Subir", () => sincronizarBorrador("subir", f.slug, detalle, pintar), { clase: "pequeno" }) : null))))
-        : h("p", { class: "tenue", texto: "No hay borradores en la web." }),
+          f.en_equipo ? badge(f.revision_equipo === f.revision ? t("csync.up_to_date_badge") : t("csync.here_badge"), "bien") : null,
+          button(t("csync.bring"), () => sincronizarBorrador("bajar", f.slug, detalle, async (r) => { await render(); if (alTraer) await alTraer(r, f.slug); }), { class: "pequeno" }),
+          f.en_equipo ? button(t("csync.push"), () => sincronizarBorrador("subir", f.slug, detalle, render), { class: "pequeno" }) : null))))
+        : h("p", { class: "tenue", text: t("csync.no_drafts") }),
       detalle);
   }
 
-  await pintar().catch((e) => vaciar(zona, h("div", { class: "banda aviso", texto: String(e.message || e) })));
-  return h("div", { class: "pila" }, h("h3", { texto: "Borradores en la web" }), zona);
+  await render().catch((e) => clear(zona, h("div", { class: "banda aviso", text: String(e.message || e) })));
+  return h("div", { class: "pila" }, h("h3", { text: t("csync.title") }), zona);
 }
-

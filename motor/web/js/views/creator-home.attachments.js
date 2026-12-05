@@ -1,8 +1,11 @@
+/** creator-home.attachments - reading dropped files/zips into text attachments for the agent.
+ * `estricto`, `esBasura` and the MAX_* constants live in creator-home.js (same family). */
 import { enviar, obtener } from "../api.js";
-import { h, vaciar, boton, avisar, icono } from "../ui.js";
-import { anotar } from "../log.js";
+import { h, clear, button, notify, icon } from "../ui.js";
+import { record } from "../log.js";
 import { ayudaSinIA, mensajeAgente, nuevoIdProgreso, trabajando } from "./agent-chat.js";
-
+import { estricto, esBasura, MAX_ADJUNTOS, MAX_CARACTERES_ADJUNTO } from "./creator-home.js";
+import { t } from "../i18n/index.js";
 
 export function comoTexto(datos) {
   try {
@@ -23,26 +26,26 @@ export function prioridad(ruta) {
 }
 
 export async function inflar(datos) {
-  if (typeof DecompressionStream === "undefined") throw new Error("este navegador no puede abrir zips");
-  const flujo = new Blob([datos]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  return new Uint8Array(await new Response(flujo).arrayBuffer());
+  if (typeof DecompressionStream === "undefined") throw new Error(t("att.no_deflate"));
+  const stream = new Blob([datos]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 export async function leerZip(blob) {
   const b = new Uint8Array(await blob.arrayBuffer());
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  let fin = -1;
+  let end = -1;
   for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) {
-    if (v.getUint32(i, true) === 0x06054b50) { fin = i; break; }
+    if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
   }
-  if (fin < 0) throw new Error("no es un .zip válido");
-  const total = v.getUint16(fin + 10, true);
-  let p = v.getUint32(fin + 16, true);
-  if (total === 0xffff || p === 0xffffffff || total > 50000) throw new Error("el .zip es demasiado grande");
+  if (end < 0) throw new Error(t("att.not_zip"));
+  const total = v.getUint16(end + 10, true);
+  let p = v.getUint32(end + 16, true);
+  if (total === 0xffff || p === 0xffffffff || total > 50000) throw new Error(t("att.too_big"));
   const archivos = [];
   let ignorados = 0;
   for (let n = 0; n < total; n++) {
-    if (p + 46 > b.length || v.getUint32(p, true) !== 0x02014b50) throw new Error("el .zip está dañado");
+    if (p + 46 > b.length || v.getUint32(p, true) !== 0x02014b50) throw new Error(t("att.corrupt"));
     const banderas = v.getUint16(p + 8, true);
     const metodo = v.getUint16(p + 10, true);
     const comprimido = v.getUint32(p + 20, true);
@@ -93,7 +96,7 @@ export async function leerAdjuntos(archivos, actuales = []) {
     const contenido = comoTexto(c.datos);
     if (contenido === null) { rechazados.push({ nombre: c.nombre, motivo: "binario" }); continue; }
     if (contenido.length > MAX_CARACTERES_ADJUNTO) { rechazados.push({ nombre: c.nombre, motivo: "grande" }); continue; }
-    if (actuales.length + added.length >= MAX_ADJUNTOS || total + contenido.length > MAX_CARACTERES_ADJUNTOS) {
+    if (actuales.length + added.length >= MAX_ADJUNTOS || total + contenido.length > MAX_CARACTERES_ADJUNTO) {
       rechazados.push({ nombre: c.nombre, motivo: "limite" });
       continue;
     }
@@ -107,18 +110,18 @@ export async function leerAdjuntos(archivos, actuales = []) {
 
 export function describirAdjuntos(r) {
   const partes = r.zips.map((z) => z.tomados === z.total
-    ? `De ${z.nombre} se tomaron sus ${z.tomados} archivos de texto.`
-    : `De ${z.nombre} se tomaron ${z.tomados} de ${z.total} archivos (primero documentos y configuración).`);
-  const cuenta = (m) => r.rechazados.filter((x) => x.motivo === m).length;
-  const binarios = cuenta("binario");
-  const grandes = cuenta("grande");
-  const limite = cuenta("limite");
+    ? t("att.zip_all", { name: z.nombre, count: z.tomados })
+    : t("att.zip_some", { name: z.nombre, taken: z.tomados, total: z.total }));
+  const count = (m) => r.rechazados.filter((x) => x.motivo === m).length;
+  const binarios = count("binario");
+  const grandes = count("grande");
+  const limite = count("limite");
   const malos = r.rechazados.filter((x) => x.motivo === "zip").map((x) => x.nombre);
-  if (binarios) partes.push(`${binarios} no ${binarios === 1 ? "es" : "son"} de texto (imágenes u otros) y se omiten.`);
-  if (grandes) partes.push(`${grandes} ${grandes === 1 ? "es demasiado grande" : "son demasiado grandes"} (más de 100 mil caracteres).`);
-  if (limite) partes.push(`${limite} no caben: el agente recibe como máximo ${MAX_ADJUNTOS} archivos y 200 mil caracteres.`);
-  if (r.ignorados) partes.push(`Se ignoraron ${r.ignorados} de .git, node_modules y similares.`);
-  if (malos.length) partes.push(`No se pudo abrir: ${malos.join(", ")}.`);
+  if (binarios) partes.push(t("att.rejected_binary", { count: binarios }));
+  if (grandes) partes.push(t("att.rejected_big", { count: grandes }));
+  if (limite) partes.push(t("att.rejected_limit", { count: limite, max_files: MAX_ADJUNTOS }));
+  if (r.ignorados) partes.push(t("att.ignored", { count: r.ignorados }));
+  if (malos.length) partes.push(t("att.broken", { list: malos.join(", ") }));
   return partes.join(" ");
 }
 
@@ -132,4 +135,3 @@ export function agruparAdjuntos(adjuntos) {
   }
   return [...grupos].map(([clave, archivos]) => ({ clave, archivos }));
 }
-
