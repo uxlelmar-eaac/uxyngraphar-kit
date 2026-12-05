@@ -81,7 +81,7 @@ class TestNavegacionDelPanel(unittest.TestCase):
         self.assertLess(html.index('href="#/proyectos"'), html.index('href="#/flujos"'))
         self.assertLess(html.index('href="#/flujos"'), html.index('href="#/cuenta"'))
         app = (web / "js" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('import * as flujos from "./views/flows.js"', app)
+        self.assertIn('import * as flows from "./views/flows.js"', app)
         self.assertIn('flujos: "flujos"', app)
         self.assertTrue((web / "js" / "views" / "flows.js").is_file())
         self.assertTrue((web / "flows.css").is_file())

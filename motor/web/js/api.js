@@ -1,184 +1,200 @@
-// Llamadas a la API del panel. Al abrirlo, la URL trae un código de un solo uso (#c=…) que se canjea por una cookie
-// HttpOnly: la página nunca ve ni guarda el token, y la URL del historial ya no abre el panel.
+// Panel API calls. On open, the URL carries a one-time code (#c=...) that is redeemed for an HttpOnly
+// cookie: the page never sees or stores the token, and the history URL no longer opens the panel.
 
-import { anotar, debeOmitirRuta, resumir } from "./log.js";
+import { record, shouldSkipPath, summarize } from "./log.js";
 import { t } from "./i18n/index.js";
 
-const CODIGO = new URLSearchParams(location.hash.replace(/^#\/?/, "").split("?")[0]).get("c") || "";
-export const BIENVENIDA_EN_URL = /[#&](?:bienvenida|welcome)=1/.test(location.hash);
-export const VIENE_CON_CODIGO = Boolean(CODIGO);
+const CODE = new URLSearchParams(location.hash.replace(/^#\/?/, "").split("?")[0]).get("c") || "";
+export const WELCOME_IN_URL = /[#&](?:bienvenida|welcome)=1/.test(location.hash);
+export const CAME_WITH_CODE = Boolean(CODE);
 
-// Canjea el código de la URL (si lo hay) por la cookie de sesión. Sin código, vale la cookie que ya tenga la pestaña.
-export async function canjearCodigo() {
-  if (!CODIGO) return true;
+// Redeems the code from the URL (if any) for the session cookie. Without a code, the cookie the tab
+// already holds is still valid.
+export async function redeemCode() {
+  if (!CODE) return true;
   try {
     const r = await fetch("/api/redeem", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: CODIGO, codigo: CODIGO }), credentials: "same-origin" });
+      body: JSON.stringify({ code: CODE, codigo: CODE }), credentials: "same-origin" });
     return r.ok;
   } catch {
     return false;
   }
 }
 
-// Errores de la API (M-25): {"error": {codigo, mensaje, accion}}. `accion` sugiere qué puede hacer la persona.
-export class ErrorApi extends Error {
-  constructor(mensaje, codigo = "", accion = "") { super(mensaje); this.codigo = codigo; this.accion = accion; }
+// API errors (M-25): {"error": {code, message, action}}. `action` suggests what the person can do.
+// The `codigo`/`accion`/`mensaje` accessors keep the legacy Spanish fields readable from the views.
+export class ApiError extends Error {
+  constructor(message, code = "", action = "") { super(message); this.code = code; this.action = action; }
+  get codigo() { return this.code; }
+  get accion() { return this.action; }
+  get mensaje() { return this.message; }
 }
 
-let alPerderConexion = () => {};
-export function cuandoSeDesconecte(funcion) { alPerderConexion = funcion; }
+let disconnectCallback = () => {};
+export function onDisconnect(fn) { disconnectCallback = fn; }
 
-// La pestaña perdió el permiso (403 «abrir_de_nuevo»): el panel se reinició con otra sesión, p. ej. tras actualizar.
-let alPerderSesion = () => {};
-export function cuandoPierdaSesion(funcion) { alPerderSesion = funcion; }
+// The tab lost its permission (403 "abrir_de_nuevo"): the panel restarted with another session,
+// e.g. after an update.
+let sessionLostCallback = () => {};
+export function onSessionLost(fn) { sessionLostCallback = fn; }
 
-export async function api(ruta, datos, metodo) {
-  const m = metodo || (datos ? "POST" : "GET");
-  let url = ruta;
-  const opciones = { method: m, headers: { "Content-Type": "application/json" }, credentials: "same-origin" };
-  if (m === "POST") opciones.body = JSON.stringify(datos || {});
-  else if (datos) url += "?" + new URLSearchParams(datos);
+export async function api(path, data, method) {
+  const m = method || (data ? "POST" : "GET");
+  let url = path;
+  const options = { method: m, headers: { "Content-Type": "application/json" }, credentials: "same-origin" };
+  if (m === "POST") options.body = JSON.stringify(data || {});
+  else if (data) url += "?" + new URLSearchParams(data);
   const t0 = performance.now();
-  const silencioso = debeOmitirRuta(ruta);
-  let respuesta;
+  const quiet = shouldSkipPath(path);
+  let response;
   try {
-    respuesta = await fetch(url, opciones);
+    response = await fetch(url, options);
   } catch {
-    // Latido y otras rutas silenciosas no deben tapar la UI con «El panel se cerró»
-    // por un fallo de red puntual.
-    if (!silencioso) alPerderConexion();
-    if (!silencioso) {
-      anotar({
-        nivel: "error", origen: "api", titulo: `${m} ${ruta} (sin conexión)`,
-        ruta, ms: Math.round(performance.now() - t0), ok: false,
+    // Heartbeat and other quiet paths must not cover the UI with "the panel went down"
+    // on a one-off network failure.
+    if (!quiet) disconnectCallback();
+    if (!quiet) {
+      record({
+        nivel: "error", origen: "api", titulo: `${m} ${path} ${t("log.api.offline")}`,
+        ruta: path, ms: Math.round(performance.now() - t0), ok: false,
       });
     }
-    throw new ErrorApi(t("common.error.no_connection"));
+    throw new ApiError(t("common.error.no_connection"));
   }
-  let cuerpo = {};
-  try { cuerpo = await respuesta.json(); } catch { /* respuesta vacía */ }
+  let body = {};
+  try { body = await response.json(); } catch { /* empty response */ }
   const ms = Math.round(performance.now() - t0);
-  if (respuesta.ok) {
-    if (!silencioso) {
-      anotar({
-        nivel: "info", origen: "api", titulo: `${m} ${ruta}`,
-        ruta, ms, ok: true,
-        datos: m === "POST" ? { pedido: resumir(datos), respuesta: resumir(cuerpo.ok) } : { respuesta: resumir(cuerpo.ok) },
+  if (response.ok) {
+    if (!quiet) {
+      record({
+        nivel: "info", origen: "api", titulo: `${m} ${path}`,
+        ruta: path, ms, ok: true,
+        datos: m === "POST" ? { pedido: summarize(data), respuesta: summarize(body.ok) } : { respuesta: summarize(body.ok) },
       });
     }
-    return cuerpo.ok;
+    return body.ok;
   }
-  const rawErr = typeof cuerpo.error === "object" && cuerpo.error ? cuerpo.error : { message: cuerpo.error || "" };
-  const e = {
-    mensaje: rawErr.message || rawErr.mensaje || "",
-    codigo: rawErr.code || rawErr.codigo || "",
-    accion: rawErr.action || rawErr.accion || "",
+  const rawErr = typeof body.error === "object" && body.error ? body.error : { message: body.error || "" };
+  const err = {
+    message: rawErr.message || rawErr.mensaje || "",
+    code: rawErr.code || rawErr.codigo || "",
+    action: rawErr.action || rawErr.accion || "",
   };
-  if (!silencioso) {
-    anotar({
-      nivel: "error", origen: "api", titulo: `${m} ${ruta} → ${respuesta.status}`,
-      ruta, ms, ok: false,
-      detalle: e.mensaje || cuerpo.detalle || "",
-      datos: { codigo: e.codigo, accion: e.accion, detalle: cuerpo.detalle, registro: cuerpo.registro },
+  if (!quiet) {
+    record({
+      nivel: "error", origen: "api", titulo: t("log.api.error_title", { method: m, path: path, status: response.status }),
+      ruta: path, ms, ok: false,
+      detalle: err.message || body.detalle || "",
+      datos: { codigo: err.code, accion: err.action, detalle: body.detalle, registro: body.registro },
     });
   }
-  if (respuesta.status === 403 && (e.accion === "abrir_de_nuevo" || e.accion === "reopen")) {
-    alPerderSesion();
-    throw new ErrorApi(t("common.error.no_permission"), e.codigo, e.accion);
+  if (response.status === 403 && (err.action === "abrir_de_nuevo" || err.action === "reopen")) {
+    sessionLostCallback();
+    throw new ApiError(t("common.error.no_permission"), err.code, err.action);
   }
-  if (respuesta.status === 500) {
-    throw new ErrorApi(t("common.error.internal", { detail: cuerpo.detalle || t("common.error.no_detail"), log: cuerpo.registro || "panel.log" }), e.codigo, e.accion);
+  if (response.status === 500) {
+    throw new ApiError(t("common.error.internal", { detail: body.detalle || t("common.error.no_detail"), log: body.registro || "panel.log" }), err.code, err.action);
   }
-  if ((e.accion === "registrar" || e.accion === "register") && m === "POST" && datos?.repo && !datos._reintento) {
-    const { confirmar } = await import("./ui.js");
-    const si = await confirmar({ titulo: t("app.register_project.title"), texto: t("app.register_project.text", { message: e.mensaje }), si: t("app.register_project.yes") });
-    if (si) {
-      await api("/api/projects/add", { rutas: [datos.repo] }, "POST");
-      return api(ruta, { ...datos, _reintento: true }, metodo);
+  if ((err.action === "registrar" || err.action === "register") && m === "POST" && data?.repo && !data._retry) {
+    const { confirm } = await import("./ui.js");
+    const yes = await confirm({ title: t("app.register_project.title"), text: t("app.register_project.text", { message: err.message }), yes: t("app.register_project.yes") });
+    if (yes) {
+      await api("/api/projects/add", { rutas: [data.repo] }, "POST");
+      return api(path, { ...data, _retry: true }, method);
     }
   }
-  throw new ErrorApi(e.mensaje || t("common.error.generic"), e.codigo, e.accion);
+  throw new ApiError(err.message || t("common.error.generic"), err.code, err.action);
 }
 
-export const obtener = (ruta, datos) => api(ruta, datos, "GET");
-export const enviar = (ruta, datos) => api(ruta, datos || {}, "POST");
+export const get = (path, data) => api(path, data, "GET");
+export const post = (path, data) => api(path, data || {}, "POST");
 
-// Clasifica la respuesta de un latido: "ok" (con el estado del servidor), "sin_sesion" (403: otra sesión) o "caido".
-export async function latidoUnaVez() {
+// Classifies a heartbeat response: "ok" (with the server state), "no_session" (403: another
+// session) or "down".
+export async function heartbeatOnce() {
   try {
     const r = await fetch("/api/heartbeat", { method: "POST", headers: { "Content-Type": "application/json" },
       body: "{}", credentials: "same-origin" });
     if (r.ok) {
-      let cuerpo = {};
-      try { cuerpo = await r.json(); } catch { /* sin cuerpo */ }
-      return { tipo: "ok", estado: (cuerpo && typeof cuerpo.ok === "object" && cuerpo.ok) || {} };
+      let body = {};
+      try { body = await r.json(); } catch { /* no body */ }
+      return { kind: "ok", status: (body && typeof body.ok === "object" && body.ok) || {} };
     }
-    return { tipo: r.status === 403 ? "sin_sesion" : "caido" };
+    return { kind: r.status === 403 ? "no_session" : "down" };
   } catch {
-    return { tipo: "caido" };
+    return { kind: "down" };
   }
 }
 
-// Decide qué hacer con un latido. Puro (sin DOM) para poder probarlo:
-//  · "recargar": volvió el panel tras una caída o un permiso perdido (la cookie nueva de otra pestaña vale aquí
-//    también) o el proceso cambió de versión → se recarga la página con el código nuevo.
-//  · "sin_sesion" / "caido": se muestra el aviso correspondiente y se sigue latiendo para reconectar sola.
-//  · "version_nueva": autoactualizar instaló otra versión mientras este panel seguía abierto.
-export function decidirLatido(resultado, memoria) {
-  if (resultado.tipo === "sin_sesion") { memoria.perdida = true; memoria.fallos = 0; return "sin_sesion"; }
-  if (resultado.tipo === "caido") {
-    memoria.fallos = (memoria.fallos || 0) + 1;
-    if (memoria.fallos >= 2) { memoria.perdida = true; return "caido"; }
-    return "esperar";
+// Decides what to do with a heartbeat. Pure (no DOM) so it can be tested:
+//  - "reload": the panel came back after a crash or a lost permission (the new cookie from another
+//    tab is valid here too) or the process switched version -> the page reloads with the new code.
+//  - "no_session" / "down": the matching notice is shown and the heartbeat keeps running to
+//    reconnect on its own.
+//  - "new_version": auto-update installed another version while this panel stayed open.
+export function decideHeartbeat(result, memory) {
+  if (result.kind === "no_session") { memory.lost = true; memory.failures = 0; return "no_session"; }
+  if (result.kind === "down") {
+    memory.failures = (memory.failures || 0) + 1;
+    if (memory.failures >= 2) { memory.lost = true; return "down"; }
+    return "wait";
   }
-  memoria.fallos = 0;
-  const e = resultado.estado || {};
-  if (memoria.perdida) return "recargar";
-  if (e.version && memoria.version && e.version !== memoria.version) return "recargar";
-  if (e.activa && e.version && e.activa !== e.version && memoria.avisadaActiva !== e.activa) {
-    memoria.avisadaActiva = e.activa;
-    return "version_nueva";
+  memory.failures = 0;
+  const e = result.status || {};
+  if (memory.lost) return "reload";
+  if (e.version && memory.version && e.version !== memory.version) return "reload";
+  if (e.activa && e.version && e.activa !== e.version && memory.activeNotified !== e.activa) {
+    memory.activeNotified = e.activa;
+    return "new_version";
   }
-  return "nada";
+  return "none";
 }
 
-// Latido: el servidor sabe que hay una pestaña abierta y la pestaña nota reinicios, permisos perdidos y versiones nuevas.
-export function latir(segundos = 20, versionCargada = "", acciones = {}) {
-  const memoria = { version: versionCargada, fallos: 0, perdida: false, avisadaActiva: "" };
-  let ocupado = false;
-  const latido = async () => {
-    if (ocupado) return;
-    ocupado = true;
+// Heartbeat: the server knows a tab is open and the tab notices restarts, lost permissions and new versions.
+export function startHeartbeat(seconds = 20, loadedVersion = "", callbacks = {}) {
+  const memory = { version: loadedVersion, failures: 0, lost: false, activeNotified: "" };
+  let inFlight = false;
+  const beat = async () => {
+    if (inFlight) return;
+    inFlight = true;
     try {
-      const decision = decidirLatido(await latidoUnaVez(), memoria);
-      if (decision === "sin_sesion") alPerderSesion();
-      else if (decision === "caido") alPerderConexion();
-      else if (decision === "recargar") location.reload();
-      else if (decision === "version_nueva") acciones.versionNueva?.(memoria.avisadaActiva, memoria.version);
+      const decision = decideHeartbeat(await heartbeatOnce(), memory);
+      if (decision === "no_session") sessionLostCallback();
+      else if (decision === "down") disconnectCallback();
+      else if (decision === "reload") location.reload();
+      else if (decision === "new_version") callbacks.newVersion?.(memory.activeNotified, memory.version);
     } finally {
-      ocupado = false;
+      inFlight = false;
     }
   };
-  latido();
-  setInterval(latido, segundos * 1000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) latido(); });
+  beat();
+  setInterval(beat, seconds * 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
 }
 
-export async function esperarServidor(intentos = 60) {
-  for (let i = 0; i < intentos; i++) {
+export async function waitForServer(attempts = 60) {
+  for (let i = 0; i < attempts; i++) {
     await new Promise((r) => setTimeout(r, 1000));
     try {
       const r = await fetch("/api/session", { credentials: "same-origin" });
       if (r.ok) return true;
-    } catch { /* aún reiniciando */ }
+    } catch { /* still restarting */ }
   }
   return false;
 }
 
-let catalogoCache = null;
-export async function catalogo(recargar = false) {
-  if (!catalogoCache || recargar) catalogoCache = await obtener("/api/catalog");
-  return catalogoCache;
+let catalogCache = null;
+export async function catalog(refresh = false) {
+  if (!catalogCache || refresh) catalogCache = await get("/api/catalog");
+  return catalogCache;
 }
 
-export const nombreDe = (ruta) => String(ruta || "").split(/[\\/]/).filter(Boolean).pop() || ruta;
+export const baseName = (path) => String(path || "").split(/[\\/]/).filter(Boolean).pop() || path;
+
+// Spanish aliases (1.x compatibility): kept until the remaining views migrate (lots 2..15).
+export {
+  redeemCode as canjearCodigo, WELCOME_IN_URL as BIENVENIDA_EN_URL, CAME_WITH_CODE as VIENE_CON_CODIGO,
+  ApiError as ErrorApi, onDisconnect as cuandoSeDesconecte, onSessionLost as cuandoPierdaSesion,
+  get as obtener, post as enviar, heartbeatOnce as latidoUnaVez, decideHeartbeat as decidirLatido,
+  startHeartbeat as latir, waitForServer as esperarServidor, catalog as catalogo, baseName as nombreDe,
+};

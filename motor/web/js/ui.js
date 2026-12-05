@@ -1,31 +1,35 @@
-// Piezas de interfaz: crear elementos sin inyectar HTML, avisos, diálogos, estados de carga y vacío, iconos.
+// UI pieces: build elements without HTML injection, notices, dialogs, loading and empty states, icons.
 import { t } from "./i18n/index.js";
 
-export function h(etiqueta, props, ...hijos) {
-  const el = document.createElement(etiqueta);
-  for (const [clave, valor] of Object.entries(props || {})) {
-    if (valor === null || valor === undefined || valor === false) continue;
-    if (clave.startsWith("on") && typeof valor === "function") el.addEventListener(clave.slice(2), valor);
-    else if (clave === "class") el.className = valor;
-    else if (clave === "texto") el.textContent = valor;
-    else if (clave === "style") el.style.cssText = valor;   // CSSOM: lo permite la CSP, un atributo style no
-    else if (clave in el && typeof valor !== "string") el[clave] = valor;
-    else el.setAttribute(clave, valor === true ? "" : valor);
+// Props accept canonical English keys and the legacy Spanish ones (`text`/`texto`, `class`/`clase`)
+// until the remaining views migrate.
+export function h(tag, props, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key.startsWith("on") && typeof value === "function") el.addEventListener(key.slice(2), value);
+    else if (key === "class" || key === "clase") el.className = value;
+    else if (key === "text" || key === "texto") el.textContent = value;
+    else if (key === "style") el.style.cssText = value;   // CSSOM: CSP allows it, a style attribute does not
+    else if (key in el && typeof value !== "string") el[key] = value;
+    else el.setAttribute(key, value === true ? "" : value);
   }
-  agregar(el, hijos);
+  append(el, children);
   return el;
 }
 
-function agregar(el, hijos) {
-  for (const hijo of hijos.flat(Infinity)) {
-    if (hijo === null || hijo === undefined || hijo === false) continue;
-    el.append(hijo instanceof Node ? hijo : document.createTextNode(String(hijo)));
+function append(el, children) {
+  for (const child of children.flat(Infinity)) {
+    if (child === null || child === undefined || child === false) continue;
+    el.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
 }
 
-export function vaciar(el, ...hijos) { el.replaceChildren(); agregar(el, hijos); return el; }
+export function clear(el, ...children) { el.replaceChildren(); append(el, children); return el; }
 
-const TRAZOS = {
+// Icon vocabulary keys are shared with the HTML (`data-icono`) and CSS (`.icono-<name>`); they stay
+// as they are until the final phase renames them together with the class map.
+const ICON_PATHS = {
   inicio: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   proyectos: "M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   flujos: "M5 5h5v5H5zM14 14h5v5h-5zM7.5 10v4a2 2 0 0 0 2 2H14M14 7.5h3a2 2 0 0 1 2 2V14",
@@ -58,11 +62,11 @@ const TRAZOS = {
   subirArchivo: "M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
   zip: "M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 4v2M11 8v2M11 12v2M10 16h2v2h-2z",
   cerrar: "M6 6l12 12M18 6L6 18",
-  // Chevron hacia la izquierda: contraer el menú (al expandir se gira 180°).
+  // Chevron pointing left: collapse the sidebar (it rotates 180 degrees when expanded).
   plegar: "M15 6l-6 6 6 6",
 };
 
-export function icono(nombre) {
+export function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("fill", "none");
@@ -71,182 +75,220 @@ export function icono(nombre) {
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
-  // Tamaño propio (1.5.26): sin él, un SVG sin reglas de CSS se estira al ancho de su caja (iconos de 200 px).
+  // Own size (1.5.26): without it, an SVG with no CSS rule stretches to its box width (200 px icons).
   svg.setAttribute("width", "18");
   svg.setAttribute("height", "18");
-  svg.setAttribute("class", `icono icono-${nombre}`);
+  svg.setAttribute("class", `icono icono-${name}`);
   const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  p.setAttribute("d", TRAZOS[nombre] || "");
+  p.setAttribute("d", ICON_PATHS[name] || "");
   svg.append(p);
   return svg;
 }
 
-export function boton(texto, accion, { clase = "", icono: nombreIcono, titulo } = {}) {
-  const b = h("button", { type: "button", class: `boton ${clase}`.trim(), title: titulo }, nombreIcono ? icono(nombreIcono) : null, texto);
-  b.addEventListener("click", () => ocupado(b, accion));
+// Option objects accept English keys and their legacy Spanish ones (see `opt` helpers below).
+export function button(text, action, opts = {}) {
+  const cls = opt(opts, "class", "clase", "");
+  const iconName = opts.icon ?? opts.icono;
+  const title = opts.title ?? opts.titulo;
+  const b = h("button", { type: "button", class: `boton ${cls}`.trim(), title }, iconName ? icon(iconName) : null, text);
+  b.addEventListener("click", () => busy(b, action));
   return b;
 }
 
-export async function ocupado(b, accion) {
-  if (!accion || b.disabled) return;
-  const antes = [...b.childNodes];
+/** Legacy Spanish key `es` for canonical key `en`; falls back to `fallback` when neither is present. */
+function opt(opts, en, es, fallback = undefined) {
+  if (opts[en] !== undefined) return opts[en];
+  if (opts[es] !== undefined) return opts[es];
+  return fallback;
+}
+
+export async function busy(b, action) {
+  if (!action || b.disabled) return;
+  const before = [...b.childNodes];
   b.disabled = true;
-  b.replaceChildren(h("span", { class: "giro", "aria-hidden": "true" }), " Un momento…");
+  b.replaceChildren(h("span", { class: "giro", "aria-hidden": "true" }), ` ${t("ui.busy")}`);
   try {
-    await accion();
+    await action();
   } catch (e) {
-    avisar(e.message || String(e), "mal");
+    notify(e.message || String(e), "mal");
   } finally {
-    if (b.isConnected) { b.disabled = false; b.replaceChildren(...antes); }
+    if (b.isConnected) { b.disabled = false; b.replaceChildren(...before); }
   }
 }
 
-export function avisar(texto, tipo = "") {
-  const a = h("div", { class: `aviso ${tipo}`, texto });
+export function notify(text, kind = "") {
+  const a = h("div", { class: `aviso ${kind}`, text });
   document.getElementById("avisos").append(a);
-  setTimeout(() => a.remove(), tipo === "mal" ? 8000 : 4500);
+  setTimeout(() => a.remove(), kind === "mal" ? 8000 : 4500);
 }
 
-// Aviso con un botón (p. ej. «Deshacer»): dura más que uno normal y se quita al pulsarlo.
-export function avisarConAccion(texto, textoBoton, accion, { segundos = 10 } = {}) {
-  const b = h("button", { type: "button", class: "aviso-accion" }, textoBoton);
-  const a = h("div", { class: "aviso con-accion" }, h("span", { texto }), b);
+// Notice with one button (e.g. "Undo"): lasts longer than a normal one and is removed when pressed.
+export function notifyWithAction(text, buttonText, action, { seconds = 10 } = {}) {
+  const b = h("button", { type: "button", class: "aviso-accion" }, buttonText);
+  const a = h("div", { class: "aviso con-accion" }, h("span", { text }), b);
   b.addEventListener("click", async () => {
     b.disabled = true;
-    try { await accion(); a.remove(); } catch (e) { b.disabled = false; avisar(e.message || String(e), "mal"); }
+    try { await action(); a.remove(); } catch (e) { b.disabled = false; notify(e.message || String(e), "mal"); }
   });
   document.getElementById("avisos").append(a);
-  setTimeout(() => a.remove(), segundos * 1000);
+  setTimeout(() => a.remove(), seconds * 1000);
   return a;
 }
 
-export const insignia = (texto, tipo = "") => h("span", { class: `insignia ${tipo}`, texto });
-export const cargando = (texto = "Cargando…") => h("div", { class: "cargando" }, h("span", { class: "giro" }), texto);
-export const vacio = (titulo, texto, ...acciones) => h("div", { class: "vacio" },
-  h("span", { class: "vacio-icono", "aria-hidden": "true" }, icono("carpeta")),
-  h("h3", { texto: titulo }), h("p", { texto }), h("div", { class: "fila vacio-acciones" }, acciones));
+export const badge = (text, kind = "") => h("span", { class: `insignia ${kind}`, text });
+export const loading = (text = t("common.loading")) => h("div", { class: "cargando" }, h("span", { class: "giro" }), text);
+export const empty = (title, text, ...actions) => h("div", { class: "vacio" },
+  h("span", { class: "vacio-icono", "aria-hidden": "true" }, icon("carpeta")),
+  h("h3", { text: title }), h("p", { text }), h("div", { class: "fila vacio-acciones" }, actions));
 
-// Título y descripción de página son redundantes con el menú lateral: solo se pintan las acciones (si las hay).
-export function cabecera(_titulo, _descripcion, ...acciones) {
-  const botones = acciones.filter(Boolean);
-  if (!botones.length) return null;
-  return h("div", { class: "cabecera cabecera-acciones" }, h("div", { class: "fila" }, botones));
+// Page title and description are redundant with the sidebar menu: only the actions are rendered (if any).
+export function header(_title, _description, ...actions) {
+  const buttons = actions.filter(Boolean);
+  if (!buttons.length) return null;
+  return h("div", { class: "cabecera cabecera-acciones" }, h("div", { class: "fila" }, buttons));
 }
 
-// Diálogo genérico. `acciones`: [{ texto, clase, accion }]; si `accion` devuelve algo distinto de false, se cierra
-// y la promesa se resuelve con ese valor. Cerrar o cancelar resuelve con null.
-export function dialogo({ titulo, contenido, acciones = [], cancelar = "Cancelar" }) {
+// Generic dialog. `actions`: [{ text, class, action }] (Spanish keys accepted); if `action` returns
+// anything other than false, it closes and the promise resolves with that value. Closing or
+// cancelling resolves with null; passing `cancel: null` hides the cancel button.
+export function dialog(opts = {}) {
+  const title = opt(opts, "title", "titulo");
+  const content = opt(opts, "content", "contenido");
+  const actions = opt(opts, "actions", "acciones", []);
+  const cancel = ("cancel" in opts || "cancelar" in opts) ? (opts.cancel ?? opts.cancelar) : t("common.cancel");
   const d = document.getElementById("dialogo");
-  return new Promise((resolver) => {
-    const terminar = (valor) => { d.close(); resolver(valor); };
-    const botones = acciones.map((a) => {
-      const b = h("button", { type: "button", class: `boton ${a.clase || ""}` }, a.texto);
-      b.addEventListener("click", () => ocupado(b, async () => {
-        const r = a.accion ? await a.accion() : true;
-        if (r !== false) terminar(r === undefined ? true : r);
+  return new Promise((resolve) => {
+    const finish = (value) => { d.close(); resolve(value); };
+    const buttons = actions.map((a) => {
+      const b = h("button", { type: "button", class: `boton ${opt(a, "class", "clase", "")}` }, opt(a, "text", "texto"));
+      b.addEventListener("click", () => busy(b, async () => {
+        const run = opt(a, "action", "accion");
+        const r = run ? await run() : true;
+        if (r !== false) finish(r === undefined ? true : r);
       }));
       return b;
     });
-    vaciar(d, h("div", { class: "dialogo-cuerpo" }, h("h2", { texto: titulo }), contenido),
-      h("div", { class: "dialogo-pie" }, cancelar ? h("button", { type: "button", class: "boton fantasma", onclick: () => terminar(null) }, cancelar) : null, botones));
-    d.onclose = () => { if (!d.open) resolver(null); };   // un «close» tardío del diálogo anterior llega con este ya abierto
+    clear(d, h("div", { class: "dialogo-cuerpo" }, h("h2", { text: title }), content),
+      h("div", { class: "dialogo-pie" }, cancel ? h("button", { type: "button", class: "boton fantasma", onclick: () => finish(null) }, cancel) : null, buttons));
+    d.onclose = () => { if (!d.open) resolve(null); };   // a late "close" of the previous dialog arrives while this one is open
     d.showModal();
-    (d.querySelector("input:not([hidden]), select, textarea") || botones[botones.length - 1])?.focus();
+    (d.querySelector("input:not([hidden]), select, textarea") || buttons[buttons.length - 1])?.focus();
   });
 }
 
-export async function confirmar({ titulo, texto, si = t("ui.confirm.yes"), peligro = false, casilla }) {
-  const marca = casilla ? h("input", { type: "checkbox" }) : null;
-  const contenido = h("div", { class: "pila" }, h("p", { texto }), casilla ? h("label", { class: "casilla" }, marca, h("span", { texto: casilla })) : null);
-  const r = await dialogo({ titulo, contenido, acciones: [{ texto: si, clase: peligro ? "peligro lleno" : "primario", accion: () => ({ casilla: !!marca?.checked }) }] });
+export async function confirm(opts = {}) {
+  const title = opt(opts, "title", "titulo");
+  const text = opt(opts, "text", "texto");
+  const yes = opt(opts, "yes", "si", t("ui.confirm.yes"));
+  const danger = opt(opts, "danger", "peligro", false);
+  const checkbox = opt(opts, "checkbox", "casilla");
+  const mark = checkbox ? h("input", { type: "checkbox" }) : null;
+  const content = h("div", { class: "pila" }, h("p", { text }), checkbox ? h("label", { class: "casilla" }, mark, h("span", { text: checkbox })) : null);
+  const r = await dialog({ title, content, actions: [{ text: yes, class: danger ? "peligro lleno" : "primario", action: () => ({ checkbox: !!mark?.checked, casilla: !!mark?.checked }) }] });
   return r || null;
 }
 
-export async function pedirDatos({ titulo, explicacion, campos, si = t("common.save") }) {
-  const entradas = campos.map((c) => h("input", { type: "text", value: c.valor || "", placeholder: c.ayuda || "", "aria-label": c.etiqueta }));
-  const contenido = h("div", { class: "pila" }, explicacion ? h("p", { class: "tenue", texto: explicacion }) : null,
-    campos.map((c, i) => h("label", { class: "campo" }, c.etiqueta, entradas[i])));
-  return dialogo({ titulo, contenido, acciones: [{ texto: si, clase: "primario", accion: () => {
-    const valores = Object.fromEntries(campos.map((c, i) => [c.nombre, entradas[i].value.trim()]));
-    const falta = campos.find((c) => c.obligatorio && !valores[c.nombre]);
-    if (falta) { avisar(t("ui.prompt.missing", { label: falta.etiqueta }), "mal"); return false; }
-    return valores;
+export async function askFor(opts = {}) {
+  const title = opt(opts, "title", "titulo");
+  const description = opt(opts, "description", "explicacion");
+  const fields = opt(opts, "fields", "campos");
+  const yes = opt(opts, "yes", "si", t("common.save"));
+  const inputs = fields.map((f) => h("input", { type: "text", value: opt(f, "value", "valor") || "",
+    placeholder: opt(f, "placeholder", "ayuda") || "", "aria-label": opt(f, "label", "etiqueta") }));
+  const content = h("div", { class: "pila" }, description ? h("p", { class: "tenue", text: description }) : null,
+    fields.map((f, i) => h("label", { class: "campo" }, opt(f, "label", "etiqueta"), inputs[i])));
+  return dialog({ title, content, actions: [{ text: yes, class: "primario", action: () => {
+    const values = Object.fromEntries(fields.map((f, i) => [opt(f, "name", "nombre"), inputs[i].value.trim()]));
+    const missing = fields.find((f) => opt(f, "required", "obligatorio") && !values[opt(f, "name", "nombre")]);
+    if (missing) { notify(t("ui.prompt.missing", { label: opt(missing, "label", "etiqueta") }), "mal"); return false; }
+    return values;
   } }] });
 }
 
-export function elegirVarios(opciones, marcados = []) {
-  const casillas = opciones.map((o) => h("input", { type: "checkbox", value: o.valor, checked: marcados.includes(o.valor) }));
-  const lista = h("ul", { class: "lista desplazable" }, opciones.map((o, i) => h("li", {},
-    h("label", { class: "casilla", style: "flex:1" }, casillas[i], h("span", {}, h("b", { texto: o.titulo }), o.detalle ? h("div", { class: "tenue", texto: o.detalle }) : null)))));
-  return { nodo: lista, valores: () => casillas.filter((c) => c.checked).map((c) => c.value) };
+export function pickMany(options, checked = []) {
+  const boxes = options.map((o) => h("input", { type: "checkbox", value: opt(o, "value", "valor"), checked: checked.includes(opt(o, "value", "valor")) }));
+  const list = h("ul", { class: "lista desplazable" }, options.map((o, i) => h("li", {},
+    h("label", { class: "casilla", style: "flex:1" }, boxes[i], h("span", {}, h("b", { text: opt(o, "title", "titulo") }),
+      opt(o, "detail", "detalle") ? h("div", { class: "tenue", text: opt(o, "detail", "detalle") }) : null)))));
+  const values = () => boxes.filter((b) => b.checked).map((b) => b.value);
+  // `nodo`/`valores` are the legacy Spanish keys still read by the views.
+  return { node: list, values, nodo: list, valores: values };
 }
 
-export function descargarJSON(nombre, datos) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" }));
-  const a = h("a", { href: url, download: nombre });
+export function downloadJSON(name, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  const a = h("a", { href: url, download: name });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function pestanas(nombres, alCambiar, inicial) {
-  const barra = h("div", { class: "pestanas", role: "tablist" });
-  const botones = nombres.map(([id, texto]) => h("button", { type: "button", role: "tab", "aria-selected": String(id === inicial), onclick: () => elegir(id) }, texto));
-  function elegir(id) {
-    botones.forEach((b, i) => b.setAttribute("aria-selected", String(nombres[i][0] === id)));
-    alCambiar(id);
+export function tabs(names, onChange, initial) {
+  const bar = h("div", { class: "pestanas", role: "tablist" });
+  const buttons = names.map(([id, text]) => h("button", { type: "button", role: "tab", "aria-selected": String(id === initial), onclick: () => select(id) }, text));
+  function select(id) {
+    buttons.forEach((b, i) => b.setAttribute("aria-selected", String(names[i][0] === id)));
+    onChange(id);
   }
-  barra.append(...botones);
-  return barra;
+  bar.append(...buttons);
+  return bar;
 }
 
-// Menú desplegable junto a un botón. `opciones`: [{ texto, icono, accion, peligro }] o "-" para separar.
-// Se cierra al elegir, con Escape, al pulsar fuera o al desplazar la página; las flechas recorren las opciones.
-let menuAbierto = null;
-export function menu(ancla, opciones) {
-  const anterior = menuAbierto;
-  cerrarMenu();
-  if (anterior?.ancla === ancla) return;
-  const caja = h("div", { class: "menu-flotante", role: "menu" });
-  for (const o of opciones.filter(Boolean)) {
-    if (o === "-") { caja.append(h("hr", {})); continue; }
-    caja.append(h("button", { type: "button", role: "menuitem", class: o.peligro ? "peligro" : null,
-      onclick: () => { cerrarMenu(true); o.accion(); } }, o.icono ? icono(o.icono) : null, o.texto));
+// Dropdown menu next to a button. `options`: [{ text, icon, action, danger }] or "-" to separate.
+// Closes when picking, with Escape, when clicking outside or when scrolling the page; arrows walk the options.
+let openMenu = null;
+export function menu(anchor, options) {
+  const previous = openMenu;
+  closeMenu();
+  if (previous?.anchor === anchor) return;
+  const box = h("div", { class: "menu-flotante", role: "menu" });
+  for (const o of options.filter(Boolean)) {
+    if (o === "-") { box.append(h("hr", {})); continue; }
+    box.append(h("button", { type: "button", role: "menuitem", class: opt(o, "danger", "peligro") ? "peligro" : null,
+      onclick: () => { closeMenu(true); (opt(o, "action", "accion"))(); } }, opt(o, "icon", "icono") ? icon(opt(o, "icon", "icono")) : null, opt(o, "text", "texto")));
   }
-  document.body.append(caja);
-  const r = ancla.getBoundingClientRect();
-  const ancho = caja.offsetWidth, alto = caja.offsetHeight;
-  caja.style.left = `${Math.max(8, Math.min(r.right - ancho, window.innerWidth - ancho - 8))}px`;
-  caja.style.top = `${r.bottom + 4 + alto > window.innerHeight ? Math.max(8, r.top - alto - 4) : r.bottom + 4}px`;
-  const fuera = (e) => { if (!caja.contains(e.target) && !ancla.contains(e.target)) cerrarMenu(); };
-  const tecla = (e) => {
-    const botones = [...caja.querySelectorAll("button")];
-    const i = botones.indexOf(document.activeElement);
-    if (e.key === "Escape") { e.preventDefault(); cerrarMenu(true); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); botones[(i + 1) % botones.length]?.focus(); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); botones[(i - 1 + botones.length) % botones.length]?.focus(); }
-    else if (e.key === "Tab") cerrarMenu();
+  document.body.append(box);
+  const r = anchor.getBoundingClientRect();
+  const width = box.offsetWidth, height = box.offsetHeight;
+  box.style.left = `${Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8))}px`;
+  box.style.top = `${r.bottom + 4 + height > window.innerHeight ? Math.max(8, r.top - height - 4) : r.bottom + 4}px`;
+  const outside = (e) => { if (!box.contains(e.target) && !anchor.contains(e.target)) closeMenu(); };
+  const key = (e) => {
+    const buttons = [...box.querySelectorAll("button")];
+    const i = buttons.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); buttons[(i + 1) % buttons.length]?.focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); buttons[(i - 1 + buttons.length) % buttons.length]?.focus(); }
+    else if (e.key === "Tab") closeMenu();
   };
-  const desplazar = () => cerrarMenu();
-  document.addEventListener("pointerdown", fuera, true);
-  document.addEventListener("keydown", tecla, true);
-  window.addEventListener("scroll", desplazar, { capture: true, once: true });
-  menuAbierto = { caja, ancla, quitar: () => {
-    document.removeEventListener("pointerdown", fuera, true);
-    document.removeEventListener("keydown", tecla, true);
-    window.removeEventListener("scroll", desplazar, { capture: true });
+  const onScroll = () => closeMenu();
+  document.addEventListener("pointerdown", outside, true);
+  document.addEventListener("keydown", key, true);
+  window.addEventListener("scroll", onScroll, { capture: true, once: true });
+  openMenu = { box, anchor, remove: () => {
+    document.removeEventListener("pointerdown", outside, true);
+    document.removeEventListener("keydown", key, true);
+    window.removeEventListener("scroll", onScroll, { capture: true });
   } };
-  ancla.setAttribute("aria-expanded", "true");
-  caja.querySelector("button")?.focus();
+  anchor.setAttribute("aria-expanded", "true");
+  box.querySelector("button")?.focus();
 }
 
-export function cerrarMenu(devolverFoco = false) {
-  if (!menuAbierto) return;
-  const { caja, ancla, quitar } = menuAbierto;
-  menuAbierto = null;
-  quitar();
-  caja.remove();
-  ancla.setAttribute("aria-expanded", "false");
-  if (devolverFoco && ancla.isConnected) ancla.focus();
+export function closeMenu(refocus = false) {
+  if (!openMenu) return;
+  const { box, anchor, remove } = openMenu;
+  openMenu = null;
+  remove();
+  box.remove();
+  anchor.setAttribute("aria-expanded", "false");
+  if (refocus && anchor.isConnected) anchor.focus();
 }
+
+// Spanish aliases (1.x compatibility): kept until the remaining views migrate (lots 2..15).
+export {
+  clear as vaciar, icon as icono, button as boton, busy as ocupado, notify as avisar,
+  notifyWithAction as avisarConAccion, badge as insignia, loading as cargando, empty as vacio,
+  header as cabecera, dialog as dialogo, confirm as confirmar, askFor as pedirDatos,
+  pickMany as elegirVarios, downloadJSON as descargarJSON, tabs as pestanas, closeMenu as cerrarMenu,
+};

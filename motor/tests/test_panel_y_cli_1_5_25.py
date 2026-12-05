@@ -49,28 +49,28 @@ class TestWebLatido(unittest.TestCase):
 globalThis.document = { getElementById: () => null, createElement: () => ({}), addEventListener() {} };
 globalThis.window = { addEventListener() {} };
 globalThis.location = { hash: '', pathname: '/' };
-const { decidirLatido } = await import('./api.js');
-const m = { version: '1.5.25', fallos: 0, perdida: false, avisadaActiva: '' };
-const ok = (version, activa) => ({ tipo: 'ok', estado: { version, activa: activa || version } });
+const { decideHeartbeat } = await import('./api.js');
+const m = { version: '1.5.25', failures: 0, lost: false, activeNotified: '' };
+const ok = (version, activa) => ({ kind: 'ok', status: { version, activa: activa || version } });
 const pasos = [
-  decidirLatido(ok('1.5.25'), m),
-  decidirLatido({ tipo: 'caido' }, m),
-  decidirLatido({ tipo: 'caido' }, m),
-  decidirLatido(ok('1.5.25'), m),
+  decideHeartbeat(ok('1.5.25'), m),
+  decideHeartbeat({ kind: 'down' }, m),
+  decideHeartbeat({ kind: 'down' }, m),
+  decideHeartbeat(ok('1.5.25'), m),
 ];
-const m2 = { version: '1.5.25', fallos: 0, perdida: false, avisadaActiva: '' };
-const sesion = [decidirLatido({ tipo: 'sin_sesion' }, m2), decidirLatido({ tipo: 'sin_sesion' }, m2), decidirLatido(ok('1.5.25'), m2)];
-const m3 = { version: '1.5.24', fallos: 0, perdida: false, avisadaActiva: '' };
-const version = [decidirLatido(ok('1.5.25'), m3)];
-const m4 = { version: '1.5.24', fallos: 0, perdida: false, avisadaActiva: '' };
-const activa = [decidirLatido(ok('1.5.24', '1.5.25'), m4), decidirLatido(ok('1.5.24', '1.5.25'), m4)];
+const m2 = { version: '1.5.25', failures: 0, lost: false, activeNotified: '' };
+const sesion = [decideHeartbeat({ kind: 'no_session' }, m2), decideHeartbeat({ kind: 'no_session' }, m2), decideHeartbeat(ok('1.5.25'), m2)];
+const m3 = { version: '1.5.24', failures: 0, lost: false, activeNotified: '' };
+const version = [decideHeartbeat(ok('1.5.25'), m3)];
+const m4 = { version: '1.5.24', failures: 0, lost: false, activeNotified: '' };
+const activa = [decideHeartbeat(ok('1.5.24', '1.5.25'), m4), decideHeartbeat(ok('1.5.24', '1.5.25'), m4)];
 console.log(JSON.stringify({ pasos, sesion, version, activa }));
 """
         datos = json.loads(self.node(programa))
-        self.assertEqual(datos["pasos"], ["nada", "esperar", "caido", "recargar"], "un fallo suelto no tapa la UI; al volver, recarga")
-        self.assertEqual(datos["sesion"], ["sin_sesion", "sin_sesion", "recargar"], "con el permiso nuevo de otra pestaña se reconecta sola")
-        self.assertEqual(datos["version"], ["recargar"], "el proceso cambió de versión: recarga con el código nuevo")
-        self.assertEqual(datos["activa"], ["version_nueva", "nada"], "la versión nueva instalada se avisa una sola vez")
+        self.assertEqual(datos["pasos"], ["none", "wait", "down", "reload"], "un fallo suelto no tapa la UI; al volver, recarga")
+        self.assertEqual(datos["sesion"], ["no_session", "no_session", "reload"], "con el permiso nuevo de otra pestaña se reconecta sola")
+        self.assertEqual(datos["version"], ["reload"], "el proceso cambió de versión: recarga con el código nuevo")
+        self.assertEqual(datos["activa"], ["new_version", "none"], "la versión nueva instalada se avisa una sola vez")
 
     def test_la_regex_de_sin_ia(self):
         programa = """
@@ -88,9 +88,9 @@ console.log(JSON.stringify([
     def test_el_panel_avisa_y_el_taller_no_se_queda_cargando(self):
         app = (WEB / "js" / "app.js").read_text(encoding="utf-8")
         panel_es = (WEB.parents[1] / "locales" / "es" / "panel.json").read_text(encoding="utf-8")
-        for texto in ("cuandoPierdaSesion", "app.disconnect.no_session.title", "Reiniciar el panel con la"):
+        for texto in ("onSessionLost", "app.disconnect.no_session.title", "app.new_version.restart"):
             self.assertIn(texto, app)
-        for texto in ("permiso viejo", "se reconecta sola"):
+        for texto in ("permiso viejo", "se reconecta sola", "Reiniciar el panel con la"):
             self.assertIn(texto, panel_es)
         taller = (WEB / "js" / "views" / "creator-systems.js").read_text(encoding="utf-8")
         self.assertIn('"data-cargando": "1", texto: "Cargando sistemas…"', taller)

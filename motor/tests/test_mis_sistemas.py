@@ -313,8 +313,8 @@ class TestWeb(unittest.TestCase):
     def test_seccion_en_la_navegacion_y_en_las_vistas(self):
         self.assertIn('href="#/mis-sistemas" data-seccion="mis-sistemas"', (WEB / "index.html").read_text(encoding="utf-8"))
         app = (WEB / "js" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('import * as misSistemas from "./views/my-systems.js"', app)
-        self.assertIn('"mis-sistemas": misSistemas', app)
+        self.assertIn('import * as mySystems from "./views/my-systems.js"', app)
+        self.assertIn('"mis-sistemas": mySystems', app)
         js = _rutas.texto_vista(WEB / "js" / "views" / "my-systems.js")
         for ruta in ("/api/my-systems/move", "/api/my-systems/delete", "/api/my-systems/restore", "/api/my-systems/duplicate",
                      "/api/my-systems/rename", "/api/my-systems/empty-trash", "Deshacer", "Mover a…"):

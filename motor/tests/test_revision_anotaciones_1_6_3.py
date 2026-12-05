@@ -85,7 +85,7 @@ class TestPedidoYTramos(unittest.TestCase):
 class TestPantalla(unittest.TestCase):
     def test_vista_registrada_y_tres_herramientas(self):
         app = (WEB / "js" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('import * as revision from "./views/review.js"', app)
+        self.assertIn('import * as review from "./views/review.js"', app)
         js = (WEB / "js" / "views" / "review.js").read_text(encoding="utf-8")
         # 1.7.x: revisión embebida en Editor; «Mejorar» / pedir-a-uxyn salieron del kit (van a la web).
         for texto in ('"Añadir nota"', '"Resaltar"', '"Copiar para agente"', "montarRevision"):
