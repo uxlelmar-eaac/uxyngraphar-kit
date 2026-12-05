@@ -1,292 +1,320 @@
-"""Comandos de la CLI uxyngraphar (extraídos de cli.py)."""
+"""Core CLI command handlers for uxyngraphar."""
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import sys
 from pathlib import Path
 
-import andamiaje  # noqa: E402
-import casa  # noqa: E402
-import catalogo  # noqa: E402
-import remoto  # noqa: E402
-import generador  # noqa: E402
-import nomenclatura  # noqa: E402
-import especificacion as esp  # noqa: E402
-import generar  # noqa: E402
+import andamiaje as scaffolding  # noqa: E402
+import casa as home_mod  # noqa: E402
+import catalogo as catalog  # noqa: E402
+import generador as generator  # noqa: E402
+import generar as generate  # noqa: E402
 import repo  # noqa: E402
-import transaccion  # noqa: E402
 
-def _lista(texto: str | None) -> list[str] | None:
-    return None if texto is None else [x.strip() for x in texto.split(",") if x.strip()]
-
-
-# Comandos cuyo --repo tiene que existir: un error de dedo no puede pasar por «sin sistemas» ni crear una carpeta nueva.
-CON_REPO = {"instalar", "actualizar", "quitar", "estado", "verificar", "indice", "flujo", "retirar", "deshacer", "andamiar",
-            "integracion"}
+REPO_REQUIRED_COMMANDS = {
+    "instalar", "actualizar", "quitar", "estado", "verificar", "indice", "flujo",
+    "retirar", "deshacer", "andamiar", "integracion",
+}
 
 
-def _repo_inexistente(a) -> str:
-    """Mensaje de error si el --repo del comando no es una carpeta existente; vacío si vale."""
-    necesita = a.cmd in CON_REPO or (a.cmd == "nomenclatura" and a.accion == "migrar") or \
-        (a.cmd == "flujos-guardados" and a.accion == "guardar")
-    ruta = Path(str(getattr(a, "repo", "") or ".")).expanduser()
-    if not necesita or os.path.isdir(ruta):
+def _parse_csv(text: str | None) -> list[str] | None:
+    return None if text is None else [item.strip() for item in text.split(",") if item.strip()]
+
+
+def _missing_repo_error(args) -> str:
+    """Return error message if the command's --repo does not exist as a directory."""
+    needed = (
+        args.cmd in REPO_REQUIRED_COMMANDS
+        or (args.cmd == "nomenclatura" and args.accion == "migrar")
+        or (args.cmd == "flujos-guardados" and args.accion == "guardar")
+    )
+    path = Path(str(getattr(args, "repo", "") or ".")).expanduser()
+    if not needed or os.path.isdir(path):
         return ""
-    return f"no existe la carpeta del proyecto: {ruta}" + (" (es un archivo)" if os.path.isfile(ruta) else "")
+    return f"no existe la carpeta del proyecto: {path}" + (" (es un archivo)" if os.path.isfile(path) else "")
 
 
-def cmd_flujo(a) -> int:
-    raiz = Path(a.repo).resolve()
-    generar.flujo_inicial(raiz)
-    accion = getattr(a, "accion_flujo", None) or None
-    if accion == "listar-presets":
-        presets = generar.listar_flujos_proyecto(raiz)
+def cmd_flow(args) -> int:
+    root = Path(args.repo).resolve()
+    generate.flujo_inicial(root)
+    action = getattr(args, "accion_flujo", None) or None
+    if action == "listar-presets":
+        presets = generate.listar_flujos_proyecto(root)
         if not presets:
-            print("(sin presets de flujo en este proyecto; guarda uno con «uxyngraphar flujo guardar-como NOMBRE»)")
+            print("(sin presets de flujo en este proyecto; guarda uno con \u00abuxyngraphar flujo guardar-como NOMBRE\u00bb)")
             return 0
-        for p in presets:
-            marca = "*" if p.get("activo") else "-"
-            print(f"{marca}\t{p['id']}\t{p.get('nombre', '')}\t{p.get('flujo', {}).get('modo', '')}")
+        for item in presets:
+            mark = "*" if item.get("activo") else "-"
+            print(f"{mark}\t{item['id']}\t{item.get('nombre', '')}\t{item.get('flujo', {}).get('modo', '')}")
         return 0
-    if accion == "guardar-como":
-        if not a.nombre_o_id:
+    if action == "guardar-como":
+        if not args.nombre_o_id:
             raise ValueError("flujo guardar-como NOMBRE")
-        fid = generar.guardar_flujo_proyecto(raiz, a.nombre_o_id, getattr(a, "descripcion", "") or "")
+        fid = generate.guardar_flujo_proyecto(root, args.nombre_o_id, getattr(args, "descripcion", "") or "")
         print(fid)
         return 0
-    if accion == "activar":
-        if not a.nombre_o_id:
+    if action == "activar":
+        if not args.nombre_o_id:
             raise ValueError("flujo activar ID")
-        flujo = generar.activar_flujo_proyecto(raiz, a.nombre_o_id)
-        print(json.dumps(flujo, ensure_ascii=False, indent=2))
+        flow = generate.activar_flujo_proyecto(root, args.nombre_o_id)
+        print(json.dumps(flow, ensure_ascii=False, indent=2))
         return 0
-    if accion == "borrar":
-        if not a.nombre_o_id:
+    if action == "borrar":
+        if not args.nombre_o_id:
             raise ValueError("flujo borrar ID")
-        generar.borrar_flujo_proyecto(raiz, a.nombre_o_id)
-        print(f"preset borrado: {a.nombre_o_id}")
+        generate.borrar_flujo_proyecto(root, args.nombre_o_id)
+        print(f"preset borrado: {args.nombre_o_id}")
         return 0
-    flujo = generar.leer_flujo(raiz)
-    cambios = {"modo": a.modo, "leer_por_defecto": _lista(a.leer), "secuencia": _lista(a.secuencia)}
-    if a.trabajar_con is not None:
-        cambios["trabajar_con"] = None if a.trabajar_con == "-" else a.trabajar_con
-    cambios = {k: v for k, v in cambios.items() if v is not None}
-    if cambios:
-        # Cambiar el activo a mano desvincula el preset (sigue en .uxyngraphar/flujos/).
-        errores = generar.guardar_flujo(raiz, {**{k: v for k, v in flujo.items() if k != "preset"}, **cambios})
-        if errores:
-            print("flujo.uxyn.json no cambió:\n  " + "\n  ".join(errores), file=sys.stderr)
+    flow = generate.leer_flujo(root)
+    changes = {"modo": args.modo, "leer_por_defecto": _parse_csv(args.leer), "secuencia": _parse_csv(args.secuencia)}
+    if args.trabajar_con is not None:
+        changes["trabajar_con"] = None if args.trabajar_con == "-" else args.trabajar_con
+    changes = {k: v for k, v in changes.items() if v is not None}
+    if changes:
+        errors = generate.guardar_flujo(root, {**{k: v for k, v in flow.items() if k != "preset"}, **changes})
+        if errors:
+            print("flujo.uxyn.json no cambi\u00f3:\n  " + "\n  ".join(errors), file=sys.stderr)
             return 1
-        flujo = generar.leer_flujo(raiz)
-    print(json.dumps(flujo, ensure_ascii=False, indent=2))
+        flow = generate.leer_flujo(root)
+    print(json.dumps(flow, ensure_ascii=False, indent=2))
     return 0
 
 
-def cmd_estado(a) -> int:
-    filas = repo.estado(Path(a.repo).resolve())
-    if not filas:
+def cmd_status(args) -> int:
+    rows = repo.estado(Path(args.repo).resolve())
+    if not rows:
         print("(sin sistemas instalados)")
-    for e in filas:
-        marca = "íntegro" if e["integro"] else "ALTERADO"
-        extra = f" → {e['catalogo']} disponible" if e["actualizable"] else ""
-        if e.get("recibo_roto"):
+    for row in rows:
+        mark = "\u00edntegro" if row["integro"] else "ALTERADO"
+        extra = f" \u2192 {row['catalogo']} disponible" if row["actualizable"] else ""
+        if row.get("recibo_roto"):
             extra += " (recibo)"
-        print(f"{e['id']}\t{e['version']}\t{marca}{extra}")
-    # 1.7.1: salir ≠ 0 si hay sistemas alterados (criterio del núcleo inmutable).
-    return 1 if any(not e["integro"] for e in filas) else 0
+        print(f"{row['id']}\t{row['version']}\t{mark}{extra}")
+    return 1 if any(not row["integro"] for row in rows) else 0
 
 
-def cmd_verificar(a) -> int:
-    raiz = Path(a.repo).resolve()
-    resultados = repo.verificar(raiz, a.segundos, max(1, a.trabajos))
-    codigo = repo.codigo_verificacion(resultados)
-    if a.formato == "json":   # formato estable: ESPECIFICACION.md, «verificar --formato json»
-        _json({"formato": 1, "repo": str(raiz), "codigo": codigo, "resultados": resultados})
-        return codigo
-    if not resultados:
-        print("No hay nada que verificar: ningún sistema instalado en este proyecto declara verificaciones.")
-    for r in resultados:
-        print(f"[{'ok' if r['codigo'] == 0 else 'FALLA'}] {r['sistema']} · {r['verificacion']}\n{r['salida']}\n")
-    return codigo
+def cmd_verify(args) -> int:
+    root = Path(args.repo).resolve()
+    results = repo.verificar(root, args.segundos, max(1, args.trabajos))
+    code = repo.codigo_verificacion(results)
+    if args.formato == "json":
+        _print_json({"formato": 1, "repo": str(root), "codigo": code, "resultados": results})
+        return code
+    if not results:
+        print("No hay nada que verificar: ning\u00fan sistema instalado en este proyecto declara verificaciones.")
+    for item in results:
+        print(f"[{'ok' if item['codigo'] == 0 else 'FALLA'}] {item['sistema']} \u00b7 {item['verificacion']}\n{item['salida']}\n")
+    return code
 
 
-def cmd_andamiar(a) -> int:
-    raiz = Path(a.repo).resolve()
-    if not a.variante:
-        variantes = andamiaje.variantes(raiz, a.id)
-        for nombre, d in variantes.items():
-            print(f"{nombre}\t{d['destino']}\t{d['descripcion']}")
-        if not variantes:
-            print(f"«{a.id}» no trae andamiaje: no hay variantes que crear en el proyecto.")
+def cmd_scaffold(args) -> int:
+    root = Path(args.repo).resolve()
+    if not args.variante:
+        variants = scaffolding.variantes(root, args.id)
+        for name, info in variants.items():
+            print(f"{name}\t{info['destino']}\t{info['descripcion']}")
+        if not variants:
+            print(f"\u00ab{args.id}\u00bb no trae andamiaje: no hay variantes que crear en el proyecto.")
         return 0
-    if not a.nombre:
+    if not args.nombre:
         print("error: falta --nombre", file=sys.stderr)
         return 1
-    if not a.aplicar:
-        for rel, existe in andamiaje.simular(raiz, a.id, a.variante, a.nombre):
-            print(f"{'existe, se omitiría' if existe else 'crearía'}: {rel}")
-        print("(simulación: añade --aplicar para crear)")
+    if not args.aplicar:
+        for rel, exists in scaffolding.simular(root, args.id, args.variante, args.nombre):
+            verb = "existe, se omitir\u00eda" if exists else "crear\u00eda"
+            print(f"{verb}: {rel}")
+        print("(simulaci\u00f3n: a\u00f1ade --aplicar para crear)")
         return 0
-    creados, omitidos = andamiaje.aplicar(raiz, a.id, a.variante, a.nombre)
-    print("\n".join([*(f"creado: {r}" for r in creados), *(f"omitido (ya existe): {r}" for r in omitidos)]) or "(nada que crear)")
+    created, skipped = scaffolding.aplicar(root, args.id, args.variante, args.nombre)
+    print("\n".join([*(f"creado: {r}" for r in created), *(f"omitido (ya existe): {r}" for r in skipped)]) or "(nada que crear)")
     return 0
 
 
-def _responde_si(pregunta: str, sin_respuesta: str) -> bool:
-    """Pregunta «[s/N]». Sin nadie que conteste (fin de la entrada: en Windows, NUL parece una terminal) no sigue: error
-    con `sin_respuesta`, que dice cómo confirmarlo sin preguntar."""
+def _confirm_yes(prompt: str, no_answer_error: str) -> bool:
+    """Prompt [s/N]; raise ValueError(no_answer_error) on EOF."""
     try:
-        return input(pregunta).strip().lower() in ("s", "si", "sí")
+        return input(prompt).strip().lower() in ("s", "si", "s\u00ed")
     except EOFError:
         print()
-        raise ValueError(sin_respuesta) from None
+        raise ValueError(no_answer_error) from None
 
 
-def _json(datos) -> None:
-    print(json.dumps(datos, ensure_ascii=False, indent=2))
+def _print_json(data) -> None:
+    print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
-def _imprimir_pendientes(p: dict) -> None:
-    print(f"{p['id']}: {'listo' if p['listo'] else 'pendiente'}")
-    for e in p["errores"]:
-        print(f"  error: {e}")
-    for x in p["marcadores"]:
-        print(f"  rellenar {x['archivo']}:{x['linea']}  {x['marcador']}")
-    for pieza in p["faltan_recomendadas"]:
-        print(f"  pieza recomendada: {pieza}")
-    for aviso in p["avisos"]:
-        print(f"  aviso: {aviso}")
-    print(f"siguiente: {p['siguiente']}")
+def _print_pending(report: dict) -> None:
+    print(f"{report['id']}: {'listo' if report['listo'] else 'pendiente'}")
+    for err in report["errores"]:
+        print(f"  error: {err}")
+    for item in report["marcadores"]:
+        print(f"  rellenar {item['archivo']}:{item['linea']}  {item['marcador']}")
+    for piece in report["faltan_recomendadas"]:
+        print(f"  pieza recomendada: {piece}")
+    for warning in report["avisos"]:
+        print(f"  aviso: {warning}")
+    print(f"siguiente: {report['siguiente']}")
 
 
-def cmd_generar(a) -> int:
-    if a.accion == "plantilla":
-        _json(generador.plantilla_spec(a.id, a.familia))
+def cmd_generate(args) -> int:
+    if args.accion == "plantilla":
+        _print_json(generator.plantilla_spec(args.id, args.familia))
         return 0
-    if a.accion == "pendientes":
-        p = generador.pendientes(a.id)
-        _json(p) if a.json else _imprimir_pendientes(p)
-        return 0 if p["listo"] else 1
-    texto = sys.stdin.read() if a.spec == "-" else Path(a.spec).read_text(encoding="utf-8")
+    if args.accion == "pendientes":
+        report = generator.pendientes(args.id)
+        _print_json(report) if args.json else _print_pending(report)
+        return 0 if report["listo"] else 1
+    raw = sys.stdin.read() if args.spec == "-" else Path(args.spec).read_text(encoding="utf-8")
     try:
-        spec = json.loads(texto)
-    except json.JSONDecodeError as e:
-        raise ValueError(f"la especificación {casa.mensaje_de_error(e)}") from e
-    r = generador.desde_spec(spec, aplicar=a.aplicar)
-    if a.json:
-        _json(r)
+        spec_data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"la especificaci\u00f3n {home_mod.mensaje_de_error(exc)}") from exc
+    res = generator.desde_spec(spec_data, aplicar=args.aplicar)
+    if args.json:
+        _print_json(res)
     else:
-        for e in r["errores"]:
-            print(f"error: {e}")
-        for aviso in r["avisos"]:
-            print(f"aviso: {aviso}")
-        if r["errores"]:
-            print("No se generó nada: corrige la especificación y vuelve a ejecutar.")
-        elif r["aplicado"]:
-            print(f"creado: {r['ruta']}\nsiguiente: uxyngraphar generar pendientes {r['id']}")
+        for err in res["errores"]:
+            print(f"error: {err}")
+        for warning in res["avisos"]:
+            print(f"aviso: {warning}")
+        if res["errores"]:
+            print("No se gener\u00f3 nada: corrige la especificaci\u00f3n y vuelve a ejecutar.")
+        elif res["aplicado"]:
+            print(f"creado: {res['ruta']}\nsiguiente: uxyngraphar generar pendientes {res['id']}")
         else:
-            print("\n".join(f"crearía: {r['id']}/{x}" for x in r["archivos"]))
-            print("(simulación: añade --aplicar para crearlo)")
-    return 1 if r["errores"] else 0
+            print("\n".join(f"crear\u00eda: {res['id']}/{x}" for x in res["archivos"]))
+            print("(simulaci\u00f3n: a\u00f1ade --aplicar para crearlo)")
+    return 1 if res["errores"] else 0
 
 
-from .cli_commands_creator import cmd_creador  # noqa: E402
+from .cli_commands_creator import cmd_creador, cmd_creator  # noqa: E402, F401
 
 
-def _implementado(pid: str) -> dict:
+def _check_implemented(sid: str) -> dict:
     import implementado
-    return implementado.evaluar(catalogo.carpeta(pid))
+
+    return implementado.evaluar(catalog.carpeta(sid))
 
 
-def cmd_validar(a) -> int:
-    filas = [m for m in catalogo.listar() if a.cmd == "catalogo" or not a.ids or m["id"] in a.ids]
-    exigir = getattr(a, "implementado", False)
-    imp = {m["id"]: _implementado(m["id"]) for m in filas} if exigir else {}
-    falla = any(m["errores"] for m in filas) or any(not r["implementado"] for r in imp.values())
-    if getattr(a, "json", False):
-        _json([{"id": m["id"], "version": m["version"], "titulo": m["titulo"], "errores": m["errores"], "avisos": m.get("avisos", []),
-                **({"completitud": catalogo.completitud(m["id"])} if a.completitud else {}),
-                **({"implementado": imp[m["id"]]} if exigir else {})} for m in filas])
-        return 1 if falla else 0
-    pedidos = [] if a.cmd == "catalogo" else list(a.ids or [])
-    desconocidos = [i for i in pedidos if i not in {m["id"] for m in filas}]
-    if desconocidos:
-        print(f"no están en el catálogo local: {', '.join(desconocidos)} (míralos con: uxyngraphar catalogo)", file=sys.stderr)
-    if not filas and not pedidos:
-        print("El catálogo local está vacío: crea un sistema con «uxyngraphar crear <id> --titulo … --familia …» "
-              "o trae uno con «uxyngraphar creador bajar <borrador>».")
-    for m in filas:
-        print(f"{m['id']}\t{m.get('version') or '—'}\t{m.get('titulo') or '(sin título)'}" + ("" if not m["errores"] else "\n  ERRORES: " + "; ".join(m["errores"]))
-              + "".join(f"\n  aviso: {x}" for x in m.get("avisos", [])))
-        if getattr(a, "completitud", False):
-            c = catalogo.completitud(m["id"])
-            print(f"  piezas: {', '.join(c['piezas']) or '(solo núcleo)'}"
-                  + (f"\n  recomendadas que faltan: {', '.join(c['faltan_recomendadas'])}" if c["faltan_recomendadas"] else "")
-                  + (f"\n  extensiones: {', '.join(c['extensiones'])}" if c["extensiones"] else ""))
-        if exigir:
-            r = imp[m["id"]]
-            print("  Implementado ✓" if r["implementado"] else f"  NO IMPLEMENTADO ({len(r['errores'])}):"
-                  + "".join(f"\n    - {x}" for x in r["errores"]))
-            for x in r["avisos"]:
-                print(f"  aviso de calidad: {x}")
-    return 1 if desconocidos or falla else 0
+def cmd_validate(args) -> int:
+    rows = [m for m in catalog.listar() if args.cmd == "catalogo" or not args.ids or m["id"] in args.ids]
+    require_impl = getattr(args, "implementado", False)
+    impl_map = {m["id"]: _check_implemented(m["id"]) for m in rows} if require_impl else {}
+    failed = any(m["errores"] for m in rows) or any(not r["implementado"] for r in impl_map.values())
+    if getattr(args, "json", False):
+        _print_json([
+            {
+                "id": m["id"], "version": m["version"], "titulo": m["titulo"],
+                "errores": m["errores"], "avisos": m.get("avisos", []),
+                **({"completitud": catalog.completitud(m["id"])} if args.completitud else {}),
+                **({"implementado": impl_map[m["id"]]} if require_impl else {}),
+            }
+            for m in rows
+        ])
+        return 1 if failed else 0
+    requested = [] if args.cmd == "catalogo" else list(args.ids or [])
+    unknown = [sid for sid in requested if sid not in {m["id"] for m in rows}]
+    if unknown:
+        print(f"no est\u00e1n en el cat\u00e1logo local: {', '.join(unknown)} (m\u00edralos con: uxyngraphar catalogo)", file=sys.stderr)
+    if not rows and not requested:
+        print("El cat\u00e1logo local est\u00e1 vac\u00edo: crea un sistema con \u00abuxyngraphar crear <id> --titulo \u2026 --familia \u2026\u00bb "
+              "o trae uno con \u00abuxyngraphar creador bajar <borrador>\u00bb.")
+    for item in rows:
+        err_part = "" if not item["errores"] else "\n  ERRORES: " + "; ".join(item["errores"])
+        warn_part = "".join(f"\n  aviso: {x}" for x in item.get("avisos", []))
+        ver_str = item.get("version") or "\u2014"
+        title_str = item.get("titulo") or "(sin t\u00edtulo)"
+        print(f"{item['id']}\t{ver_str}\t{title_str}{err_part}{warn_part}")
+        if getattr(args, "completitud", False):
+            comp = catalog.completitud(item["id"])
+            missing_rec = f"\n  recomendadas que faltan: {', '.join(comp['faltan_recomendadas'])}" if comp["faltan_recomendadas"] else ""
+            exts = f"\n  extensiones: {', '.join(comp['extensiones'])}" if comp["extensiones"] else ""
+            pieces_str = ", ".join(comp["piezas"]) or "(solo n\u00facleo)"
+            print(f"  piezas: {pieces_str}{missing_rec}{exts}")
+        if require_impl:
+            res = impl_map[item["id"]]
+            print("  Implementado \u2713" if res["implementado"] else f"  NO IMPLEMENTADO ({len(res['errores'])}):"
+                  + "".join(f"\n    - {x}" for x in res["errores"]))
+            for warn in res["avisos"]:
+                print(f"  aviso de calidad: {warn}")
+    return 1 if unknown or failed else 0
 
 
-def cmd_grupos(a) -> int:
+def cmd_groups(args) -> int:
     import grupos
-    if a.accion and not a.args:
-        raise ValueError(f"grupos {a.accion}: falta el nombre del grupo")
-    if a.accion == "guardar":
-        print("\n".join(f"{a.args[0]}: {r}" for r in grupos.guardar(a.args[0], a.args[1:])))
+
+    if args.accion and not args.args:
+        raise ValueError(f"grupos {args.accion}: falta el nombre del grupo")
+    if args.accion == "guardar":
+        print("\n".join(f"{args.args[0]}: {r}" for r in grupos.guardar(args.args[0], args.args[1:])))
         return 0
-    if a.accion == "borrar":
-        grupos.borrar(a.args[0])
-        print(f"grupo borrado: {a.args[0]}")
+    if args.accion == "borrar":
+        grupos.borrar(args.args[0])
+        print(f"grupo borrado: {args.args[0]}")
         return 0
-    if a.accion == "matriz":
-        m = grupos.matriz(a.args[0])
-        if a.json:
-            _json(m)
+    if args.accion == "matriz":
+        matrix = grupos.matriz(args.args[0])
+        if args.json:
+            _print_json(matrix)
             return 0
-        print("sistema\t" + "\t".join(r["nombre"] for r in m["repos"]))
-        for pid in m["sistemas"]:
-            celdas = [r["sistemas"].get(pid) for r in m["repos"]]
-            print(pid + "\t" + "\t".join("—" if not c else c["version"] + ("" if c["integro"] else "!") + ("↑" if c["actualizable"] else "") for c in celdas))
+        print("sistema\t" + "\t".join(r["nombre"] for r in matrix["repos"]))
+        for sid in matrix["sistemas"]:
+            cells = [r["sistemas"].get(sid) for r in matrix["repos"]]
+            formatted = [
+                "\u2014" if not c else c["version"] + ("" if c["integro"] else "!") + ("\u2191" if c["actualizable"] else "")
+                for c in cells
+            ]
+            print(sid + "\t" + "\t".join(formatted))
         return 0
-    if a.accion in ("actualizar", "verificar", "aplicar-flujo"):
-        if a.accion == "aplicar-flujo" and len(a.args) < 2:
+    if args.accion in ("actualizar", "verificar", "aplicar-flujo"):
+        if args.accion == "aplicar-flujo" and len(args.args) < 2:
             raise ValueError("grupos aplicar-flujo NOMBRE ID")
-        filas = (grupos.actualizar(a.args[0]) if a.accion == "actualizar" else grupos.verificar(a.args[0]) if a.accion == "verificar"
-                 else grupos.aplicar_flujo(a.args[0], a.args[1]))
-        if a.json:
-            _json(filas)
-        for f in filas if not a.json else []:
-            detalle = f.get("error") or (", ".join(f.get("actualizados", [])) or "al día") if a.accion == "actualizar" else \
-                f.get("error") or (("con problemas" if f.get("codigo") else "bien") + (f" · contratos {f['contratos']}" if f.get("contratos") else ""))
-            print(f"{f.get('nombre') or Path(f['ruta']).name}: {detalle}")
-        return 1 if any(f.get("error") or f.get("codigo") for f in filas) else 0
-    lista = grupos.listar()
-    for nombre, rutas in lista.items():
-        print(f"{nombre}\t" + ", ".join(Path(r).name for r in rutas))
-    if not lista:
-        print("No tienes grupos. Crea uno con «uxyngraphar grupos guardar NOMBRE RUTA…».")
+        rows = (
+            grupos.actualizar(args.args[0]) if args.accion == "actualizar"
+            else grupos.verificar(args.args[0]) if args.accion == "verificar"
+            else grupos.aplicar_flujo(args.args[0], args.args[1])
+        )
+        if args.json:
+            _print_json(rows)
+        for row in rows if not args.json else []:
+            if args.accion == "actualizar":
+                detail = row.get("error") or (", ".join(row.get("actualizados", [])) or "al d\u00eda")
+            else:
+                contracts = f" \u00b7 contratos {row['contratos']}" if row.get("contratos") else ""
+                detail = row.get("error") or (("con problemas" if row.get("codigo") else "bien") + contracts)
+            print(f"{row.get('nombre') or Path(row['ruta']).name}: {detail}")
+        return 1 if any(r.get("error") or r.get("codigo") for r in rows) else 0
+    listing = grupos.listar()
+    for name, paths in listing.items():
+        print(f"{name}\t" + ", ".join(Path(p).name for p in paths))
+    if not listing:
+        print("No tienes grupos. Crea uno con \u00abuxyngraphar grupos guardar NOMBRE RUTA\u2026\u00bb.")
     return 0
 
 
-def cmd_vocabulario(a) -> int:
+def cmd_vocabulary(args) -> int:
     import vocabulario
-    raiz = Path(a.repo).resolve()
-    if not a.aplicar:
-        cambios = vocabulario.plan(raiz)
-        for c in cambios:
-            movida = f" → {c['destino']}" if c["destino"] != c["origen"] else ""
-            print(f"{c['sistema']}: {c['ficha']} «{c['antes']}» → «{c['despues']}»{movida}")
-        print(f"{len(cambios)} fichas por migrar" + ("\n(simulación: añade --aplicar)" if cambios else " (todo está en el vocabulario nuevo)"))
+
+    root = Path(args.repo).resolve()
+    if not args.aplicar:
+        changes = vocabulario.plan(root)
+        for change in changes:
+            moved = f" \u2192 {change['destino']}" if change["destino"] != change["origen"] else ""
+            print(f"{change['sistema']}: {change['ficha']} \u00ab{change['antes']}\u00bb \u2192 \u00ab{change['despues']}\u00bb{moved}")
+        suffix = "\n(simulaci\u00f3n: a\u00f1ade --aplicar)" if changes else " (todo est\u00e1 en el vocabulario nuevo)"
+        print(f"{len(changes)} fichas por migrar{suffix}")
         return 0
-    r = vocabulario.aplicar(raiz)
-    print(f"{len(r['cambios'])} fichas migradas" + (f"; respaldo en {r['respaldo']}" if r["respaldo"] else ""))
+    res = vocabulario.aplicar(root)
+    backup_note = f"; respaldo en {res['respaldo']}" if res["respaldo"] else ""
+    print(f"{len(res['cambios'])} fichas migradas{backup_note}")
     return 0
 
 
+# 1.x compatibility aliases
+_lista, CON_REPO, _repo_inexistente = _parse_csv, REPO_REQUIRED_COMMANDS, _missing_repo_error
+cmd_flujo, cmd_estado, cmd_verificar, cmd_andamiar = cmd_flow, cmd_status, cmd_verify, cmd_scaffold
+_responde_si, _json, _imprimir_pendientes = _confirm_yes, _print_json, _print_pending
+cmd_generar, _implementado, cmd_validar = cmd_generate, _check_implemented, cmd_validate
+cmd_grupos, cmd_vocabulario = cmd_groups, cmd_vocabulary

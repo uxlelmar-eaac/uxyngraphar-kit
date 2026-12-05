@@ -1,4 +1,4 @@
-"""Comando «creador» de la CLI."""
+"""Creator CLI command handler."""
 from __future__ import annotations
 
 import json
@@ -6,68 +6,77 @@ import sys
 from pathlib import Path
 
 
-def _json(datos) -> None:
-    print(json.dumps(datos, ensure_ascii=False, indent=2))
+def _print_json(data) -> None:
+    print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
-def cmd_creador(a) -> int:
+def cmd_creator(args) -> int:
     import creador
+
     try:
-        if a.accion == "borradores":
-            filas = creador.borradores()
-            if a.json:
-                _json(filas)
-            for f in [] if a.json else filas:
-                aqui = "en este equipo" if f.get("en_equipo") else "solo en la web"
-                local, web = f.get("revision_equipo"), f.get("revision")
-                if f.get("en_equipo") and isinstance(local, int) and isinstance(web, int) and web > local:
-                    aqui += f", con la revisión {local}: la web tiene cambios (uxyngraphar creador bajar {f.get('slug')})"
-                print(f"{f.get('slug')}\trevisión {f.get('revision')}\t{f.get('titulo', '')}\t({aqui})")
-            if not filas and not a.json:
+        if args.accion == "borradores":
+            rows = creador.borradores()
+            if args.json:
+                _print_json(rows)
+            for row in [] if args.json else rows:
+                where = "en este equipo" if row.get("en_equipo") else "solo en la web"
+                local_rev, web_rev = row.get("revision_equipo"), row.get("revision")
+                if row.get("en_equipo") and isinstance(local_rev, int) and isinstance(web_rev, int) and web_rev > local_rev:
+                    where += f", con la revisi\u00f3n {local_rev}: la web tiene cambios (uxyngraphar creador bajar {row.get('slug')})"
+                print(f"{row.get('slug')}\trevisi\u00f3n {row.get('revision')}\t{row.get('titulo', '')}\t({where})")
+            if not rows and not args.json:
                 print("No tienes borradores en el Creador web.")
             return 0
-        if a.accion in ("bajar", "subir"):
-            r = (creador.bajar if a.accion == "bajar" else creador.subir)(a.slug, a.conservar)
-            if a.json:
-                _json(r)
+        if args.accion in ("bajar", "subir"):
+            res = (creador.bajar if args.accion == "bajar" else creador.subir)(args.slug, args.conservar)
+            if args.json:
+                _print_json(res)
             else:
-                print({"al_dia": f"{a.slug}: ya estaba al día (revisión {r['revision']})",
-                       "conservado_local": f"{a.slug}: se conserva tu versión local; «creador subir {a.slug}» la lleva a la web",
-                       "subido": f"{a.slug}: subido a la web (revisión {r['revision']})"}.get(
-                    r["accion"], f"{a.slug}: en el catálogo local ({r.get('ruta')}), revisión {r['revision']}"))
+                print({
+                    "al_dia": f"{args.slug}: ya estaba al d\u00eda (revisi\u00f3n {res['revision']})",
+                    "conservado_local": f"{args.slug}: se conserva tu versi\u00f3n local; \u00abcreador subir {args.slug}\u00bb la lleva a la web",
+                    "subido": f"{args.slug}: subido a la web (revisi\u00f3n {res['revision']})",
+                }.get(res["accion"], f"{args.slug}: en el cat\u00e1logo local ({res.get('ruta')}), revisi\u00f3n {res['revision']}"))
             return 0
-        if a.accion == "modelos":
+        if args.accion == "modelos":
             import ia_local
-            modelos = ia_local.modelos()
-            if a.json:
-                _json(modelos)
-            for m in [] if a.json else modelos:
-                print(f"{m['proveedor']}\t{m['nombre'] + ' (tu suscripción)' if m.get('suscripcion') else m['modelo']}")
-            if not modelos and not a.json:
-                print("Ningún modelo local responde (arranca Ollama o el servidor de LM Studio) "
-                      "ni hay CLI de suscripción instalada (claude, codex, copilot, qwen).")
-            if not a.json and any(m.get("suscripcion") for m in modelos):
-                print("Avisos de términos de cada suscripción: panel › Conexiones (o «ia_local.SUSCRIPCIONES»).")
+
+            models = ia_local.modelos()
+            if args.json:
+                _print_json(models)
+            for model in [] if args.json else models:
+                label = model["nombre"] + " (tu suscripci\u00f3n)" if model.get("suscripcion") else model["modelo"]
+                print(f"{model['proveedor']}\t{label}")
+            if not models and not args.json:
+                print("Ning\u00fan modelo local responde (arranca Ollama o el servidor de LM Studio) "
+                      "ni hay CLI de suscripci\u00f3n instalada (claude, codex, copilot, qwen).")
+            if not args.json and any(m.get("suscripcion") for m in models):
+                print("Avisos de t\u00e9rminos de cada suscripci\u00f3n: panel \u203a Conexiones (o \u00abia_local.SUSCRIPCIONES\u00bb).")
             return 0
-    except creador.Conflicto as e:
-        if a.json:
-            _json({"conflicto": True, "slug": e.slug, "revision_web": e.revision_web, "diferencias": e.diferencias})
+    except creador.Conflicto as exc:
+        if args.json:
+            _print_json({"conflicto": True, "slug": exc.slug, "revision_web": exc.revision_web, "diferencias": exc.diferencias})
         else:
-            print(f"conflicto: {e}", file=sys.stderr)
-            for d in e.diferencias:
-                print(f"\n— {d['ruta']} ({d['cambio']})\n{d['diff']}")
+            print(f"conflicto: {exc}", file=sys.stderr)
+            for diff in exc.diferencias:
+                print(f"\n\u2014 {diff['ruta']} ({diff['cambio']})\n{diff['diff']}")
         return 3
-    carpeta = Path(a.dir)
-    if a.accion == "validar":
-        r = creador.validar(carpeta)
-        _json(r)
-        return 0 if r["valido"] else 1
-    if a.accion == "nuevo":
-        _json(creador.nuevo(carpeta, a.id, a.titulo, a.familia, a.descripcion))
+    folder = Path(args.dir)
+    if args.accion == "validar":
+        res = creador.validar(folder)
+        _print_json(res)
+        return 0 if res["valido"] else 1
+    if args.accion == "nuevo":
+        _print_json(creador.nuevo(folder, args.id, args.titulo, args.familia, args.descripcion))
         return 0
-    if a.accion == "desde-spec":
-        r = creador.desde_spec(carpeta, creador.json_de_entrada(sys.stdin.read()))
-        _json(r)
-        return 1 if r["errores"] else 0
-    _json(creador.empaquetar(carpeta, Path(a.destino)))
+    if args.accion == "desde-spec":
+        res = creador.desde_spec(folder, creador.json_de_entrada(sys.stdin.read()))
+        _print_json(res)
+        return 1 if res["errores"] else 0
+    _print_json(creador.empaquetar(folder, Path(args.destino)))
     return 0
+
+
+# 1.x compatibility aliases
+_json = _print_json
+cmd_creador = cmd_creator

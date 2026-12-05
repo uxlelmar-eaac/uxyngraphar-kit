@@ -1,4 +1,4 @@
-"""Comandos de la CLI uxyngraphar (extraídos de cli.py)."""
+"""Device-level CLI command handlers for uxyngraphar."""
 from __future__ import annotations
 
 import argparse
@@ -7,322 +7,342 @@ import os
 import sys
 from pathlib import Path
 
-import andamiaje  # noqa: E402
-import casa  # noqa: E402
-import catalogo  # noqa: E402
-import remoto  # noqa: E402
-import generador  # noqa: E402
-import nomenclatura  # noqa: E402
-import especificacion as esp  # noqa: E402
-import generar  # noqa: E402
-import repo  # noqa: E402
-import transaccion  # noqa: E402
+import casa as home_mod  # noqa: E402
+import catalogo as catalog  # noqa: E402
 
-from .cli_commands import _lista, _json, _responde_si, _repo_inexistente, _implementado, _imprimir_pendientes  # noqa: E402
+from .cli_commands import _json, _lista, _responde_si  # noqa: E402
 
-def cmd_proyectos(a) -> int:
+
+def cmd_projects(args) -> int:
     import proyectos
-    if a.accion in ("agregar", "quitar") and not a.rutas:
-        raise ValueError(f"proyectos {a.accion}: indica al menos una carpeta")
-    if a.accion == "agregar":
-        registrados = proyectos.listar()
-        ya = [os.path.isdir(Path(r).expanduser()) and proyectos.registrado(str(Path(r).expanduser()), registrados) for r in a.rutas]
-        for r, estaba in zip(proyectos.agregar(a.rutas), ya, strict=True):
-            print(f"ya estaba en la lista: {r}" if estaba else f"añadido: {r}")
-    elif a.accion == "quitar":
-        import quitar_proyecto as qp
-        for r in a.rutas:
-            ruta = str(Path(r).expanduser().resolve())
-            estaba = proyectos.registrado(ruta)
-            if not estaba and not getattr(a, "todo", False):
-                raise ValueError(f"no está en la lista de proyectos: {r}")
-            if getattr(a, "todo", False):
-                p = qp.plan(ruta)
-                print(f"Quitar todo lo de uxyngraphar de {p['ruta']}:")
-                for linea in [*(f"  borrar  {x}" for x in p["borrar"]), *(f"  editar  {x}" for x in p["editar"]),
-                              *(f"  respaldar (lo modificaste) {x}" for x in p["respaldar"]),
-                              *(f"  conservar {x}" for x in p["ajenos"] + p["conservar"])]:
-                    print(linea)
-                if not p["existe"]:
+
+    if args.accion in ("agregar", "quitar") and not args.rutas:
+        raise ValueError(f"proyectos {args.accion}: indica al menos una carpeta")
+    if args.accion == "agregar":
+        registered = proyectos.listar()
+        already = [os.path.isdir(Path(r).expanduser()) and proyectos.registrado(str(Path(r).expanduser()), registered) for r in args.rutas]
+        for path, existed in zip(proyectos.agregar(args.rutas), already, strict=True):
+            print(f"ya estaba en la lista: {path}" if existed else f"a\u00f1adido: {path}")
+    elif args.accion == "quitar":
+        import quitar_proyecto as remove_proj
+        for raw in args.rutas:
+            path = str(Path(raw).expanduser().resolve())
+            existed = proyectos.registrado(path)
+            if not existed and not getattr(args, "todo", False):
+                raise ValueError(f"no est\u00e1 en la lista de proyectos: {raw}")
+            if getattr(args, "todo", False):
+                plan = remove_proj.plan(path)
+                print(f"Quitar todo lo de uxyngraphar de {plan['ruta']}:")
+                for line in [*(f"  borrar  {x}" for x in plan["borrar"]), *(f"  editar  {x}" for x in plan["editar"]),
+                             *(f"  respaldar (lo modificaste) {x}" for x in plan["respaldar"]),
+                             *(f"  conservar {x}" for x in plan["ajenos"] + plan["conservar"])]:
+                    print(line)
+                if not plan["existe"]:
                     print("  la carpeta ya no existe: solo se quita de la lista")
-                if not a.si:
+                if not args.si:
                     if not sys.stdin.isatty():
-                        raise ValueError("quitar todo cambia archivos del proyecto: añade --si para confirmarlo")
-                    if not _responde_si("¿Lo quito todo? [s/N] ", "quitar todo cambia archivos del proyecto: añade --si para confirmarlo"):
+                        raise ValueError("quitar todo cambia archivos del proyecto: a\u00f1ade --si para confirmarlo")
+                    if not _responde_si("\u00bfLo quito todo? [s/N] ", "quitar todo cambia archivos del proyecto: a\u00f1ade --si para confirmarlo"):
                         print("No he tocado nada.")
                         return 1
-            res = qp.quitar(ruta, bool(getattr(a, "todo", False)))
-            for h in res["hechos"]:
-                print(f"  {h}")
+            res = remove_proj.quitar(path, bool(getattr(args, "todo", False)))
+            for done in res["hechos"]:
+                print(f"  {done}")
             if res["respaldo"]:
-                print(f"  copia de lo que habías modificado: {res['respaldo']}")
-            for g in res["grupos_borrados"]:
-                print(f"  grupo «{g}» borrado (se quedaba con un solo proyecto)")
-            for g in res["grupos_actualizados"]:
-                print(f"  sale del grupo «{g}»")
-            # La última línea dice lo que pasó de verdad: una carpeta que nunca estuvo en la lista no se «quita» de ella.
-            print(f"quitado de la lista: {r}" if estaba else f"limpiado (no estaba en la lista): {r}")
-    elif a.accion == "buscar":
-        hallados = proyectos.buscar(a.rutas[0] if a.rutas else ".")
-        for p in hallados:
-            print(f"{p['ruta']}" + (" (ya en la lista)" if p["registrado"] else ""))
-        if not hallados:
-            print(f"No encontré proyectos (repos git o carpetas con uxyngraphar) en {Path(a.rutas[0] if a.rutas else '.').resolve()}.")
+                print(f"  copia de lo que hab\u00edas modificado: {res['respaldo']}")
+            for grp in res["grupos_borrados"]:
+                print(f"  grupo \u00ab{grp}\u00bb borrado (se quedaba con un solo proyecto)")
+            for grp in res["grupos_actualizados"]:
+                print(f"  sale del grupo \u00ab{grp}\u00bb")
+            print(f"quitado de la lista: {raw}" if existed else f"limpiado (no estaba en la lista): {raw}")
+    elif args.accion == "buscar":
+        found = proyectos.buscar(args.rutas[0] if args.rutas else ".")
+        for item in found:
+            print(f"{item['ruta']}" + (" (ya en la lista)" if item["registrado"] else ""))
+        if not found:
+            base = Path(args.rutas[0] if args.rutas else ".").resolve()
+            print(f"No encontr\u00e9 proyectos (repos git o carpetas con uxyngraphar) en {base}.")
     else:
-        lista = proyectos.resumenes()
-        for p in lista:
-            marca = "NO EXISTE" if not p["existe"] else \
-                f"{len(p['sistemas'])} sistemas" + (f", {p['actualizables']} por actualizar" if p["actualizables"] else "") + \
-                (f", {p['alterados']} alterados" if p["alterados"] else "")
-            print(f"{p['ruta']}\t{marca}")
-        if not lista:
-            print("No tienes proyectos en la lista. Añade uno con «uxyngraphar proyectos agregar RUTA» (o desde el panel).")
+        listing = proyectos.resumenes()
+        for item in listing:
+            if not item["existe"]:
+                mark = "NO EXISTE"
+            else:
+                upd = f", {item['actualizables']} por actualizar" if item["actualizables"] else ""
+                alt = f", {item['alterados']} alterados" if item["alterados"] else ""
+                mark = f"{len(item['sistemas'])} sistemas{upd}{alt}"
+            print(f"{item['ruta']}\t{mark}")
+        if not listing:
+            print("No tienes proyectos en la lista. A\u00f1ade uno con \u00abuxyngraphar proyectos agregar RUTA\u00bb (o desde el panel).")
     return 0
 
 
-def cmd_flujos_guardados(a) -> int:
-    import flujos_guardados as guardados
-    necesarios = {"guardar": "NOMBRE", "aplicar": "ID", "borrar": "ID", "exportar": "ID", "importar": "ARCHIVO",
-                  "publicar": "ID", "traer": "EDITOR/FLUJO"}
-    if a.accion in necesarios and not a.args:
-        raise ValueError(f"flujos-guardados {a.accion}: falta {necesarios[a.accion]}")
-    if a.accion == "guardar":
-        print(guardados.desde_proyecto(Path(a.repo).resolve(), " ".join(a.args), a.descripcion))
-    elif a.accion == "aplicar":
-        codigo = 0
-        for r in guardados.aplicar(a.args[0], a.args[1:] or [a.repo]):
-            print(f"{r['ruta']}: " + (f"ERROR {r['error']}" if r["error"] else f"aplicado; instalados: {', '.join(r['instalados']) or '(ninguno)'}"))
-            codigo = codigo or (1 if r["error"] else 0)
-        return codigo
-    elif a.accion == "borrar":
-        guardados.borrar(a.args[0])
-        print(f"borrado: {a.args[0]}")
-    elif a.accion == "exportar":
-        print(json.dumps(guardados.exportar(a.args[0]), ensure_ascii=False, indent=2))
-    elif a.accion == "importar":
-        print(guardados.importar(json.loads(Path(a.args[0]).read_text(encoding="utf-8"))))
-    elif a.accion == "publicar":
-        r = guardados.publicar(a.args[0], simular=a.simular)
-        print(json.dumps(r, ensure_ascii=False, indent=2))
-    elif a.accion == "traer":
-        print(guardados.traer(a.args[0]))
+def cmd_saved_flows(args) -> int:
+    import flujos_guardados as saved
+
+    required = {
+        "guardar": "NOMBRE", "aplicar": "ID", "borrar": "ID", "exportar": "ID",
+        "importar": "ARCHIVO", "publicar": "ID", "traer": "EDITOR/FLUJO",
+    }
+    if args.accion in required and not args.args:
+        raise ValueError(f"flujos-guardados {args.accion}: falta {required[args.accion]}")
+    if args.accion == "guardar":
+        print(saved.desde_proyecto(Path(args.repo).resolve(), " ".join(args.args), args.descripcion))
+    elif args.accion == "aplicar":
+        code = 0
+        for res in saved.aplicar(args.args[0], args.args[1:] or [args.repo]):
+            detail = f"ERROR {res['error']}" if res["error"] else f"aplicado; instalados: {', '.join(res['instalados']) or '(ninguno)'}"
+            print(f"{res['ruta']}: {detail}")
+            code = code or (1 if res["error"] else 0)
+        return code
+    elif args.accion == "borrar":
+        saved.borrar(args.args[0])
+        print(f"borrado: {args.args[0]}")
+    elif args.accion == "exportar":
+        print(json.dumps(saved.exportar(args.args[0]), ensure_ascii=False, indent=2))
+    elif args.accion == "importar":
+        print(saved.importar(json.loads(Path(args.args[0]).read_text(encoding="utf-8"))))
+    elif args.accion == "publicar":
+        res = saved.publicar(args.args[0], simular=args.simular)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+    elif args.accion == "traer":
+        print(saved.traer(args.args[0]))
     else:
-        lista = guardados.listar()
-        for g in lista:
-            print(f"{g['id']}\t{g.get('nombre', '')}\t{g.get('flujo', {}).get('modo', '')}\t{', '.join(g.get('sistemas', []))}")
-        if not lista:
-            print("No tienes flujos guardados. Guarda el de un proyecto con «uxyngraphar flujos-guardados guardar NOMBRE --repo RUTA».")
+        listing = saved.listar()
+        for item in listing:
+            print(f"{item['id']}\t{item.get('nombre', '')}\t{item.get('flujo', {}).get('modo', '')}\t{', '.join(item.get('sistemas', []))}")
+        if not listing:
+            print("No tienes flujos guardados. Guarda el de un proyecto con \u00abuxyngraphar flujos-guardados guardar NOMBRE --repo RUTA\u00bb.")
     return 0
 
 
-def cmd_accesos(a) -> int:
+def cmd_shortcuts(args) -> int:
     import herramienta
-    if a.quitar or a.tipos is not None:
-        tipos = [] if a.quitar else (_lista(a.tipos) or [])
-        if not a.quitar and not tipos:
-            raise ValueError("indica qué accesos quieres (menu, escritorio, barra) o --quitar para retirarlos todos")
-        r = herramienta.cambiar_accesos(tipos)
-        print("\n".join(r["avisos"]) or "accesos directos actualizados")
+
+    if args.quitar or args.tipos is not None:
+        types = [] if args.quitar else (_lista(args.tipos) or [])
+        if not args.quitar and not types:
+            raise ValueError("indica qu\u00e9 accesos quieres (menu, escritorio, barra) o --quitar para retirarlos todos")
+        res = herramienta.cambiar_accesos(types)
+        print("\n".join(res["avisos"]) or "accesos directos actualizados")
     else:
-        r = herramienta.accesos()
-    for d in r["disponibles"]:
-        print(f"{d['tipo']}\t{'creado' if d['creado'] else '-'}\t{d['etiqueta']}" + (f"  ({d['nota']})" if not d["posible"] else ""))
+        res = herramienta.accesos()
+    for item in res["disponibles"]:
+        note = f"  ({item['nota']})" if not item["posible"] else ""
+        print(f"{item['tipo']}\t{'creado' if item['creado'] else '-'}\t{item['etiqueta']}{note}")
     return 0
 
 
-def cmd_panel(a) -> int:
+def cmd_panel(args) -> int:
     import panel
-    if a.cerrar:
-        abierto = panel.cerrar_abierto()
-        print(f"Panel cerrado (puerto {abierto['puerto']})." if abierto else "No hay ningún panel abierto.")
+    if args.cerrar:
+        opened = panel.cerrar_abierto()
+        print(f"Panel cerrado (puerto {opened['puerto']})." if opened else "No hay ning\u00fan panel abierto.")
         return 0
-    arrancar = panel.servir if a.primer_plano else panel.lanzar
-    return arrancar(a.puerto, abrir=not a.no_abrir, bienvenida=a.bienvenida, mantener=a.mantener)
+    return (panel.servir if args.primer_plano else panel.lanzar)(args.puerto, abrir=not args.no_abrir, bienvenida=args.bienvenida, mantener=args.mantener)
 
 
-def cmd_mcp(a) -> int:
+def cmd_mcp(_args) -> int:
     import mcp_servidor
     return mcp_servidor.servir()
 
 
-def cmd_conexiones(a) -> int:
+def cmd_connections(args) -> int:
     import conexiones
     import proyectos
-    if a.accion == "ver":
-        for c in conexiones.resumen(proyectos.listar()):
-            marca = "en este equipo" if c["detectado"] else "no detectado"
-            print(f"{c['id']:<9} {c['nombre']} ({marca}) · conectado en {len(c['proyectos'])} proyecto(s)")
+
+    if args.accion == "ver":
+        for conn in conexiones.resumen(proyectos.listar()):
+            mark = "en este equipo" if conn["detectado"] else "no detectado"
+            print(f"{conn['id']:<9} {conn['nombre']} ({mark}) \u00b7 conectado en {len(conn['proyectos'])} proyecto(s)")
         return 0
-    if not a.agente or not a.proyectos:
+    if not args.agente or not args.proyectos:
         raise ValueError("indica el agente y al menos un proyecto")
-    funcion = conexiones.conectar if a.accion == "conectar" else conexiones.desconectar
-    for r in funcion(a.agente, a.proyectos):
-        print(r if isinstance(r, str) else f"{r['proyecto']}: {r['instrucciones']}" + (f" · MCP en {r['mcp']}" if r["mcp"] else ""))
+    action_fn = conexiones.conectar if args.accion == "conectar" else conexiones.desconectar
+    for res in action_fn(args.agente, args.proyectos):
+        if isinstance(res, str):
+            print(res)
+        else:
+            mcp_note = f" \u00b7 MCP en {res['mcp']}" if res["mcp"] else ""
+            print(f"{res['proyecto']}: {res['instrucciones']}{mcp_note}")
     return 0
 
 
-def cmd_git(a) -> int:
+def cmd_git(args) -> int:
     import git_ignorar
-    raiz = Path(a.repo).resolve()
-    if a.accion in ("ignorar", "subir"):
-        r = git_ignorar.cambiar(raiz, a.accion == "ignorar", a.dejar_de_seguir)
-        print(("Listo: " if r["cambiado"] else "Ya estaba así: ")
-              + (f"git ignora {r['carpeta']}/ (bloque en {r['archivo']})" if r["ignorado"] else f"{r['carpeta']}/ se sube a git"))
-        if r["dejados_de_seguir"]:
-            print(f"{r['dejados_de_seguir']} archivo(s) dejan de seguirse en git (siguen en tu disco); haz commit para aplicarlo.")
+
+    root = Path(args.repo).resolve()
+    if args.accion in ("ignorar", "subir"):
+        res = git_ignorar.cambiar(root, args.accion == "ignorar", args.dejar_de_seguir)
+        prefix = "Listo: " if res["cambiado"] else "Ya estaba as\u00ed: "
+        detail = f"git ignora {res['carpeta']}/ (bloque en {res['archivo']})" if res["ignorado"] else f"{res['carpeta']}/ se sube a git"
+        print(prefix + detail)
+        if res["dejados_de_seguir"]:
+            print(f"{res['dejados_de_seguir']} archivo(s) dejan de seguirse en git (siguen en tu disco); haz commit para aplicarlo.")
     else:
-        r = git_ignorar.estado(raiz)
-        print(f"{r['carpeta']}/: " + ("git la ignora (no se sube)" if r["ignorado"] else "se sube a git"))
-    if r["ignorado"] and r.get("seguidos"):
-        print(f"Aviso: git ya seguía {r['seguidos']} archivo(s) de {r['carpeta']}/; para que dejen de subirse: "
-              f"uxyngraphar git ignorar --dejar-de-seguir --repo {raiz}")
-    if not r["git"]:
-        print("(Esta carpeta aún no es un repositorio git: el ajuste se aplicará cuando lo sea.)")
+        res = git_ignorar.estado(root)
+        print(f"{res['carpeta']}/: " + ("git la ignora (no se sube)" if res["ignorado"] else "se sube a git"))
+    if res["ignorado"] and res.get("seguidos"):
+        print(f"Aviso: git ya segu\u00eda {res['seguidos']} archivo(s) de {res['carpeta']}/; para que dejen de subirse: "
+              f"uxyngraphar git ignorar --dejar-de-seguir --repo {root}")
+    if not res["git"]:
+        print("(Esta carpeta a\u00fan no es un repositorio git: el ajuste se aplicar\u00e1 cuando lo sea.)")
     return 0
 
 
-def _token_github() -> str | None:
+def _github_token() -> str | None:
     if os.environ.get("UXYNGRAPHAR_GITHUB_TOKEN"):
         return os.environ["UXYNGRAPHAR_GITHUB_TOKEN"]
     if sys.stdin.isatty():
         import getpass
+
         return getpass.getpass("Token de GitHub (Enter para conservar el guardado): ").strip() or None
-    texto = sys.stdin.readline().strip()
-    return texto or None
+    return sys.stdin.readline().strip() or None
 
 
-def _ayuda_token(rg, repo: str | None, destino: str) -> None:
-    print("Crea el token en GitHub (ya lleva el nombre, la caducidad y el permiso «Contents: Read and write»):")
-    print(f"  {rg.url_token(repo, destino)}")
-    for paso in rg.PASOS_NUEVO_PAT[1:]:
-        print(f"  {paso}")
-    print(f"  {rg.AVISO_UN_REPOSITORIO}")
+def _token_help(gh_backup, repo_url: str | None, target: str) -> None:
+    print("Crea el token en GitHub (ya lleva el nombre, la caducidad y el permiso \u00abContents: Read and write\u00bb):")
+    print(f"  {gh_backup.url_token(repo_url, target)}")
+    for step in gh_backup.PASOS_NUEVO_PAT[1:]:
+        print(f"  {step}")
+    print(f"  {gh_backup.AVISO_UN_REPOSITORIO}")
 
 
-def cmd_respaldo(a) -> int:
-    import respaldo_github as rg
-    destino = a.sistema or rg.GENERAL
-    nombre = "general" if destino == rg.GENERAL else f"de «{destino}»"
-    if a.accion == "ver":
-        c = rg.configuracion()
-        filas = ([("general", c["general"], c["estado_general"])] if c["general"] else []) + [
-            (f"sistema {pid}", cfg, cfg.get("estado")) for pid, cfg in c["sistemas"].items()]
-        if not filas:
-            print("Sin respaldo en GitHub. Configúralo: uxyngraphar respaldo configurar --repo https://github.com/tu-usuario/mis-sistemas")
-        for titulo, cfg, estado in filas:
-            est = estado or {}
-            print(f"{titulo}: {cfg['repo']} · {rg.FRECUENCIAS[cfg['frecuencia']].lower()} · token …{cfg['token_final'] or '****'}")
-            if est.get("resultado") == "error":
-                print(f"  último intento con error ({est.get('intento')}): {est.get('error')}")
-            elif est.get("ultimo_ok"):
-                print(f"  último respaldo: {est['ultimo_ok']}" + (f" · {est['url']}" if est.get("url") else ""))
+def cmd_backup(args) -> int:
+    import respaldo_github as gh_backup
+
+    target = args.sistema or gh_backup.GENERAL
+    label = "general" if target == gh_backup.GENERAL else f"de \u00ab{target}\u00bb"
+    if args.accion == "ver":
+        cfg = gh_backup.configuracion()
+        rows = ([("general", cfg["general"], cfg["estado_general"])] if cfg["general"] else []) + [
+            (f"sistema {sid}", item, item.get("estado")) for sid, item in cfg["sistemas"].items()
+        ]
+        if not rows:
+            print("Sin respaldo en GitHub. Config\u00faralo: uxyngraphar respaldo configurar --repo https://github.com/tu-usuario/mis-sistemas")
+        for title, item, state in rows:
+            st = state or {}
+            print(f"{title}: {item['repo']} \u00b7 {gh_backup.FRECUENCIAS[item['frecuencia']].lower()} \u00b7 token \u2026{item['token_final'] or '****'}")
+            if st.get("resultado") == "error":
+                print(f"  \u00faltimo intento con error ({st.get('intento')}): {st.get('error')}")
+            elif st.get("ultimo_ok"):
+                url_note = f" \u00b7 {st['url']}" if st.get("url") else ""
+                print(f"  \u00faltimo respaldo: {st['ultimo_ok']}{url_note}")
         return 0
-    if a.accion == "token":
-        _ayuda_token(rg, a.repo, destino)
+    if args.accion == "token":
+        _token_help(gh_backup, args.repo, target)
         return 0
-    if a.accion == "configurar":
-        if not a.repo:
+    if args.accion == "configurar":
+        if not args.repo:
             raise ValueError("indica --repo https://github.com/tu-usuario/tu-repositorio")
         if not os.environ.get("UXYNGRAPHAR_GITHUB_TOKEN") and sys.stdin.isatty():
-            _ayuda_token(rg, a.repo, destino)
-        rg.guardar(destino, a.repo, _token_github(), a.frecuencia or "cambio", a.rama or "")
-        print(f"Respaldo {nombre} guardado. Compruebo el acceso…")
+            _token_help(gh_backup, args.repo, target)
+        gh_backup.guardar(target, args.repo, _github_token(), args.frecuencia or "cambio", args.rama or "")
+        print(f"Respaldo {label} guardado. Compruebo el acceso\u2026")
         try:
-            r = rg.probar(destino)
-        except (rg.ErrorGitHub, ValueError) as e:
-            print(f"Aviso: guardado, pero la conexión falla: {casa.mensaje_de_error(e)}", file=sys.stderr)
+            res = gh_backup.probar(target)
+        except (gh_backup.ErrorGitHub, ValueError) as exc:
+            print(f"Aviso: guardado, pero la conexi\u00f3n falla: {home_mod.mensaje_de_error(exc)}", file=sys.stderr)
             return 1
-        print(f"Conexión correcta con {r['repo']}: puede leer y escribir." + (f" {r['aviso']}" if r["aviso"] else ""))
+        warn_note = f" {res['aviso']}" if res["aviso"] else ""
+        print(f"Conexi\u00f3n correcta con {res['repo']}: puede leer y escribir.{warn_note}")
         return 0
-    if a.accion == "probar":
-        r = rg.probar(destino)
-        print(f"Conexión correcta con {r['repo']} (rama {r['rama']}): puede leer y escribir."
-              + (f" {r['aviso']}" if r["aviso"] else ""))
+    if args.accion == "probar":
+        res = gh_backup.probar(target)
+        warn_note = f" {res['aviso']}" if res["aviso"] else ""
+        print(f"Conexi\u00f3n correcta con {res['repo']} (rama {res['rama']}): puede leer y escribir.{warn_note}")
         return 0
-    if a.accion == "quitar":
-        rg.quitar(destino)
-        print(f"Respaldo {nombre} quitado." + (" El sistema vuelve a ir en el respaldo general." if a.sistema else ""))
+    if args.accion == "quitar":
+        gh_backup.quitar(target)
+        extra = " El sistema vuelve a ir en el respaldo general." if args.sistema else ""
+        print(f"Respaldo {label} quitado.{extra}")
         return 0
-    if a.accion == "si-toca":
-        for r in rg.si_toca():
-            if not r["ok"]:
-                print(f"respaldo {r['destino']}: {r['error']}", file=sys.stderr)
+    if args.accion == "si-toca":
+        for res in gh_backup.si_toca():
+            if not res["ok"]:
+                print(f"respaldo {res['destino']}: {res['error']}", file=sys.stderr)
         return 0
-    r = rg.respaldar(destino, "manual")
-    print(f"Respaldo {nombre} hecho: {r['url']}" if r["commit"] else f"Respaldo {nombre}: sin cambios desde el último.")
-    if r["omitidos"]:
-        print(f"Omitidos por seguridad (parecen secretos o son demasiado grandes): {', '.join(r['omitidos'])}")
+    res = gh_backup.respaldar(target, "manual")
+    print(f"Respaldo {label} hecho: {res['url']}" if res["commit"] else f"Respaldo {label}: sin cambios desde el \u00faltimo.")
+    if res["omitidos"]:
+        print(f"Omitidos por seguridad (parecen secretos o son demasiado grandes): {', '.join(res['omitidos'])}")
     return 0
 
 
-def _ids_o_todos(a) -> list[str]:
-    """Los ids pedidos o, con --todos, los del catálogo local; sin ninguno de los dos es un error (no un «hecho» vacío)."""
-    if not a.todos and not a.ids:
-        raise ValueError(f"{a.cmd}: indica los ids de los sistemas o --todos")
-    ids = [m["id"] for m in catalogo.listar()] if a.todos else list(a.ids)
+def _ids_or_all(args) -> list[str]:
+    """Return requested ids or all local catalog ids when --todos is set."""
+    if not args.todos and not args.ids:
+        raise ValueError(f"{args.cmd}: indica los ids de los sistemas o --todos")
+    ids = [m["id"] for m in catalog.listar()] if args.todos else list(args.ids)
     if not ids:
-        raise ValueError(f"{a.cmd} --todos: el catálogo local está vacío ({catalogo.catalogo()})")
+        raise ValueError(f"{args.cmd} --todos: el cat\u00e1logo local est\u00e1 vac\u00edo ({catalog.catalogo()})")
     return ids
 
 
-def _subanalizador(p: argparse.ArgumentParser, a: argparse.Namespace) -> tuple[argparse.ArgumentParser, list[str]]:
-    """El analizador del (sub)comando que se pidió, p. ej. «creador modelos», y su ruta de nombres."""
-    ruta: list[str] = []
+def _subparser(parser: argparse.ArgumentParser, args: argparse.Namespace) -> tuple[argparse.ArgumentParser, list[str]]:
+    """Return the deepest subparser matching args and its command path."""
+    path: list[str] = []
     for dest in ("cmd", "accion"):
-        subs = next((x for x in p._actions if isinstance(x, argparse._SubParsersAction)), None)  # noqa: SLF001
-        nombre = getattr(a, dest, None)
-        if subs is None or subs.dest != dest or nombre not in subs.choices:
+        subs = next((a for a in parser._actions if isinstance(a, argparse._SubParsersAction)), None)  # noqa: SLF001
+        name = getattr(args, dest, None)
+        if subs is None or subs.dest != dest or name not in subs.choices:
             break
-        p, ruta = subs.choices[nombre], [*ruta, nombre]
-    return p, ruta
+        parser, path = subs.choices[name], [*path, name]
+    return parser, path
 
 
-def _no_reconocidos(p: argparse.ArgumentParser, a: argparse.Namespace, sobrantes: list[str]) -> int:
-    """Opciones de más: el error y el uso del subcomando (no la ayuda general de uxyngraphar)."""
-    sp, ruta = _subanalizador(p, a)
-    orden = " ".join(["uxyngraphar", *ruta])
-    sp.print_usage(sys.stderr)
-    tipo = "opción desconocida" if all(s.startswith("-") for s in sobrantes) else "opciones o argumentos no reconocidos"
-    print(f"{orden}: error: {tipo}: {' '.join(sobrantes)}\nLas opciones de «{orden}»: {orden} --help", file=sys.stderr)
+def _unrecognized_args(parser: argparse.ArgumentParser, args: argparse.Namespace, extra: list[str]) -> int:
+    """Print targeted subcommand usage for unrecognized flags or arguments."""
+    sub, path = _subparser(parser, args)
+    command = " ".join(["uxyngraphar", *path])
+    sub.print_usage(sys.stderr)
+    kind = "opci\u00f3n desconocida" if all(s.startswith("-") for s in extra) else "opciones o argumentos no reconocidos"
+    print(f"{command}: error: {kind}: {' '.join(extra)}\nLas opciones de \u00ab{command}\u00bb: {command} --help", file=sys.stderr)
     return 2
 
 
-def cmd_importar(a) -> int:
+def cmd_import(args) -> int:
     import importar
-    rutas = [Path(o).expanduser() for o in a.origen]
-    if len(rutas) == 1 and rutas[0].is_dir():
-        archivos = importar.desde_carpeta(rutas[0])
-    elif len(rutas) == 1 and rutas[0].suffix.lower() == ".zip":
-        archivos = importar.desde_zip(rutas[0].read_bytes())
+
+    paths = [Path(o).expanduser() for o in args.origen]
+    if len(paths) == 1 and paths[0].is_dir():
+        files = importar.desde_carpeta(paths[0])
+    elif len(paths) == 1 and paths[0].suffix.lower() == ".zip":
+        files = importar.desde_zip(paths[0].read_bytes())
     else:
-        archivos = {r.name: r.read_bytes() for r in rutas}
-    r = importar.importar(archivos, pid=a.id, titulo=a.titulo, familia=a.familia, aplicar=not a.comprobar,
-                          nombre_origen=rutas[0].name, modo=a.modo)
-    if a.json:
-        _json(r)
+        files = {p.name: p.read_bytes() for p in paths}
+    res = importar.importar(files, pid=args.id, titulo=args.titulo, familia=args.familia,
+                            aplicar=not args.comprobar, nombre_origen=paths[0].name, modo=args.modo)
+    if args.json:
+        _json(res)
         return 0
-    print(f"{r['id']}: {'creado en ' + r['ruta'] if r['aplicado'] else 'vista previa (no se creó nada)'}")
-    for clave, titulo in (("mapeados", "Colocados en su sitio"), ("fusionados", "Fusionados (tus valores mandan)"),
-                          ("conservados", "Conservados tal cual")):
-        if r[clave]:
-            print(f"{titulo}:")
-            for x in r[clave]:
-                print(f"  {x['de']} → {x['a']}" + (f"  ({x['motivo']})" if x["motivo"] else ""))
-    if r["de_la_base"]:
-        print(f"Añadidos desde la base ({len(r['de_la_base'])}): {', '.join(r['de_la_base'])}")
-    for x in r["renombrados"]:
-        print(f"  renombrado: {x['de']} → {x['a']}")
-    for x in r["ignorados"]:
-        print(f"  ignorado (archivo de sistema): {x}")
-    for x in r["avisos"]:
-        print(f"  aviso: {x}")
-    print(f"Modo: {'adaptar un sistema existente (solo el núcleo)' if r['modo'] == 'adaptar' else 'sistema nuevo a partir de tus archivos'}")
-    print(f"Preservación: {r['preservacion']['resumen']}")
-    if r["errores"]:
-        print(f"Pendiente de completar ({len(r['errores'])}); «uxyngraphar generar pendientes {r['id']}» dice dónde.")
-    imp = r.get("implementado")
-    if imp:
-        print("Implementado ✓" if imp["implementado"] else f"Aún no implementado ({len(imp['errores'])} pendiente(s)): «uxyngraphar validar {r['id']} --implementado»")
+    summary_label = ("creado en " + res["ruta"]) if res["aplicado"] else "vista previa (no se cre\u00f3 nada)"
+    print(f"{res['id']}: {summary_label}")
+    for key, title in (("mapeados", "Colocados en su sitio"), ("fusionados", "Fusionados (tus valores mandan)"), ("conservados", "Conservados tal cual")):
+        if res[key]:
+            print(f"{title}:")
+            for item in res[key]:
+                reason = f"  ({item['motivo']})" if item["motivo"] else ""
+                print(f"  {item['de']} \u2192 {item['a']}{reason}")
+    if res["de_la_base"]:
+        print(f"A\u00f1adidos desde la base ({len(res['de_la_base'])}): {', '.join(res['de_la_base'])}")
+    for item in res["renombrados"]:
+        print(f"  renombrado: {item['de']} \u2192 {item['a']}")
+    for item in res["ignorados"]:
+        print(f"  ignorado (archivo de sistema): {item}")
+    for item in res["avisos"]:
+        print(f"  aviso: {item}")
+    mode_label = "adaptar un sistema existente (solo el n\u00facleo)" if res["modo"] == "adaptar" else "sistema nuevo a partir de tus archivos"
+    print(f"Modo: {mode_label}\nPreservaci\u00f3n: {res['preservacion']['resumen']}")
+    if res["errores"]:
+        print(f"Pendiente de completar ({len(res['errores'])}); \u00abuxyngraphar generar pendientes {res['id']}\u00bb dice d\u00f3nde.")
+    impl = res.get("implementado")
+    if impl:
+        print("Implementado \u2713" if impl["implementado"] else f"A\u00fan no implementado ({len(impl['errores'])} pendiente(s)): \u00abuxyngraphar validar {res['id']} --implementado\u00bb")
     return 0
 
 
+# 1.x compatibility aliases
+cmd_proyectos, cmd_flujos_guardados, cmd_accesos = cmd_projects, cmd_saved_flows, cmd_shortcuts
+cmd_conexiones, _token_github, _ayuda_token, cmd_respaldo = cmd_connections, _github_token, _token_help, cmd_backup
+_ids_o_todos, _subanalizador, _no_reconocidos, cmd_importar = _ids_or_all, _subparser, _unrecognized_args, cmd_import
