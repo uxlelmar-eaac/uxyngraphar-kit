@@ -1,98 +1,98 @@
-// Inicio: alertas del núcleo, sistemas en curso y atajos hacia agentes locales (1.7.0).
+// Home: core alerts, systems in progress and shortcuts to local agents (1.7.0).
 
-import { obtener, enviar, catalogo } from "../api.js";
-import { h, cabecera, boton, insignia, avisar } from "../ui.js";
+import { get, post, catalog } from "../api.js";
+import { h, header, button, badge, notify } from "../ui.js";
 import { t } from "../i18n/index.js";
-import { agregarProyectos } from "../explorer.js";
-import { tarjetaProyecto } from "./projects.js";
-import { resolverEstado, leerOrigen, desdePendientes } from "./creator-state.js";
+import { agregarProyectos } from "../explorer.js";                       // explorer.js: migrated in a later batch
+import { tarjetaProyecto } from "./projects.js";                          // projects.js: migrated in a later batch
+import { resolverEstado, leerOrigen, desdePendientes } from "./creator-state.js"; // creator-state.js: later batch
 
-export const conSesion = (cuenta) => Boolean(cuenta && cuenta.tipo && cuenta.tipo !== "ninguna");
+export const hasSession = (account) => Boolean(account && account.tipo && account.tipo !== "ninguna");
 
-async function tarjetaSistemaEnCurso(m, ir, proyectos, publicado = false) {
-  const enProyecto = (proyectos || [])
+async function inProgressCard(m, go, projects, published = false) {
+  const inProjects = (projects || [])
     .filter((p) => p.existe && (p.sistemas || []).includes(m.id))
     .map((p) => p.nombre);
-  let pendientes = desdePendientes(null);
+  let pending = desdePendientes(null);
   try {
-    pendientes = desdePendientes(await obtener("/api/catalog/pending", { id: m.id }));
+    pending = desdePendientes(await get("/api/catalog/pending", { id: m.id }));
   } catch { /* */ }
-  const estado = resolverEstado({
+  const state = resolverEstado({
     tieneSistema: true,
     propuestas: 0,
-    errores: pendientes.errores,
-    marcadores: pendientes.marcadores,
-    siguiente: pendientes.siguiente,
-    listo: pendientes.listo,
-    valido: pendientes.valido,
+    errores: pending.errores,
+    marcadores: pending.marcadores,
+    siguiente: pending.siguiente,
+    listo: pending.listo,
+    valido: pending.valido,
     alDia: true,
     enEquipo: true,
-    enProyecto,
-    publicado,
+    enProyecto: inProjects,
+    publicado: published,
     origen: leerOrigen(m.id),
   });
   return h("div", { class: "tarjeta tarjeta-item" },
     h("div", { class: "fila separada" },
-      h("div", {}, h("h3", { texto: m.titulo || m.id }), h("code", { class: "tenue", texto: m.id })),
-      insignia(estado.ciclo.etiqueta)),
-    h("p", { class: "tenue", texto: estado.detalle }),
-    estado.ciclo.siguienteCiclo ? h("p", { class: "tenue", texto: estado.ciclo.siguienteCiclo }) : null,
+      h("div", {}, h("h3", { text: m.titulo || m.id }), h("code", { class: "tenue", text: m.id })),
+      badge(state.ciclo.etiqueta)),
+    h("p", { class: "tenue", text: state.detalle }),
+    state.ciclo.siguienteCiclo ? h("p", { class: "tenue", text: state.ciclo.siguienteCiclo }) : null,
     h("div", { class: "fila" },
-      enProyecto.length ? insignia(t("home.badge.installed"), "bien") : insignia(t("home.badge.device"), "bien"),
-      publicado ? insignia(t("home.badge.market"), "acento") : null,
-      (m.errores || []).length ? insignia(t("home.badge.missing"), "nota") : null),
+      inProjects.length ? badge(t("home.badge.installed"), "bien") : badge(t("home.badge.device"), "bien"),
+      published ? badge(t("home.badge.market"), "acento") : null,
+      (m.errores || []).length ? badge(t("home.badge.missing"), "nota") : null),
     h("div", { class: "acciones" },
-      boton(t("home.open_editor"), () => ir("editor", { sistema: m.id }), { clase: "primario pequeno", icono: "editar" })));
+      button(t("home.open_editor"), () => go("editor", { sistema: m.id }), { class: "primario pequeno", icono: "editar" })));
 }
 
-export async function vista(_params, { ir }) {
-  const [lista, cat, herramienta, cuenta] = await Promise.all([
-    obtener("/api/projects"),
-    catalogo(true).catch(() => []),
-    obtener("/api/tool"),
-    obtener("/api/account").catch(() => null),
+export async function vista(_params, { ir: go }) {
+  const [projects, cat, tool, account] = await Promise.all([
+    get("/api/projects"),
+    catalog(true).catch(() => []),
+    get("/api/tool"),
+    get("/api/account").catch(() => null),
   ]);
-  const sesion = conSesion(cuenta);
-  let borradores = [];
-  if (sesion) {
-    try { borradores = await obtener("/api/creator/drafts"); } catch { /* sin red o sesión caducada */ }
+  const signedIn = hasSession(account);
+  let drafts = [];
+  if (signedIn) {
+    try { drafts = await get("/api/creator/drafts"); } catch { /* offline or expired session */ }
   }
 
-  const conActualizacion = lista.filter((p) => p.actualizables > 0);
-  const alterados = lista.filter((p) => p.alterados > 0);
-  const atencion = [...new Set([...alterados, ...conActualizacion])];
+  const withUpdates = projects.filter((p) => p.actualizables > 0);
+  const modified = projects.filter((p) => p.alterados > 0);
+  const attention = [...new Set([...modified, ...withUpdates])];
 
-  const nueva = h("div", { class: "pila" });
-  const BOTON = {
-    actualizar: [t("home.notice.update"), () => ir("account")],
-    reparar: [t("home.notice.repair"), async () => { await enviar("/api/tool/repair", { proyectos: true }); avisar(t("home.notice.repaired")); ir("home"); }],
-    abrir: [(a) => a?.ruta ? t("home.notice.open_project") : t("home.notice.open"), (a) => (a?.ruta ? ir("project", { ruta: a.ruta }) : ir("connections"))],
+  const notices = h("div", { class: "pila" });
+  const ACTIONS = {
+    actualizar: [t("home.notice.update"), () => go("account")],
+    reparar: [t("home.notice.repair"), async () => { await post("/api/tool/repair", { proyectos: true }); notify(t("home.notice.repaired")); go("home"); }],
+    abrir: [(a) => a?.ruta ? t("home.notice.open_project") : t("home.notice.open"), (a) => (a?.ruta ? go("project", { ruta: a.ruta }) : go("connections"))],
   };
-  obtener("/api/notices").then((avisos) => {
-    nueva.replaceChildren(...avisos.map((a) => {
-      const mal = a.tipo === "interrumpida" || a.tipo === "flujo" || a.tipo === "integridad" || a.tipo === "protecciones";
-      const accion = BOTON[a.accion];
-      let etiqueta = "Abrir";
-      let fn = () => ir("conexiones");
-      if (accion) {
-        etiqueta = typeof accion[0] === "function" ? accion[0](a) : accion[0];
-        fn = () => accion[1](a);
+  get("/api/notices").then((items) => {
+    notices.replaceChildren(...items.map((a) => {
+      const bad = a.tipo === "interrumpida" || a.tipo === "flujo" || a.tipo === "integridad" || a.tipo === "protecciones";
+      const action = ACTIONS[a.accion];
+      let label = t("home.notice.open");
+      let fn = () => go("conexiones");
+      if (action) {
+        label = typeof action[0] === "function" ? action[0](a) : action[0];
+        fn = () => action[1](a);
       }
-      return h("div", { class: `banda ${mal ? "mal" : "acento"}` },
-        h("b", { texto: a.mensaje }), h("span", { class: "espacio" }),
-        boton(etiqueta, fn, { clase: "primario pequeno" }));
+      return h("div", { class: `banda ${bad ? "mal" : "acento"}` },
+        h("b", { text: a.mensaje }), h("span", { class: "espacio" }),
+        button(label, fn, { class: "primario pequeno" }));
     }));
   }).catch(() => {});
 
-  const idsLocales = new Set(cat.map((m) => m.id));
-  const publicadoDe = (slug) => {
-    const b = (borradores || []).find((x) => x.slug === slug);
+  const localIds = new Set(cat.map((m) => m.id));
+  const isPublished = (slug) => {
+    const b = (drafts || []).find((x) => x.slug === slug);
     return !!(b && (b.version_publicada || b.publicado));
   };
-  const soloWeb = (borradores || []).filter((b) => !idsLocales.has(b.slug));
-  const enCurso = [
+  const webOnly = (drafts || []).filter((b) => !localIds.has(b.slug));
+  const inProgress = [
     ...cat.slice(0, 8),
-    ...soloWeb.slice(0, 4).map((b) => ({
+    ...webOnly.slice(0, 4).map((b) => ({
       id: b.slug,
       titulo: b.titulo || b.slug,
       errores: [],
@@ -101,50 +101,50 @@ export async function vista(_params, { ir }) {
     })),
   ];
 
-  const rejillaSistemas = h("div", { class: "rejilla" });
-  if (enCurso.length) {
-    const tarjetas = await Promise.all(enCurso.map(async (m) => {
+  const systemsGrid = h("div", { class: "rejilla" });
+  if (inProgress.length) {
+    const cards = await Promise.all(inProgress.map(async (m) => {
       if (m.soloWeb) {
         return h("div", { class: "tarjeta tarjeta-item" },
           h("div", { class: "fila separada" },
-            h("h3", { texto: m.titulo }),
+            h("h3", { text: m.titulo }),
             h("span", { class: "fila" },
-              insignia("web", "acento"),
-              m.publicado ? insignia("mercado", "acento") : null)),
-          h("p", { class: "tenue", texto: "Borrador en la web. Tráelo al equipo desde Sistemas." }),
+              badge(t("home.badge.web"), "acento"),
+              m.publicado ? badge(t("home.badge.market"), "acento") : null)),
+          h("p", { class: "tenue", text: t("home.draft.text") }),
           h("div", { class: "acciones" },
-            boton("Abrir en Editor", () => ir("editor", { sistema: m.id }), { clase: "primario pequeno", icono: "editar" })));
+            button(t("home.open_editor"), () => go("editor", { sistema: m.id }), { class: "primario pequeno", icono: "editar" })));
       }
-      return tarjetaSistemaEnCurso(m, ir, lista, publicadoDe(m.id));
+      return inProgressCard(m, go, projects, isPublished(m.id));
     }));
-    rejillaSistemas.append(...tarjetas);
+    systemsGrid.append(...cards);
   }
 
   return h("div", {},
-    cabecera(t("home.title"), t("home.subtitle")),
-    nueva,
+    header(t("home.title"), t("home.subtitle")),
+    notices,
     h("div", { class: "seccion" },
       h("div", { class: "fila separada" },
-        h("h2", { texto: t("home.section.in_progress") }),
-        boton("Nuevo sistema", () => ir("creador"), { clase: "pequeno", icono: "mas" })),
-      enCurso.length
-        ? rejillaSistemas
+        h("h2", { text: t("home.section.in_progress") }),
+        button(t("home.new_system"), () => go("creador"), { class: "pequeno", icono: "mas" })),
+      inProgress.length
+        ? systemsGrid
         : h("div", { class: "tarjeta" },
-          h("p", { texto: "Aún no hay sistemas en este equipo." }),
-          h("p", { class: "tenue", texto: "Crea el esqueleto aquí, impórtalo, o usa tu agente local / uxyn en la web." }),
-          boton("Crear sistema", () => ir("creador"), { clase: "primario", icono: "mas" }))),
-    h("div", { class: "seccion" }, h("h2", { texto: t("home.section.shortcuts") }),
+          h("p", { text: t("home.empty.text") }),
+          h("p", { class: "tenue", text: t("home.empty.hint") }),
+          button(t("home.create_system"), () => go("creador"), { class: "primario", icono: "mas" }))),
+    h("div", { class: "seccion" }, h("h2", { text: t("home.section.shortcuts") }),
       h("div", { class: "rejilla" },
-        boton("Editor", () => ir("editor"), { clase: "grande", icono: "editar" }),
-        boton("Agentes", () => ir("agentes"), { clase: "grande", icono: "conexiones" }),
-        boton("Sistemas", () => ir("mis-sistemas"), { clase: "grande", icono: "carpeta" }),
-        boton("Añadir un proyecto", async () => { if ((await agregarProyectos()).length) ir("proyectos"); }, { clase: "grande", icono: "mas" }),
+        button(t("nav.editor"), () => go("editor"), { class: "grande", icono: "editar" }),
+        button(t("nav.agents"), () => go("agentes"), { class: "grande", icono: "conexiones" }),
+        button(t("nav.systems"), () => go("mis-sistemas"), { class: "grande", icono: "carpeta" }),
+        button(t("home.shortcut.add_project"), async () => { if ((await agregarProyectos()).length) go("proyectos"); }, { class: "grande", icono: "mas" }),
       )),
-    atencion.length ? h("div", { class: "seccion" }, h("h2", { texto: t("home.section.attention") }),
-      h("div", { class: "rejilla" }, atencion.map((p) => tarjetaProyecto(p, ir)))) : null,
-    !lista.length ? h("div", { class: "seccion tarjeta" }, h("h2", { texto: t("home.section.empty") }),
-      h("p", { class: "tenue", texto: "Elige la carpeta de un proyecto (o una carpeta que contenga varios) y el panel los encontrará." }),
-      boton("Añadir proyectos", async () => { if ((await agregarProyectos()).length) ir("proyectos"); }, { clase: "primario", icono: "mas" })) : null,
-    h("p", { class: "tenue", style: "margin-top:28px", texto: `uxyngraphar ${herramienta.version}` + (herramienta.instalada ? "" : " · copia del repositorio") }),
+    attention.length ? h("div", { class: "seccion" }, h("h2", { text: t("home.section.attention") }),
+      h("div", { class: "rejilla" }, attention.map((p) => tarjetaProyecto(p, go)))) : null,
+    !projects.length ? h("div", { class: "seccion tarjeta" }, h("h2", { text: t("home.section.empty") }),
+      h("p", { class: "tenue", text: t("home.empty.pick") }),
+      button(t("home.add_projects"), async () => { if ((await agregarProyectos()).length) go("proyectos"); }, { class: "primario", icono: "mas" })) : null,
+    h("p", { class: "tenue", style: "margin-top:28px", text: `uxyngraphar ${tool.version}` + (tool.instalada ? "" : t("home.repo_copy")) }),
   );
 }

@@ -1,140 +1,140 @@
-// Piezas compartidas del visor de Logs (cajón del Creador y sección global).
+// Shared pieces of the Logs viewer (Creator drawer and global section).
 
-import { h, vaciar, boton, avisar } from "../ui.js";
+import { h, clear, button, notify } from "../ui.js";
 import {
-  listar, vaciar as vaciarRegistro, suscribir, exportarTexto, contadorErrores,
-  incorporarServidor,
+  list, clear as clearLog, subscribe, exportText, errorCount,
+  mergeServer,
 } from "../log.js";
-import { obtener } from "../api.js";
+import { get } from "../api.js";
+import { getLocale, t } from "../i18n/index.js";
 
-function hora(iso) {
+function timeOf(iso) {
   try {
-    return new Date(iso).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    return new Date(iso).toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   } catch {
     return iso || "";
   }
 }
 
-function fila(e) {
+function row(e) {
   return h("article", { class: `log-fila log-${e.nivel}`, "data-origen": e.origen },
     h("div", { class: "log-meta" },
-      h("span", { class: "log-hora", texto: hora(e.t) }),
-      h("span", { class: "log-origen", texto: e.origen }),
-      e.ms != null ? h("span", { class: "tenue", texto: `${e.ms} ms` }) : null,
-      e.ok === false ? h("span", { class: "log-bad", texto: "falló" }) : null),
-    h("p", { class: "log-titulo", texto: e.titulo }),
-    e.detalle ? h("p", { class: "tenue log-detalle", texto: e.detalle }) : null,
+      h("span", { class: "log-hora", text: timeOf(e.t) }),
+      h("span", { class: "log-origen", text: e.origen }),
+      e.ms != null ? h("span", { class: "tenue", text: `${e.ms} ms` }) : null,
+      e.ok === false ? h("span", { class: "log-bad", text: t("logs.failed") }) : null),
+    h("p", { class: "log-titulo", text: e.titulo }),
+    e.detalle ? h("p", { class: "tenue log-detalle", text: e.detalle }) : null,
     e.datos !== undefined
       ? h("details", { class: "log-datos" },
-          h("summary", { texto: "Datos" }),
-          h("pre", { texto: (() => { try { return JSON.stringify(e.datos, null, 2); } catch { return String(e.datos); } })() }))
+          h("summary", { text: t("logs.data") }),
+          h("pre", { text: (() => { try { return JSON.stringify(e.datos, null, 2); } catch { return String(e.datos); } })() }))
       : null);
 }
 
 /**
- * Panel de logs reutilizable.
- * Devuelve { nodo, refrescar, abrir, cerrar, destruir }.
- * `colapsable`: si true, empieza cerrado (cajón).
+ * Reusable logs panel. Returns { node, refresh, open, destroy }.
+ * `collapsible`: when true it starts closed (drawer).
  */
-export function panelLogs({ colapsable = false, titulo = "Logs", conOrigen = false } = {}) {
-  let nivel = "";
-  let origen = "";
-  let abierto = !colapsable;
-  const lista = h("div", { class: "log-lista", role: "log", "aria-live": "polite" });
-  const badge = h("span", { class: "insignia nota log-badge", hidden: true, texto: "0" });
-  const cuerpo = h("div", { class: "log-cuerpo" }, lista);
-  const selNivel = h("select", { "aria-label": "Filtrar por nivel", class: "breve" },
-    h("option", { value: "", texto: "Todos los niveles" }),
-    h("option", { value: "error", texto: "Solo errores" }),
-    h("option", { value: "aviso", texto: "Avisos" }),
-    h("option", { value: "info", texto: "Info" }));
-  const selOrigen = conOrigen
-    ? h("select", { "aria-label": "Filtrar por origen", class: "breve" },
-        h("option", { value: "", texto: "Todos los orígenes" }),
-        ["api", "agente", "creador", "panel", "sistema"].map((o) => h("option", { value: o, texto: o })))
+export function logsPanel({ collapsible = false, title = t("logs.title"), withSource = false } = {}) {
+  let level = "";
+  let source = "";
+  let open = !collapsible;
+  const listEl = h("div", { class: "log-lista", role: "log", "aria-live": "polite" });
+  const badge = h("span", { class: "insignia nota log-badge", hidden: true, text: "0" });
+  const body = h("div", { class: "log-cuerpo" }, listEl);
+  const levelSelect = h("select", { "aria-label": t("logs.filter.level"), class: "breve" },
+    h("option", { value: "", text: t("logs.level.all") }),
+    h("option", { value: "error", text: t("logs.level.errors") }),
+    h("option", { value: "aviso", text: t("logs.level.warnings") }),
+    h("option", { value: "info", text: "Info" }));
+  const sourceSelect = withSource
+    ? h("select", { "aria-label": t("logs.filter.origin"), class: "breve" },
+        h("option", { value: "", text: t("logs.origin.all") }),
+        ["api", "agente", "creador", "panel", "sistema"].map((o) => h("option", { value: o, text: o })))
     : null;
 
-  function pintarLista() {
-    const items = listar({ nivel: nivel || undefined, origen: origen || undefined });
-    vaciar(lista, items.length
-      ? items.map(fila)
-      : h("p", { class: "tenue", texto: "Aún no hay eventos. Las llamadas del panel y los turnos de uxyn aparecen aquí." }));
-    const n = contadorErrores();
+  function renderList() {
+    const items = list({ nivel: level || undefined, origen: source || undefined });
+    clear(listEl, items.length
+      ? items.map(row)
+      : h("p", { class: "tenue", text: t("logs.empty") }));
+    const n = errorCount();
     badge.textContent = String(n);
     badge.hidden = n === 0;
   }
 
-  async function traerServidor() {
+  async function fetchServer() {
     try {
-      const r = await obtener("/api/logs", {});
-      incorporarServidor(Array.isArray(r) ? r : []);
-    } catch { /* sin endpoint o sin sesión */ }
+      const r = await get("/api/logs", {});
+      mergeServer(Array.isArray(r) ? r : []);
+    } catch { /* no endpoint or no session */ }
   }
 
-  selNivel.addEventListener("change", () => { nivel = selNivel.value; pintarLista(); });
-  if (selOrigen) selOrigen.addEventListener("change", () => { origen = selOrigen.value; pintarLista(); });
+  levelSelect.addEventListener("change", () => { level = levelSelect.value; renderList(); });
+  if (sourceSelect) sourceSelect.addEventListener("change", () => { source = sourceSelect.value; renderList(); });
 
-  const barra = h("div", { class: "fila log-barra" },
-    selNivel,
-    selOrigen,
+  const bar = h("div", { class: "fila log-barra" },
+    levelSelect,
+    sourceSelect,
     h("span", { class: "espacio" }),
-    boton("Copiar", async () => {
+    button(t("logs.copy"), async () => {
       try {
-        await navigator.clipboard.writeText(exportarTexto({
-          nivel: nivel || undefined,
-          origen: origen || undefined,
+        await navigator.clipboard.writeText(exportText({
+          nivel: level || undefined,
+          origen: source || undefined,
         }));
-        avisar("Logs copiados");
+        notify(t("logs.copied"));
       } catch {
-        avisar("No se pudo copiar", "mal");
+        notify(t("logs.copy_failed"), "mal");
       }
-    }, { clase: "pequeno" }),
-    boton("Vaciar", () => { vaciarRegistro(); pintarLista(); }, { clase: "pequeno" }),
-    boton("Actualizar", async () => { await traerServidor(); pintarLista(); }, { clase: "pequeno" }));
+    }, { class: "pequeno" }),
+    button(t("logs.clear"), () => { clearLog(); renderList(); }, { class: "pequeno" }),
+    button(t("logs.refresh"), async () => { await fetchServer(); renderList(); }, { class: "pequeno" }));
 
-  const cab = colapsable
+  const head = collapsible
     ? h("button", { type: "button", class: "log-toggle", "aria-expanded": "false" },
-        h("span", { texto: titulo }), badge, h("span", { class: "tenue", texto: "mostrar u ocultar" }))
-    : h("div", { class: "fila separada" }, h("h2", { texto: titulo }), badge);
+        h("span", { text: title }), badge, h("span", { class: "tenue", text: t("logs.toggle_hint") }))
+    : h("div", { class: "fila separada" }, h("h2", { text: title }), badge);
 
-  if (colapsable) {
-    cuerpo.hidden = true;
-    barra.hidden = true;
-    cab.addEventListener("click", () => {
-      abierto = !abierto;
-      cuerpo.hidden = !abierto;
-      barra.hidden = !abierto;
-      cab.setAttribute("aria-expanded", String(abierto));
-      if (abierto) void traerServidor().then(pintarLista);
+  if (collapsible) {
+    body.hidden = true;
+    bar.hidden = true;
+    head.addEventListener("click", () => {
+      open = !open;
+      body.hidden = !open;
+      bar.hidden = !open;
+      head.setAttribute("aria-expanded", String(open));
+      if (open) void fetchServer().then(renderList);
     });
   }
 
-  const nodo = h("section", { class: "logs-panel" + (colapsable ? " logs-cajon" : ""), "aria-label": titulo },
-    cab, colapsable ? null : barra, cuerpo, colapsable ? barra : null);
+  const node = h("section", { class: "logs-panel" + (collapsible ? " logs-cajon" : ""), "aria-label": title },
+    head, collapsible ? null : bar, body, collapsible ? bar : null);
 
-  const quitar = suscribir(() => {
-    pintarLista();
-    if (colapsable && !abierto && contadorErrores() > 0) {
-      abierto = true;
-      cuerpo.hidden = false;
-      barra.hidden = false;
-      cab.setAttribute("aria-expanded", "true");
+  const unsubscribe = subscribe(() => {
+    renderList();
+    if (collapsible && !open && errorCount() > 0) {
+      open = true;
+      body.hidden = false;
+      bar.hidden = false;
+      head.setAttribute("aria-expanded", "true");
     }
   });
-  pintarLista();
-  void traerServidor().then(pintarLista);
+  renderList();
+  void fetchServer().then(renderList);
 
   return {
-    nodo,
-    refrescar: async () => { await traerServidor(); pintarLista(); },
-    abrir: () => {
-      if (!colapsable) return;
-      abierto = true;
-      cuerpo.hidden = false;
-      barra.hidden = false;
-      cab.setAttribute("aria-expanded", "true");
-      void traerServidor().then(pintarLista);
+    node,
+    refresh: async () => { await fetchServer(); renderList(); },
+    open: () => {
+      if (!collapsible) return;
+      open = true;
+      body.hidden = false;
+      bar.hidden = false;
+      head.setAttribute("aria-expanded", "true");
+      void fetchServer().then(renderList);
     },
-    destruir: () => quitar(),
+    destroy: () => unsubscribe(),
   };
 }
