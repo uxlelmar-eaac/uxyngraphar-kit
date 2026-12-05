@@ -1,293 +1,307 @@
-"""Importar sin perder nada: un zip, varios archivos o una carpeta se adaptan al esqueleto completo de un sistema.
-
-Primero se crea el esqueleto de serie (`catalogo.crear`: núcleo, prompts/, config/ y las piezas con contenido de
-arranque) y después se colocan encima los archivos de la persona:
-
-  - los reconocibles van a su sitio (readme.uxyn.md, limites.uxyn.md… en la raíz; `docs/` → `referencia/`, `templates/` →
-    `plantillas/`, prompts sueltos → `prompts/`, configuraciones sueltas → `config/`…) y sustituyen al de la base;
-  - `sistema.uxyn.json` y los JSON de `config/` que chocan con los de la base se fusionan: los valores de la persona mandan;
-  - todo lo demás se conserva en su ruta relativa original (con el nombre saneado a ASCII sin espacios si hace falta),
-    incluidos los binarios;
-  - lo que la construcción añade sola (`integridad.uxyn.json`, `scripts/uxyn/`) se guarda en `importado/` en vez de tirarlo.
-
-Solo se ignora basura de sistema (`__MACOSX/`, `.DS_Store`, `__pycache__/`, `*.pyc`, `.git/`), y se dice cuál.
-Devuelve el resumen: qué se mapeó, qué puso la base, qué se conservó tal cual, qué se fusionó y qué se renombró.
-"""
+"""Lossless import execution and SHA-256 preservation verification."""
 from __future__ import annotations
 
-import base64
-import io
+import hashlib
 import json
-import re
 import shutil
-import stat
 import tempfile
-import unicodedata
-import zipfile
 from pathlib import Path
 
-import catalogo
-import entrada
-import especificacion as esp
-import nomenclatura
+import catalog
+import entry
+import naming
+import specification as spec
 
-base = esp.base
-
-MAX_ARCHIVOS = 400
-MAX_BYTES_TOTAL = 20 * 1024 * 1024
-OCULTA = ".importando-"
-BASURA = re.compile(r"(?:^|/)(?:__MACOSX|\.git|__pycache__|node_modules)(?:/|$)|(?:^|/)(?:\.DS_Store|Thumbs\.db|desktop\.ini)$|\.pyc$")
-NUCLEO_RAIZ = {n.lower(): n for n in (*base.NUCLEO, "CHANGELOG.md", "HERRAMIENTAS.md", "COMPONENTES.md")}
-CARPETAS = {
-    "proceso": "proceso", "fases": "proceso", "flujos": "proceso", "flows": "proceso", "workflows": "proceso",
-    "skills": "skills", "skill": "skills",
-    "plantillas": "plantillas", "plantilla": "plantillas", "templates": "plantillas", "template": "plantillas",
-    "referencia": "referencia", "referencias": "referencia", "docs": "referencia", "doc": "referencia",
-    "documentacion": "referencia", "recursos": "referencia", "resources": "referencia", "reference": "referencia",
-    "ejemplos": "ejemplos", "ejemplo": "ejemplos", "examples": "ejemplos", "example": "ejemplos",
-    "pruebas": "pruebas", "tests": "pruebas", "test": "pruebas",
-    "andamiaje": "andamiaje",
-    "prompts": "prompts", "prompt": "prompts",
-    "config": "config", "configs": "config", "configuracion": "config", "settings": "config", "ajustes": "config",
-}
-CONFIG = {".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".env"}
-DOCUMENTOS = {".md", ".txt", ".pdf", ".rst", ".doc", ".docx", ".odt", ".html"}
-
-def _sha(datos: bytes) -> str:
-    import hashlib
-    return hashlib.sha256(datos).hexdigest()
+base = spec.base
 
 
-def preservacion(origenes: dict[str, bytes], destino_de_origen: dict[str, str], c: Path,
-                 fusionados: set[str], regenerados: set[str]) -> dict:
-    """Informe de preservación: por cada archivo de la persona, dónde quedó y si llegó byte a byte (sha256)."""
-    filas = []
-    for original, datos in sorted(origenes.items()):
-        dest = destino_de_origen.get(original)
-        ruta = c / dest if dest else None
-        sha_d = _sha(ruta.read_bytes()) if ruta and ruta.is_file() else None
-        sha_o = _sha(datos)
-        if sha_d == sha_o:
-            estado = "identico"
-        elif dest in fusionados:
-            estado = "fusionado"
-        elif dest in regenerados:
-            estado = "bloque_regenerado"
-        elif sha_d is None:
-            estado = "perdido"
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def preservation_report(
+    originals: dict[str, bytes],
+    dest_by_origin: dict[str, str],
+    folder: Path,
+    merged_paths: set[str],
+    regenerated_paths: set[str],
+) -> dict:
+    """Return a byte-for-byte SHA-256 preservation report for every imported user file."""
+    rows = []
+    for origin, data in sorted(originals.items()):
+        dest = dest_by_origin.get(origin)
+        target_path = folder / dest if dest else None
+        dest_sha = _sha256_bytes(target_path.read_bytes()) if target_path and target_path.is_file() else None
+        origin_sha = _sha256_bytes(data)
+        if dest_sha == origin_sha:
+            status = "identico"
+        elif dest in merged_paths:
+            status = "fusionado"
+        elif dest in regenerated_paths:
+            status = "bloque_regenerado"
+        elif dest_sha is None:
+            status = "perdido"
         else:
-            estado = "cambiado"
-        filas.append({"origen": original, "destino": dest, "sha256_origen": sha_o, "sha256_destino": sha_d, "estado": estado})
-    total = len(filas)
-    conservados = sum(1 for f in filas if f["estado"] != "perdido")
-    identicos = sum(1 for f in filas if f["estado"] == "identico")
-    bytes_o = sum(len(v) for v in origenes.values())
-    return {"total": total, "conservados": conservados, "identicos": identicos,
-            "perdidos": [f["origen"] for f in filas if f["estado"] == "perdido"],
-            "bytes_origen": bytes_o, "archivos": filas,
-            "resumen": f"{conservados}/{total} archivos conservados ({identicos} idénticos byte a byte)"}
+            status = "cambiado"
+        rows.append({"origen": origin, "destino": dest, "sha256_origen": origin_sha, "sha256_destino": dest_sha, "estado": status})
+    total = len(rows)
+    preserved = sum(1 for row in rows if row["estado"] != "perdido")
+    identical = sum(1 for row in rows if row["estado"] == "identico")
+    origin_bytes = sum(len(content) for content in originals.values())
+    return {
+        "total": total, "conservados": preserved, "identicos": identical,
+        "perdidos": [row["origen"] for row in rows if row["estado"] == "perdido"],
+        "bytes_origen": origin_bytes, "archivos": rows,
+        "resumen": f"{preserved}/{total} archivos conservados ({identical} idénticos byte a byte)",
+    }
 
 
-def importar(archivos: dict[str, bytes], pid: str = "", titulo: str = "", descripcion: str = "", familia: str = "",
-             raiz: Path | None = None, aplicar: bool = True, nombre_origen: str = "", modo: str = "auto") -> dict:
-    """Crea un sistema con el esqueleto completo y coloca encima `archivos` ({ruta: bytes}) sin descartar ninguno.
+def import_system(
+    files: dict[str, bytes],
+    system_id: str = "",
+    title: str = "",
+    description: str = "",
+    family: str = "",
+    root: Path | None = None,
+    apply: bool = True,
+    source_name: str = "",
+    mode: str = "auto",
+) -> dict:
+    """Create or adapt a governance system from `{path: bytes}` without discarding any user file.
 
-    `modo`: «crear» (sistema nuevo a partir de archivos: la base pone el esqueleto completo para completarlo),
-    «adaptar» (el material ya es un sistema: solo se añade o adapta el núcleo; fuera del núcleo y del manifiesto no
-    cambia nada) o «auto» (lo decide `detectar_modo`). Nunca toca el origen: trabaja con los bytes recibidos.
-    Con `aplicar=False` no toca el catálogo: devuelve el mismo resumen como vista previa."""
-    if modo not in MODOS:
-        raise ImportacionInvalida(f"modo: uno de {', '.join(MODOS)}")
-    if not archivos:
-        raise ImportacionInvalida("no hay archivos que importar")
-    ignorados = sorted(r for r in archivos if BASURA.search(r))
-    archivos = {r: v for r, v in archivos.items() if not BASURA.search(r)}
-    if not archivos:
-        raise ImportacionInvalida("solo había archivos de sistema (.DS_Store, __MACOSX…): nada que importar")
-    if len(archivos) > MAX_ARCHIVOS:
-        raise ImportacionInvalida(f"demasiados archivos ({len(archivos)}; máximo {MAX_ARCHIVOS})")
-    if modo == "auto":
-        modo = detectar_modo(archivos)
-    archivos, raiz_comun = _quitar_raiz_comun(archivos)
-    prefijo_raiz = f"{raiz_comun}/" if raiz_comun else ""
-    renombrados = []
-    limpios: dict[str, bytes] = {}
-    origen_de: dict[str, str] = {}
-    for r, v in sorted(archivos.items()):
-        nuevo = "/".join(_ascii(p) for p in r.split("/"))
-        if nuevo != r:
-            renombrados.append({"de": r, "a": nuevo})
-        while nuevo in limpios:
-            nuevo = _con_sufijo(nuevo)
-        limpios[nuevo] = v
-        origen_de[nuevo] = prefijo_raiz + r
-    m_usuario = _manifiesto_de(limpios)
-    pid = (pid or str(m_usuario.get("id") or "") or slug(str(m_usuario.get("titulo") or ""))
-           or slug(Path(nombre_origen).stem if nombre_origen else "") or slug(raiz_comun)).strip()
-    if not pid:
-        raise ImportacionInvalida("indica el identificador del sistema")
-    if not titulo:
-        candidato = str(m_usuario.get("titulo") or "")
-        titulo = candidato if candidato and not nomenclatura.problemas_titulo(pid, candidato) else _titulo_de(pid)
-    if not familia:
-        propia = str(m_usuario.get("familia") or "")
-        familia = propia if propia in nomenclatura.NORMA["familias"] else "proceso"
-    descripcion = descripcion or str(m_usuario.get("descripcion") or "") or titulo
+    When `apply=False`, performs a dry run and returns the exact preview summary without mutating the catalog.
+    """
+    if mode not in IMPORT_MODES:
+        raise InvalidImport(f"modo: uno de {', '.join(IMPORT_MODES)}")
+    if not files:
+        raise InvalidImport("no hay archivos que importar")
+    ignored = sorted(path for path in files if JUNK_PATTERN.search(path))
+    files = {path: data for path, data in files.items() if not JUNK_PATTERN.search(path)}
+    if not files:
+        raise InvalidImport("solo había archivos de sistema (.DS_Store, __MACOSX…): nada que importar")
+    if len(files) > MAX_FILES:
+        raise InvalidImport(f"demasiados archivos ({len(files)}; máximo {MAX_FILES})")
+    if mode == "auto":
+        mode = detect_mode(files)
+    files, common_root = _strip_common_root(files)
+    root_prefix = f"{common_root}/" if common_root else ""
+    renamed = []
+    sanitized: dict[str, bytes] = {}
+    origin_by_clean: dict[str, str] = {}
+    for rel_path, data in sorted(files.items()):
+        clean_path = "/".join(_to_ascii_segment(part) for part in rel_path.split("/"))
+        if clean_path != rel_path:
+            renamed.append({"de": rel_path, "a": clean_path})
+        while clean_path in sanitized:
+            clean_path = _with_suffix(clean_path)
+        sanitized[clean_path] = data
+        origin_by_clean[clean_path] = root_prefix + rel_path
+    user_manifest = _extract_manifest(sanitized)
+    system_id = (
+        system_id or str(user_manifest.get("id") or "") or slug(str(user_manifest.get("titulo") or ""))
+        or slug(Path(source_name).stem if source_name else "") or slug(common_root)
+    ).strip()
+    if not system_id:
+        raise InvalidImport("indica el identificador del sistema")
+    if not title:
+        candidate = str(user_manifest.get("titulo") or "")
+        title = candidate if candidate and not naming.title_issues(system_id, candidate) else _title_from_id(system_id)
+    if not family:
+        own_family = str(user_manifest.get("familia") or "")
+        family = own_family if own_family in naming.STANDARD["familias"] else "proceso"
+    description = description or str(user_manifest.get("descripcion") or "") or title
 
-    destino = catalogo.catalogo(raiz) / pid
-    if destino.exists():
-        raise FileExistsError(f"ya existe un sistema «{pid}» en tu catálogo: elige otro identificador")
-    catalogo.catalogo(raiz).mkdir(parents=True, exist_ok=True)
-    temporal = Path(tempfile.mkdtemp(prefix=OCULTA, dir=catalogo.catalogo(raiz)))
+    destination = catalog.catalog_dir(root) / system_id
+    if destination.exists():
+        raise FileExistsError(f"ya existe un sistema «{system_id}» en tu catálogo: elige otro identificador")
+    catalog.catalog_dir(root).mkdir(parents=True, exist_ok=True)
+    temp_dir = Path(tempfile.mkdtemp(prefix=HIDDEN_PREFIX, dir=catalog.catalog_dir(root)))
     try:
-        c = catalogo.crear(pid, titulo, descripcion, raiz=temporal, familia=familia,
-                           piezas=[] if modo == "adaptar" else None)
-        de_la_base = set(base.archivos_del_sistema(c))
-        m_base = base.leer_manifiesto(c)
-        escritos: dict[str, str] = {}
-        mapeados: list[dict] = []
-        conservados: list[dict] = []
-        fusionados: list[dict] = []
-        avisos: list[str] = []
-        for rel, datos in limpios.items():
-            if rel == base.MANIFIESTO:
+        folder = catalog.create_system(
+            system_id, title, description, root=temp_dir, family=family,
+            pieces=[] if mode == "adaptar" else None,
+        )
+        from_base = set(base.archivos_del_sistema(folder))
+        base_manifest = base.leer_manifiesto(folder)
+        written: dict[str, str] = {}
+        mapped: list[dict] = []
+        preserved: list[dict] = []
+        merged: list[dict] = []
+        warnings: list[str] = []
+        for rel_path, data in sanitized.items():
+            if rel_path == base.MANIFIESTO:
                 continue
-            dest, motivo = destino_de(rel)
-            if dest in escritos:
-                dest = _libre(dest, escritos, c)
-            ruta = c / dest
-            if dest in de_la_base and dest.startswith("config/") and dest.endswith(".json"):
+            dest, reason = target_path_for(rel_path)
+            if dest in written:
+                dest = _find_free_path(dest, written, folder)
+            target_path = folder / dest
+            if dest in from_base and dest.startswith("config/") and dest.endswith(".json"):
                 try:
-                    actual = json.loads(ruta.read_text(encoding="utf-8"))
-                    suyo = json.loads(datos.decode("utf-8"))
-                    if isinstance(actual, dict) and isinstance(suyo, dict):
-                        fusion = _fusionar(actual, suyo)
-                        if fusion == suyo:   # nada que añadir: se conservan sus bytes tal cual
-                            ruta.write_bytes(datos)
+                    current_json = json.loads(target_path.read_text(encoding="utf-8"))
+                    user_json = json.loads(data.decode("utf-8"))
+                    if isinstance(current_json, dict) and isinstance(user_json, dict):
+                        combined = _deep_merge(current_json, user_json)
+                        if combined == user_json:
+                            target_path.write_bytes(data)
                         else:
-                            ruta.write_text(json.dumps(fusion, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-                        de_la_base.discard(dest)
-                        escritos[dest] = rel
-                        fusionados.append({"de": rel, "a": dest, "motivo": "JSON fusionado con el de la base: tus valores mandan"})
+                            target_path.write_text(json.dumps(combined, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+                        from_base.discard(dest)
+                        written[dest] = rel_path
+                        merged.append({"de": rel_path, "a": dest, "motivo": "JSON fusionado con el de la base: tus valores mandan"})
                         continue
                 except (UnicodeDecodeError, ValueError):
                     pass
-            sustituye = dest in de_la_base
-            ruta.parent.mkdir(parents=True, exist_ok=True)
-            ruta.write_bytes(datos)
-            de_la_base.discard(dest)
-            escritos[dest] = rel
-            if sustituye:
-                motivo = (motivo + "; " if motivo else "") + "sustituye la versión de arranque de la base"
-            (mapeados if motivo or dest != rel else conservados).append({"de": rel, "a": dest, "motivo": motivo})
-        if base.MANIFIESTO in limpios:
-            if m_usuario:
-                m, av = fusionar_manifiesto(m_base, m_usuario, pid, titulo)
-                avisos += av
-                errores_m = base.validar_manifiesto(m)
-                if errores_m:
-                    original = _libre("config/sistema.importado.json", escritos, c)
-                    (c / original).parent.mkdir(parents=True, exist_ok=True)
-                    (c / original).write_bytes(limpios[base.MANIFIESTO])
-                    conservados.append({"de": base.MANIFIESTO, "a": original, "motivo": "no encaja en el formato del manifiesto: guardado tal cual"})
-                    avisos.append(f"sistema.uxyn.json no se pudo fusionar ({'; '.join(errores_m[:3])}): el original está en {original}")
+            replaces_base = dest in from_base
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            target_path.write_bytes(data)
+            from_base.discard(dest)
+            written[dest] = rel_path
+            if replaces_base:
+                reason = (reason + "; " if reason else "") + "sustituye la versión de arranque de la base"
+            (mapped if reason or dest != rel_path else preserved).append({"de": rel_path, "a": dest, "motivo": reason})
+        if base.MANIFIESTO in sanitized:
+            if user_manifest:
+                merged_manifest, merge_warnings = merge_manifest(base_manifest, user_manifest, system_id, title)
+                warnings += merge_warnings
+                manifest_errors = base.validar_manifiesto(merged_manifest)
+                if manifest_errors:
+                    fallback = _find_free_path("config/sistema.importado.json", written, folder)
+                    (folder / fallback).parent.mkdir(parents=True, exist_ok=True)
+                    (folder / fallback).write_bytes(sanitized[base.MANIFIESTO])
+                    preserved.append({"de": base.MANIFIESTO, "a": fallback, "motivo": "no encaja en el formato del manifiesto: guardado tal cual"})
+                    warnings.append(f"sistema.uxyn.json no se pudo fusionar ({'; '.join(manifest_errors[:3])}): el original está en {fallback}")
                 else:
-                    catalogo._escribir_manifiesto(c, m)
-                    fusionados.append({"de": base.MANIFIESTO, "a": base.MANIFIESTO, "motivo": "manifiesto fusionado con el de la base: tus valores mandan"})
+                    catalog._write_manifest(folder, merged_manifest)
+                    merged.append({"de": base.MANIFIESTO, "a": base.MANIFIESTO, "motivo": "manifiesto fusionado con el de la base: tus valores mandan"})
             else:
-                original = _libre("config/sistema.importado.json", escritos, c)
-                (c / original).parent.mkdir(parents=True, exist_ok=True)
-                (c / original).write_bytes(limpios[base.MANIFIESTO])
-                conservados.append({"de": base.MANIFIESTO, "a": original, "motivo": "no es un JSON válido: guardado tal cual"})
-            de_la_base.discard(base.MANIFIESTO)
-        if modo == "adaptar":
-            _solo_nucleo(c, escritos, de_la_base, m_usuario)
+                fallback = _find_free_path("config/sistema.importado.json", written, folder)
+                (folder / fallback).parent.mkdir(parents=True, exist_ok=True)
+                (folder / fallback).write_bytes(sanitized[base.MANIFIESTO])
+                preserved.append({"de": base.MANIFIESTO, "a": fallback, "motivo": "no es un JSON válido: guardado tal cual"})
+            from_base.discard(base.MANIFIESTO)
+        if mode == "adaptar":
+            _keep_core_only(folder, written, from_base, user_manifest)
         else:
-            _retirar_arranque(c, escritos, de_la_base)
-        _declarar_extensiones(c, escritos)
-        antes_bloques = {n: (c / n).read_bytes() for n in (base.ENTRADA, base.PERMISOS) if (c / n).is_file()}
+            _prune_redundant_starter(folder, written, from_base)
+        _declare_extensions(folder, written)
+        blocks_before = {name: (folder / name).read_bytes() for name in (base.ENTRADA, base.PERMISOS) if (folder / name).is_file()}
         try:
-            entrada.actualizar(c)
-        except (OSError, ValueError, KeyError) as e:
-            avisos.append(f"no se pudo regenerar el bloque de entrada: {e}")
-        regenerados = {n for n, b in antes_bloques.items() if (c / n).is_file() and (c / n).read_bytes() != b}
-        destino_de_origen = {origen_de[o]: d for d, o in escritos.items()}
-        if base.MANIFIESTO in limpios:
-            destino_de_origen[origen_de[base.MANIFIESTO]] = next(
-                (x["a"] for x in conservados if x["de"] == base.MANIFIESTO), base.MANIFIESTO)
-        nombres_fusionados = {x["a"] for x in fusionados}
-        informe = preservacion({origen_de[k]: v for k, v in limpios.items()}, destino_de_origen, c,
-                               nombres_fusionados, regenerados)
-        if informe["perdidos"]:
-            raise ImportacionInvalida(f"se perderían archivos: {', '.join(informe['perdidos'][:5])}")
-        binarios = sorted(d for d, o in escritos.items() if not _es_texto(limpios[o]))
-        if binarios:
-            avisos.append(f"{len(binarios)} archivo(s) binario(s) se guardan en tu equipo; el borrador web solo admite texto")
-        resumen = {
-            "id": pid, "titulo": titulo, "aplicado": False, "ruta": None,
-            "mapeados": mapeados, "fusionados": fusionados, "conservados": conservados,
-            "de_la_base": sorted(r for r in de_la_base if not r.startswith("scripts/uxyn/")),
-            "renombrados": renombrados, "ignorados": ignorados, "binarios": binarios,
-            "archivos": base.archivos_del_sistema(c), "errores": esp.validar_sistema(c), "avisos": avisos,
-            "total_importados": len(limpios), "modo": modo, "preservacion": informe,
+            entry.update_entry(folder)
+        except (OSError, ValueError, KeyError) as exc:
+            warnings.append(f"no se pudo regenerar el bloque de entrada: {exc}")
+        regenerated = {name for name, prev in blocks_before.items() if (folder / name).is_file() and (folder / name).read_bytes() != prev}
+        dest_by_origin = {origin_by_clean[orig]: dst for dst, orig in written.items()}
+        if base.MANIFIESTO in sanitized:
+            dest_by_origin[origin_by_clean[base.MANIFIESTO]] = next(
+                (item["a"] for item in preserved if item["de"] == base.MANIFIESTO), base.MANIFIESTO
+            )
+        merged_targets = {item["a"] for item in merged}
+        report = preservation_report(
+            {origin_by_clean[k]: v for k, v in sanitized.items()}, dest_by_origin, folder, merged_targets, regenerated
+        )
+        if report["perdidos"]:
+            raise InvalidImport(f"se perderían archivos: {', '.join(report['perdidos'][:5])}")
+        binaries = sorted(dst for dst, orig in written.items() if not _is_text(sanitized[orig]))
+        if binaries:
+            warnings.append(f"{len(binaries)} archivo(s) binario(s) se guardan en tu equipo; el borrador web solo admite texto")
+        summary = {
+            "id": system_id, "titulo": title, "aplicado": False, "ruta": None,
+            "mapeados": mapped, "fusionados": merged, "conservados": preserved,
+            "de_la_base": sorted(path for path in from_base if not path.startswith("scripts/uxyn/")),
+            "renombrados": renamed, "ignorados": ignored, "binarios": binaries,
+            "archivos": base.archivos_del_sistema(folder), "errores": spec.validate_system(folder), "avisos": warnings,
+            "total_importados": len(sanitized), "modo": mode, "preservacion": report,
         }
         try:
-            import implementado
-            resumen["implementado"] = implementado.evaluar(c)
-        except Exception as e:  # noqa: BLE001 - la evaluación nunca impide importar
-            avisos.append(f"no se pudo evaluar «implementado»: {e}")
-        if aplicar:
-            if destino.exists():
-                raise FileExistsError(f"ya existe {destino}")
-            c.rename(destino)
-            resumen.update(aplicado=True, ruta=str(destino))
-        return resumen
+            import implemented
+            summary["implementado"] = implemented.evaluar(folder)
+        except Exception as exc:  # noqa: BLE001 - evaluation must never block import
+            warnings.append(f"no se pudo evaluar «implementado»: {exc}")
+        if apply:
+            if destination.exists():
+                raise FileExistsError(f"ya existe {destination}")
+            folder.rename(destination)
+            summary.update(aplicado=True, ruta=str(destination))
+        return summary
     finally:
-        shutil.rmtree(temporal, ignore_errors=True)
+        shutil.rmtree(temp_dir, ignore_errors=True)
 
 
-def _borrar(c: Path, rel: str) -> None:
-    ruta = c / rel
-    if ruta.is_file():
-        ruta.unlink()
-        padre = ruta.parent
-        while padre != c and padre.is_dir() and not any(padre.iterdir()):
-            padre.rmdir()
-            padre = padre.parent
+def _delete_rel_path(folder: Path, rel_path: str) -> None:
+    target = folder / rel_path
+    if target.is_file():
+        target.unlink()
+        parent = target.parent
+        while parent != folder and parent.is_dir() and not any(parent.iterdir()):
+            parent.rmdir()
+            parent = parent.parent
 
 
-def _retirar_arranque(c: Path, escritos: dict[str, str], de_la_base: set[str]) -> None:
-    """Modo «crear»: si la persona ya trae fases, skills o ejemplos, el contenido de arranque de esa pieza
-    (con marcadores) sobra: se retira y el proceso queda con sus fases, en el orden de su manifiesto si lo trae."""
-    m = base.leer_manifiesto(c)
-    cambia = False
-    for pieza in ARRANQUE_REDUNDANTE:
-        if not any(d.startswith(pieza + "/") for d in escritos):
+def _prune_redundant_starter(folder: Path, written: dict[str, str], from_base: set[str]) -> None:
+    """Create mode: remove starter placeholders for pieces where the user already supplied content."""
+    manifest = base.leer_manifiesto(folder)
+    changed = False
+    for piece in REDUNDANT_STARTER_PIECES:
+        if not any(dst.startswith(piece + "/") for dst in written):
             continue
-        for rel in sorted(r for r in de_la_base if r.startswith(pieza + "/")):
-            _borrar(c, rel)
-            de_la_base.discard(rel)
-            cambia = True
-    if cambia and (c / "proceso").is_dir():
-        presentes = sorted(p.stem for p in (c / "proceso").glob("*.md") if p.name.lower() != "readme.md")
-        orden = [f for f in (m.get("proceso") or []) if f in presentes]
-        m["proceso"] = orden + [f for f in presentes if f not in orden]
-    if cambia:
-        catalogo._escribir_manifiesto(c, m)
+        for rel_path in sorted(path for path in from_base if path.startswith(piece + "/")):
+            _delete_rel_path(folder, rel_path)
+            from_base.discard(rel_path)
+            changed = True
+    if changed and (folder / "proceso").is_dir():
+        present = sorted(p.stem for p in (folder / "proceso").glob("*.md") if p.name.lower() != "readme.md")
+        ordered = [phase for phase in (manifest.get("proceso") or []) if phase in present]
+        manifest["proceso"] = ordered + [phase for phase in present if phase not in ordered]
+    if changed:
+        catalog._write_manifest(folder, manifest)
 
-from .importer import (  # noqa: E402
-    ARRANQUE_REDUNDANTE,
-    ImportacionInvalida,
-    MODOS,
-    detectar_modo,
-    destino_de,
-    fusionar_manifiesto,
+
+# 1.x compatibility aliases
+_sha = _sha256_bytes
+preservacion = preservation_report
+_borrar = _delete_rel_path
+_retirar_arranque = _prune_redundant_starter
+
+
+def importar(
+    archivos: dict[str, bytes],
+    pid: str = "",
+    titulo: str = "",
+    descripcion: str = "",
+    familia: str = "",
+    raiz: Path | None = None,
+    aplicar: bool = True,
+    nombre_origen: str = "",
+    modo: str = "auto",
+) -> dict:
+    return import_system(
+        archivos, system_id=pid, title=titulo, description=descripcion, family=familia,
+        root=raiz, apply=aplicar, source_name=nombre_origen, mode=modo,
+    )
+
+
+from .importer import (  # noqa: E402, F401
+    HIDDEN_PREFIX,
+    IMPORT_MODES,
+    InvalidImport,
+    JUNK_PATTERN,
+    MAX_FILES,
+    REDUNDANT_STARTER_PIECES,
+    _deep_merge,
+    _extract_manifest,
+    _strip_common_root,
+    _title_from_id,
+    _to_ascii_segment,
+    detect_mode,
+    merge_manifest,
     slug,
-    _ascii,
-    _fusionar,
-    _manifiesto_de,
-    _quitar_raiz_comun,
-    _titulo_de,
+    target_path_for,
 )
-from .importer_single import _declarar_extensiones, _es_texto, _libre, _solo_nucleo  # noqa: E402
+from .importer_single import (  # noqa: E402, F401
+    _declare_extensions,
+    _find_free_path,
+    _is_text,
+    _keep_core_only,
+    _with_suffix,
+)
 

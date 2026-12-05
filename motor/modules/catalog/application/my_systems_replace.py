@@ -1,164 +1,224 @@
-"""«Mis sistemas»: organizar y gestionar los sistemas que escribe la persona.
+"""My Systems: organize and manage governance systems authored locally.
 
-Una sola fuente para el Taller y Mis sistemas (`vista()`): la unión de los sistemas del catálogo local, los borradores
-web de la cuenta (aunque no estén en este equipo), los de la papelera y los archivados, cada uno con su estado
-(«local», «web», «papelera»), si está archivado y en qué proyectos está instalado. Las dos vistas enseñan los mismos ids.
-
-Organizar: carpetas (anidadas) y orden manual. Es solo una vista: se guarda en `.organizacion.json` dentro de la
-carpeta del catálogo y no mueve ni cambia las carpetas de los sistemas, así que la CLI, el Taller y una versión
-anterior del kit los siguen encontrando igual. Lo que falta en ese archivo se ve en la raíz y lo que ya no existe
-se olvida solo.
-
-Gestionar: eliminar (a la papelera de `<carpeta de uxyngraphar>/papelera/`, recuperable), restaurar, vaciar,
-duplicar y cambiar el nombre. Nada de esto toca el servidor: un borrador web o una versión publicada siguen allí.
+Single source for Workshop and My Systems (`vista()`): combines local catalog systems, remote web
+drafts, trash entries, and archived systems. Organization (nested folders and manual order) lives
+in `.organizacion.json` inside the catalog directory without moving system folders on disk.
+Management operations (trash, restore, empty, duplicate, rename) never mutate the remote server.
 """
 
 from __future__ import annotations
 
-import json
-import os
+import json  # noqa: F401
+import os  # noqa: F401
 import re
-import secrets
+import secrets  # noqa: F401
 import shutil
-import tempfile
-import time
+import tempfile  # noqa: F401
+import time  # noqa: F401
 from pathlib import Path
 
-import casa
-import catalogo
-import entrada
-import nomenclatura
+import catalog
+import entry
+import kit_home
+import naming
 
-base = catalogo.base
-ARCHIVO = ".organizacion.json"
-PAPELERA = "papelera"
-META = "papelera.json"
-MAX_NOMBRE = 40
-TEXTOS = {".md", ".json", ".py", ".txt", ".yml", ".yaml", ".toml", ".csv"}
-ENTRADA_VALIDA = re.compile(r"^\d{8}-\d{6}-[a-z]+(?:-[a-z]+)*(?:-\d+)?$")
+base = catalog.base
+ORG_FILE = ".organizacion.json"
+TRASH_DIR_NAME = "papelera"
+TRASH_META_FILE = "papelera.json"
+MAX_NAME_LENGTH = 40
+TEXT_EXTENSIONS = {".md", ".json", ".py", ".txt", ".yml", ".yaml", ".toml", ".csv"}
+VALID_TRASH_ENTRY = re.compile(r"^\d{8}-\d{6}-[a-z]+(?:-[a-z]+)*(?:-\d+)?$")
 
-def _reemplazar_textos(c: Path, cambios: list[tuple[str, str]]) -> None:
-    for f in sorted(c.rglob("*")):
-        rel = f.relative_to(c).as_posix()
-        if not f.is_file() or f.suffix.lower() not in TEXTOS or rel.startswith("scripts/uxyn/") or base.IGNORAR.search(rel):
+
+def _replace_texts(folder: Path, replacements: list[tuple[str, str]]) -> None:
+    for file_path in sorted(folder.rglob("*")):
+        rel_path = file_path.relative_to(folder).as_posix()
+        if (
+            not file_path.is_file()
+            or file_path.suffix.lower() not in TEXT_EXTENSIONS
+            or rel_path.startswith("scripts/uxyn/")
+            or base.IGNORAR.search(rel_path)
+        ):
             continue
         try:
-            texto = f.read_text(encoding="utf-8")
+            content = file_path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        nuevo = texto
-        for viejo, otro in cambios:
-            if viejo and viejo != otro:
-                nuevo = nuevo.replace(viejo, otro)
-        if nuevo != texto:
-            f.write_text(nuevo, encoding="utf-8")
+        updated = content
+        for old_text, new_text in replacements:
+            if old_text and old_text != new_text:
+                updated = updated.replace(old_text, new_text)
+        if updated != content:
+            file_path.write_text(updated, encoding="utf-8")
 
 
-def _errores_nombres(raiz: Path | None) -> dict[str, list[str]]:
-    return {pid: errores for pid, (errores, _) in nomenclatura.revisar_catalogo(catalogo._sistemas(raiz)).items()}  # noqa: SLF001
+def _naming_errors(root: Path | None) -> dict[str, list[str]]:
+    return {
+        system_id: errors
+        for system_id, (errors, _) in naming.revisar_catalogo(catalog._systems(root)).items()  # noqa: SLF001
+    }
 
 
-def _comprobar_nuevo(nuevo_id: str, titulo: str, raiz: Path | None, salvo: str | None = None) -> None:
-    errores = nomenclatura.problemas_id(nuevo_id) + nomenclatura.problemas_titulo(nuevo_id, titulo)
-    otros = [p for p in _ids(raiz) if p != salvo]
-    if nuevo_id in otros or (catalogo.catalogo(raiz) / nuevo_id).exists():
-        errores.append(f"ya hay un sistema «{nuevo_id}» en el catálogo")
-    errores += [f"id «{nuevo_id}»: choca con «{o}» (uno es prefijo del otro)" for o in otros
-                if o != nuevo_id and (o.startswith(nuevo_id + "-") or nuevo_id.startswith(o + "-"))]
-    if errores:
-        raise ValueError("; ".join(errores))
+def _validate_new_identity(
+    new_id: str,
+    title: str,
+    root: Path | None,
+    except_id: str | None = None,
+) -> None:
+    errors = naming.problemas_id(new_id) + naming.problemas_titulo(new_id, title)
+    others = [item for item in _ids(root) if item != except_id]
+    if new_id in others or (catalog.catalog_dir(root) / new_id).exists():
+        errors.append(f"ya hay un sistema «{new_id}» en el catálogo")
+    errors += [
+        f"id «{new_id}»: choca con «{other}» (uno es prefijo del otro)"
+        for other in others
+        if other != new_id and (other.startswith(new_id + "-") or new_id.startswith(other + "-"))
+    ]
+    if errors:
+        raise ValueError("; ".join(errors))
 
 
-def _copiar(origen: Path, nuevo_id: str, titulo: str, raiz: Path | None, conservar_frases: bool) -> dict:
-    """Copia el sistema de `origen` en el catálogo como `nuevo_id`: textos, manifiesto, prefijos y bloques al día.
-    Si deja errores de nombres nuevos en el catálogo (frases o prefijos repetidos), deshace la copia y lo explica."""
-    m = base.leer_manifiesto(origen)
-    viejo_id, viejo_titulo = m["id"], m.get("titulo", "")
-    antes = _errores_nombres(raiz)
-    destino = catalogo.catalogo(raiz) / nuevo_id
-    shutil.copytree(origen, destino, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", base.INTEGRIDAD))
+def _copy_system(
+    source_dir: Path,
+    new_id: str,
+    title: str,
+    root: Path | None,
+    keep_phrases: bool,
+) -> dict:
+    """Copy `source_dir` into the catalog as `new_id`, updating texts, manifest, prefixes, and blocks.
+    Rolls back the copy if it introduces new catalog naming conflicts."""
+    manifest = base.leer_manifiesto(source_dir)
+    old_id, old_title = manifest["id"], manifest.get("titulo", "")
+    errors_before = _naming_errors(root)
+    dest_dir = catalog.catalog_dir(root) / new_id
+    shutil.copytree(source_dir, dest_dir, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", base.INTEGRIDAD))
     try:
-        _reemplazar_textos(destino, [(viejo_titulo, titulo), (viejo_id, nuevo_id),
-                                     (viejo_id.replace("-", " "), nuevo_id.replace("-", " "))])
-        nm = base.leer_manifiesto(destino)
-        cambiadas = [f for f in nm.get("activacion") or [] if f not in (m.get("activacion") or [])]
-        conservadas = [f for f in nm.get("activacion") or [] if f in (m.get("activacion") or [])]
-        propias = [nuevo_id, nuevo_id.replace("-", " ")]
-        extra = cambiadas + (conservadas if conservar_frases else [])
-        nm["activacion"] = list(dict.fromkeys(propias + [f for f in extra if f not in propias]))
-        quitadas = [f for f in conservadas if f not in nm["activacion"]]
-        nm["id"], nm["titulo"] = nuevo_id, titulo
-        usados = {d.get("prefijo") for p, (_, mm) in catalogo._sistemas(raiz).items()  # noqa: SLF001
-                  if p not in (nuevo_id, viejo_id if conservar_frases else None) for d in mm.get("fichas", {}).values()}
-        if not conservar_frases:
-            for d in nm.get("fichas", {}).values():
-                d["prefijo"] = nomenclatura.proponer_prefijo(nuevo_id, usados)
-                usados.add(d["prefijo"])
-        catalogo._escribir_manifiesto(destino, nm)  # noqa: SLF001
-        entrada.actualizar(destino)
-        despues = _errores_nombres(raiz)
-        nuevos = [f"{p}: {e}" for p, es in despues.items() for e in es if p != nuevo_id and e not in antes.get(p, [])]
-        propios_antes = len(antes.get(viejo_id, []))
-        if len(despues.get(nuevo_id, [])) > propios_antes:
-            nuevos += [f"{nuevo_id}: {e}" for e in despues[nuevo_id]]
-        if nuevos:
-            raise ValueError("no se puede con ese nombre: " + "; ".join(nuevos))
+        _replace_texts(
+            dest_dir,
+            [(old_title, title), (old_id, new_id), (old_id.replace("-", " "), new_id.replace("-", " "))],
+        )
+        new_manifest = base.leer_manifiesto(dest_dir)
+        changed_phrases = [
+            phrase for phrase in new_manifest.get("activacion") or [] if phrase not in (manifest.get("activacion") or [])
+        ]
+        kept_phrases = [
+            phrase for phrase in new_manifest.get("activacion") or [] if phrase in (manifest.get("activacion") or [])
+        ]
+        own_phrases = [new_id, new_id.replace("-", " ")]
+        extra_phrases = changed_phrases + (kept_phrases if keep_phrases else [])
+        new_manifest["activacion"] = list(dict.fromkeys(own_phrases + [p for p in extra_phrases if p not in own_phrases]))
+        removed_phrases = [phrase for phrase in kept_phrases if phrase not in new_manifest["activacion"]]
+        new_manifest["id"], new_manifest["titulo"] = new_id, title
+        used_prefixes = {
+            card.get("prefijo")
+            for other_id, (_, other_manifest) in catalog._systems(root).items()  # noqa: SLF001
+            if other_id not in (new_id, old_id if keep_phrases else None)
+            for card in other_manifest.get("fichas", {}).values()
+        }
+        if not keep_phrases:
+            for card in new_manifest.get("fichas", {}).values():
+                card["prefijo"] = naming.proponer_prefijo(new_id, used_prefixes)
+                used_prefixes.add(card["prefijo"])
+        catalog._write_manifest(dest_dir, new_manifest)  # noqa: SLF001
+        entry.update_entry(dest_dir)
+        errors_after = _naming_errors(root)
+        introduced = [
+            f"{other_id}: {err}"
+            for other_id, errs in errors_after.items()
+            for err in errs
+            if other_id != new_id and err not in errors_before.get(other_id, [])
+        ]
+        own_before = len(errors_before.get(old_id, []))
+        if len(errors_after.get(new_id, [])) > own_before:
+            introduced += [f"{new_id}: {err}" for err in errors_after[new_id]]
+        if introduced:
+            raise ValueError("no se puede con ese nombre: " + "; ".join(introduced))
     except BaseException:
-        shutil.rmtree(destino, ignore_errors=True)
+        shutil.rmtree(dest_dir, ignore_errors=True)
         raise
-    return {"id": nuevo_id, "titulo": titulo, "frases_quitadas": quitadas,
-            "prefijos": {t: d["prefijo"] for t, d in nm.get("fichas", {}).items()}}
+    return {
+        "id": new_id,
+        "titulo": title,
+        "frases_quitadas": removed_phrases,
+        "prefijos": {card_type: card["prefijo"] for card_type, card in new_manifest.get("fichas", {}).items()},
+    }
+
+
+def duplicate_system(system_id: str, new_id: str, title: str, root: Path | None = None) -> dict:
+    """Copy a system under a new id and title (new card prefixes; colliding activation phrases removed)."""
+    source_dir = catalog.system_dir(system_id, root)
+    new_id, title = str(new_id).strip(), " ".join(str(title).split())
+    _validate_new_identity(new_id, title, root)
+    result = _copy_system(source_dir, new_id, title, root, keep_phrases=False)
+    org = leer(root)
+    folder_id = (org["sistemas"].get(system_id) or {}).get("carpeta")
+    order = org["orden"] + sorted(item for item in _ids(root) if item not in org["orden"])
+    next_id = order[order.index(system_id) + 1] if system_id in order and order.index(system_id) + 1 < len(order) else None
+    mover([new_id], folder_id, antes=next_id if next_id != new_id else None, raiz=root)
+    return result
+
+
+def rename_system(
+    system_id: str,
+    title: str,
+    new_id: str | None = None,
+    root: Path | None = None,
+) -> dict:
+    """Rename a system's title and optionally its id (moving the previous id safely to trash)."""
+    source_dir = catalog.system_dir(system_id, root)
+    title = " ".join(str(title).split())
+    new_id = str(new_id or system_id).strip()
+    manifest = base.leer_manifiesto(source_dir)
+    if new_id == system_id:
+        errors = naming.problemas_titulo(system_id, title)
+        if errors:
+            raise ValueError("; ".join(errors) + ". El título sigue al id: para otro nombre, cambia también el id")
+        _replace_texts(source_dir, [(manifest.get("titulo", ""), title)])
+        manifest = base.leer_manifiesto(source_dir)
+        manifest["titulo"] = title
+        catalog._write_manifest(source_dir, manifest)  # noqa: SLF001
+        entry.update_entry(source_dir)
+        return {"id": system_id, "titulo": title, "anterior": None}
+    _validate_new_identity(new_id, title, root, except_id=system_id)
+    org = leer(root)
+    folder_id = (org["sistemas"].get(system_id) or {}).get("carpeta")
+    next_id = next((item for item in org["orden"][org["orden"].index(system_id) + 1:]), None) if system_id in org["orden"] else None
+    (trashed,) = eliminar([system_id], root)
+    try:
+        result = _copy_system(carpeta_papelera() / trashed["entrada"] / system_id, new_id, title, root, keep_phrases=True)
+    except BaseException:
+        restaurar(trashed["entrada"], root)
+        raise
+    mover([new_id], folder_id, antes=next_id, raiz=root)
+    return {**result, "anterior": {"id": system_id, "entrada": trashed["entrada"]}}
+
+
+# 1.x compatibility aliases
+casa = kit_home
+catalogo = catalog
+entrada = entry
+nomenclatura = naming
+ARCHIVO = ORG_FILE
+PAPELERA = TRASH_DIR_NAME
+META = TRASH_META_FILE
+MAX_NOMBRE = MAX_NAME_LENGTH
+TEXTOS = TEXT_EXTENSIONS
+ENTRADA_VALIDA = VALID_TRASH_ENTRY
+_reemplazar_textos = _replace_texts
+_errores_nombres = _naming_errors
+_comprobar_nuevo = _validate_new_identity
+_copiar = _copy_system
 
 
 def duplicar(pid: str, nuevo_id: str, titulo: str, raiz: Path | None = None) -> dict:
-    """Copia el sistema con otro id y título (prefijos de fichas nuevos; las frases de activación propias que
-    chocarían con el original se quitan). La copia queda en la misma carpeta, justo detrás del original."""
-    origen = catalogo.carpeta(pid, raiz)
-    nuevo_id, titulo = str(nuevo_id).strip(), " ".join(str(titulo).split())
-    _comprobar_nuevo(nuevo_id, titulo, raiz)
-    r = _copiar(origen, nuevo_id, titulo, raiz, conservar_frases=False)
-    org = leer(raiz)
-    carpeta = (org["sistemas"].get(pid) or {}).get("carpeta")
-    orden = org["orden"] + sorted(p for p in _ids(raiz) if p not in org["orden"])
-    siguiente = orden[orden.index(pid) + 1] if pid in orden and orden.index(pid) + 1 < len(orden) else None
-    mover([nuevo_id], carpeta, antes=siguiente if siguiente != nuevo_id else None, raiz=raiz)
-    return r
+    return duplicate_system(pid, nuevo_id, titulo, root=raiz)
 
 
 def renombrar(pid: str, titulo: str, nuevo_id: str | None = None, raiz: Path | None = None) -> dict:
-    """Cambia el título y, si se da otro id, también el id.
+    return rename_system(pid, titulo, new_id=nuevo_id, root=raiz)
 
-    El título tiene que ser las palabras del id (NOMENCLATURA.md), así que con el mismo id solo cambian tildes y
-    mayúsculas. Cambiar el id es seguro de esta forma: se crea el sistema con el id nuevo (mismos prefijos y frases) y
-    el anterior va a la papelera, recuperable. Los proyectos que lo tienen instalado siguen con el id anterior hasta que
-    instales el nuevo, y un borrador web o una versión publicada no cambian de nombre."""
-    origen = catalogo.carpeta(pid, raiz)
-    titulo = " ".join(str(titulo).split())
-    nuevo_id = str(nuevo_id or pid).strip()
-    m = base.leer_manifiesto(origen)
-    if nuevo_id == pid:
-        errores = nomenclatura.problemas_titulo(pid, titulo)
-        if errores:
-            raise ValueError("; ".join(errores) + ". El título sigue al id: para otro nombre, cambia también el id")
-        _reemplazar_textos(origen, [(m.get("titulo", ""), titulo)])
-        m = base.leer_manifiesto(origen)
-        m["titulo"] = titulo
-        catalogo._escribir_manifiesto(origen, m)  # noqa: SLF001
-        entrada.actualizar(origen)
-        return {"id": pid, "titulo": titulo, "anterior": None}
-    _comprobar_nuevo(nuevo_id, titulo, raiz, salvo=pid)
-    org = leer(raiz)
-    carpeta = (org["sistemas"].get(pid) or {}).get("carpeta")
-    siguiente = next((p for p in org["orden"][org["orden"].index(pid) + 1:]), None) if pid in org["orden"] else None
-    (hecho,) = eliminar([pid], raiz)
-    try:
-        r = _copiar(carpeta_papelera() / hecho["entrada"] / pid, nuevo_id, titulo, raiz, conservar_frases=True)
-    except BaseException:
-        restaurar(hecho["entrada"], raiz)
-        raise
-    mover([nuevo_id], carpeta, antes=siguiente, raiz=raiz)
-    return {**r, "anterior": {"id": pid, "entrada": hecho["entrada"]}}
 
-from .my_systems import _guardar, _ids, leer  # noqa: E402
-from .my_systems_create import carpeta_papelera, eliminar, mover, restaurar  # noqa: E402
+from .my_systems import _guardar, _ids, leer  # noqa: E402, F401
+from .my_systems_create import carpeta_papelera, eliminar, mover, restaurar  # noqa: E402, F401
 

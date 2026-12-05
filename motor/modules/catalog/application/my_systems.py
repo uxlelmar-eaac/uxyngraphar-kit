@@ -1,228 +1,322 @@
-"""«Mis sistemas»: organizar y gestionar los sistemas que escribe la persona.
+"""My Systems: organize and manage locally authored governance systems.
 
-Una sola fuente para el Taller y Mis sistemas (`vista()`): la unión de los sistemas del catálogo local, los borradores
-web de la cuenta (aunque no estén en este equipo), los de la papelera y los archivados, cada uno con su estado
-(«local», «web», «papelera»), si está archivado y en qué proyectos está instalado. Las dos vistas enseñan los mismos ids.
-
-Organizar: carpetas (anidadas) y orden manual. Es solo una vista: se guarda en `.organizacion.json` dentro de la
-carpeta del catálogo y no mueve ni cambia las carpetas de los sistemas, así que la CLI, el Taller y una versión
-anterior del kit los siguen encontrando igual. Lo que falta en ese archivo se ve en la raíz y lo que ya no existe
-se olvida solo.
-
-Gestionar: eliminar (a la papelera de `<carpeta de uxyngraphar>/papelera/`, recuperable), restaurar, vaciar,
-duplicar y cambiar el nombre. Nada de esto toca el servidor: un borrador web o una versión publicada siguen allí.
+Single source for Workshop and My Systems (`view()`): combines local catalog systems, remembered
+web drafts, trash entries, and archived systems. Organization lives in `.organizacion.json` inside
+the catalog folder without moving system directories on disk.
 """
 from __future__ import annotations
+
 import json
 import os
 import re
-import secrets
-import shutil
+import secrets  # noqa: F401
+import shutil  # noqa: F401
 import tempfile
 import time
 from pathlib import Path
-import casa
-import catalogo
-import entrada
-import nomenclatura
-base = catalogo.base
-ARCHIVO = ".organizacion.json"
-PAPELERA = "papelera"
-META = "papelera.json"
-MAX_NOMBRE = 40
-TEXTOS = {".md", ".json", ".py", ".txt", ".yml", ".yaml", ".toml", ".csv"}
-ENTRADA_VALIDA = re.compile(r"^\d{8}-\d{6}-[a-z]+(?:-[a-z]+)*(?:-\d+)?$")
-def _archivo(raiz: Path | None) -> Path:
-    return catalogo.catalogo(raiz) / ARCHIVO
-def _vacia() -> dict:
+
+import catalog
+import entry
+import kit_home
+import naming
+
+base = catalog.base
+ORG_FILE = ".organizacion.json"
+TRASH_DIR_NAME = "papelera"
+TRASH_META_FILE = "papelera.json"
+MAX_NAME_LENGTH = 40
+TEXT_EXTENSIONS = {".md", ".json", ".py", ".txt", ".yml", ".yaml", ".toml", ".csv"}
+VALID_TRASH_ENTRY = re.compile(r"^\d{8}-\d{6}-[a-z]+(?:-[a-z]+)*(?:-\d+)?$")
+
+
+def _org_path(root: Path | None) -> Path:
+    return catalog.catalog_dir(root) / ORG_FILE
+
+
+def _empty_org() -> dict:
     return {"formato": 1, "carpetas": [], "sistemas": {}, "orden": []}
-def _escribir(raiz: Path | None, org: dict) -> None:
-    ruta = _archivo(raiz)
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".organizacion-", suffix=".tmp", dir=ruta.parent)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(org, f, ensure_ascii=False, indent=2)
-        f.write("\n")
-    os.replace(tmp, ruta)
-def _limpia(datos, ids: list[str]) -> dict:
-    """Organización sin carpetas repetidas ni ciclos y sin sistemas que ya no están en el catálogo."""
-    org = _vacia()
-    if not isinstance(datos, dict):
-        datos = {}
-    vistos: set[str] = set()
-    crudas = [c for c in datos.get("carpetas") or [] if isinstance(c, dict)]
-    for c in crudas:
-        cid, nombre = c.get("id"), " ".join(str(c.get("nombre") or "").split())[:MAX_NOMBRE]
-        if isinstance(cid, str) and cid not in vistos and nombre:
-            vistos.add(cid)
-            org["carpetas"].append({"id": cid, "nombre": nombre, "padre": c.get("padre") if isinstance(c.get("padre"), str) else None})
-    padres = {c["id"]: c["padre"] for c in org["carpetas"]}
-    for c in org["carpetas"]:
-        if c["padre"] not in padres:
-            c["padre"] = None
+
+
+def _write_org(root: Path | None, org: dict) -> None:
+    path = _org_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".organizacion-", suffix=".tmp", dir=path.parent)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        json.dump(org, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")
+    os.replace(tmp, path)
+
+
+def _sanitize_org(data, known_ids: list[str]) -> dict:
+    """Normalize organization data by removing duplicate/cyclic folders and unknown system ids."""
+    org = _empty_org()
+    if not isinstance(data, dict):
+        data = {}
+    seen: set[str] = set()
+    raw_folders = [folder for folder in data.get("carpetas") or [] if isinstance(folder, dict)]
+    for folder in raw_folders:
+        folder_id = folder.get("id")
+        name = " ".join(str(folder.get("nombre") or "").split())[:MAX_NAME_LENGTH]
+        if isinstance(folder_id, str) and folder_id not in seen and name:
+            seen.add(folder_id)
+            parent = folder.get("padre") if isinstance(folder.get("padre"), str) else None
+            org["carpetas"].append({"id": folder_id, "nombre": name, "padre": parent})
+    parents = {folder["id"]: folder["padre"] for folder in org["carpetas"]}
+    for folder in org["carpetas"]:
+        if folder["padre"] not in parents:
+            folder["padre"] = None
             continue
-        # un ciclo (a dentro de b dentro de a) se rompe subiendo la carpeta a la raíz
-        actual, recorridas = c["padre"], {c["id"]}
-        while actual is not None:
-            if actual in recorridas:
-                c["padre"] = None
+        # Break any parent cycle by promoting the folder back to root.
+        current, visited = folder["padre"], {folder["id"]}
+        while current is not None:
+            if current in visited:
+                folder["padre"] = None
                 break
-            recorridas.add(actual)
-            actual = padres.get(actual)
-        padres[c["id"]] = c["padre"]
-    existentes = set(ids)
-    for pid, s in (datos.get("sistemas") or {}).items():
-        if pid in existentes and isinstance(s, dict) and s.get("carpeta") in vistos:
-            org["sistemas"][pid] = {"carpeta": s["carpeta"]}
-    org["orden"] = [p for p in dict.fromkeys(datos.get("orden") or []) if isinstance(p, str) and p in existentes]
+            visited.add(current)
+            current = parents.get(current)
+        parents[folder["id"]] = folder["padre"]
+    existing = set(known_ids)
+    for system_id, meta in (data.get("sistemas") or {}).items():
+        if system_id in existing and isinstance(meta, dict) and meta.get("carpeta") in seen:
+            org["sistemas"][system_id] = {"carpeta": meta["carpeta"]}
+    org["orden"] = [item for item in dict.fromkeys(data.get("orden") or []) if isinstance(item, str) and item in existing]
     return org
-def _ids(raiz: Path | None) -> list[str]:
-    """Sistemas del catálogo local (los que existen en disco)."""
-    return list(catalogo._sistemas(raiz))  # noqa: SLF001
-def _ids_mios(raiz: Path | None) -> list[str]:
-    """Todo lo que «Mis sistemas» puede ordenar: catálogo local, borradores web recordados, papelera y archivados.
-    Sin red no se olvida la carpeta de un borrador web: se usa la última lista conocida."""
-    ids = dict.fromkeys(_ids(raiz))
-    for b in _borradores_recordados():
-        ids.setdefault(str(b.get("slug")), None)
-    for e in papelera(raiz):
-        ids.setdefault(str(e.get("id")), None)
-    for a in archivados():
-        ids.setdefault(a, None)
-    return [i for i in ids if i and ID_ARCHIVABLE.match(i)]
-def leer(raiz: Path | None = None) -> dict:
-    """La organización guardada y limpia (si había entradas viejas, se guarda ya sin ellas)."""
-    ruta = _archivo(raiz)
+
+
+def _local_ids(root: Path | None) -> list[str]:
+    """Return local catalog system ids present on disk."""
+    return list(catalog._systems(root))  # noqa: SLF001
+
+
+def _my_system_ids(root: Path | None) -> list[str]:
+    """All ids that My Systems can organize: local catalog, cached web drafts, trash, and archived."""
+    ids = dict.fromkeys(_local_ids(root))
+    for draft in _cached_web_drafts():
+        ids.setdefault(str(draft.get("slug")), None)
+    for item in papelera(root):
+        ids.setdefault(str(item.get("id")), None)
+    for archived_id in archivados():
+        ids.setdefault(archived_id, None)
+    return [item for item in ids if item and ARCHIVABLE_ID.match(item)]
+
+
+def read_org(root: Path | None = None) -> dict:
+    """Return cleaned saved organization (pruning stale entries on disk if needed)."""
+    path = _org_path(root)
     try:
-        datos = json.loads(ruta.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        datos = {}
-    org = _limpia(datos, _ids_mios(raiz))
-    if ruta.is_file() and datos != org:
-        _escribir(raiz, org)
+        data = {}
+    org = _sanitize_org(data, _my_system_ids(root))
+    if path.is_file() and data != org:
+        _write_org(root, org)
     return org
-def _guardar(raiz: Path | None, org: dict) -> dict:
-    org = _limpia(org, _ids_mios(raiz))
-    _escribir(raiz, org)
+
+
+def _save_org(root: Path | None, org: dict) -> dict:
+    org = _sanitize_org(org, _my_system_ids(root))
+    _write_org(root, org)
     return org
-BORRADORES_WEB = "borradores-web.json"
-def _borradores_recordados() -> list[dict]:
-    """La última lista de borradores web que se leyó con sesión (de este servidor)."""
-    import remoto
-    datos = casa.leer_json(BORRADORES_WEB, {})
-    filas = (datos.get(remoto.servidor() or "") or {}).get("borradores", []) if isinstance(datos, dict) else []
-    return [f for f in filas if isinstance(f, dict) and isinstance(f.get("slug"), str) and ID_ARCHIVABLE.match(f["slug"])]
-def borradores_web() -> tuple[list[dict], str]:
-    """(borradores, estado): «al_dia» si se leyeron ahora, «recordados» si el servidor no respondió y se usa la última
-    lista conocida, «sin_sesion» si no hay sesión (entonces no hay borradores que enseñar)."""
-    import creador
-    import remoto
+
+
+WEB_DRAFTS_FILE = "borradores-web.json"
+
+
+def _cached_web_drafts() -> list[dict]:
+    """Return the last web drafts list fetched for the active remote server."""
+    import remote
+    data = kit_home.leer_json(WEB_DRAFTS_FILE, {})
+    rows = (data.get(remote.servidor() or "") or {}).get("borradores", []) if isinstance(data, dict) else []
+    return [row for row in rows if isinstance(row, dict) and isinstance(row.get("slug"), str) and ARCHIVABLE_ID.match(row["slug"])]
+
+
+def web_drafts() -> tuple[list[dict], str]:
+    """Return `(drafts, status)` where status is `al_dia`, `recordados`, or `sin_sesion`."""
+    import creator
+    import remote
     try:
-        filas = creador.borradores()
+        rows = creator.borradores()
     except PermissionError:
         return [], "sin_sesion"
-    except (remoto.SinServidor, remoto.NoEncontrado, OSError, ValueError):
-        return _borradores_recordados(), "recordados"
-    limpias = [{"slug": f["slug"], "titulo": str(f.get("titulo") or f["slug"]),
-                "publicado": bool(f.get("version_publicada") or f.get("publicado"))}
-               for f in filas if isinstance(f, dict) and isinstance(f.get("slug"), str) and ID_ARCHIVABLE.match(f["slug"])]
-    datos = casa.leer_json(BORRADORES_WEB, {})
-    datos = datos if isinstance(datos, dict) else {}
-    datos[remoto.servidor() or ""] = {"cuando": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "borradores": limpias}
-    casa.escribir_json(BORRADORES_WEB, datos)
-    return limpias, "al_dia"
-def _instalados_por_sistema() -> dict[str, list[str]]:
-    """id → nombres de los proyectos registrados que lo tienen instalado (lectura ligera, sin comprobar integridad)."""
-    import generar
-    import proyectos
-    salida: dict[str, list[str]] = {}
-    for r in proyectos.listar():
-        carpeta = Path(r)
-        if not carpeta.is_dir():
+    except (remote.SinServidor, remote.NoEncontrado, OSError, ValueError):
+        return _cached_web_drafts(), "recordados"
+    cleaned = [
+        {
+            "slug": row["slug"],
+            "titulo": str(row.get("titulo") or row["slug"]),
+            "publicado": bool(row.get("version_publicada") or row.get("publicado")),
+        }
+        for row in rows
+        if isinstance(row, dict) and isinstance(row.get("slug"), str) and ARCHIVABLE_ID.match(row["slug"])
+    ]
+    data = kit_home.leer_json(WEB_DRAFTS_FILE, {})
+    data = data if isinstance(data, dict) else {}
+    data[remote.servidor() or ""] = {"cuando": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "borradores": cleaned}
+    kit_home.escribir_json(WEB_DRAFTS_FILE, data)
+    return cleaned, "al_dia"
+
+
+def _installed_by_system() -> dict[str, list[str]]:
+    """Map system id -> list of registered project names where it is installed (lightweight read)."""
+    import generate
+    import projects
+    result: dict[str, list[str]] = {}
+    for repo_path in projects.listar():
+        folder = Path(repo_path)
+        if not folder.is_dir():
             continue
         try:
-            for m in generar.instalados(carpeta):
-                salida.setdefault(str(m.get("id")), []).append(carpeta.name)
+            for manifest in generate.instalados(folder):
+                result.setdefault(str(manifest.get("id")), []).append(folder.name)
         except (OSError, ValueError):
             continue
-    return salida
-def _implementado(pid: str, raiz: Path | None) -> bool | None:
-    """¿Pasa la compuerta «implementado»? (None si no se pudo evaluar)."""
+    return result
+
+
+def _is_implemented(system_id: str, root: Path | None) -> bool | None:
+    """Return whether the system passes the `implementado` gate, or None if evaluation fails."""
     try:
-        import implementado
-        return bool(implementado.evaluar(catalogo.carpeta(pid, raiz))["implementado"])
-    except Exception:  # noqa: BLE001 - la insignia nunca rompe la lista
+        import implemented
+        return bool(implemented.evaluar(catalog.system_dir(system_id, root))["implementado"])
+    except Exception:  # noqa: BLE001 - badge must never break listing
         return None
-def vista(raiz: Path | None = None, con_web: bool = True) -> dict:
-    """Carpetas, orden y TODOS mis sistemas para el Taller y «Mis sistemas» (la misma lista en las dos vistas).
 
-    Cada sistema: id, título, «estado» (local: en el catálogo de este equipo; web: solo en la web; papelera: eliminado
-    en este equipo y recuperable), «web» (tiene borrador en la cuenta), «publicado», «archivado» (oculto en el Taller),
-    «instalado» (proyectos), su carpeta y, si está en la papelera, la «entrada» para restaurarlo."""
-    org = leer(raiz)
-    posicion = {pid: i for i, pid in enumerate(org["orden"])}
-    web, estado_web = borradores_web() if con_web else (_borradores_recordados(), "recordados")
-    por_web = {b["slug"]: b for b in web}
-    ocultos = set(archivados())
-    instalados = _instalados_por_sistema()
-    sistemas: list[dict] = []
 
-    def agregar(pid: str, estado: str, **datos) -> None:
-        b = por_web.get(pid)
-        sistemas.append({"id": pid, "titulo": datos.get("titulo") or (b or {}).get("titulo") or pid,
-                         "descripcion": datos.get("descripcion", ""), "familia": datos.get("familia", ""),
-                         "version": datos.get("version", ""), "errores": datos.get("errores", []),
-                         "avisos": datos.get("avisos", []), "estado": estado, "local": estado == "local",
-                         "web": b is not None, "publicado": bool(b and b.get("publicado")),
-                         "archivado": pid in ocultos, "instalado": instalados.get(pid, []),
-                         "entrada": datos.get("entrada"), "implementado": datos.get("implementado"),
-                         "carpeta": (org["sistemas"].get(pid) or {}).get("carpeta")})
+def view(root: Path | None = None, include_web: bool = True) -> dict:
+    """Return folders, order, and all systems for both Workshop and My Systems views."""
+    org = read_org(root)
+    positions = {system_id: idx for idx, system_id in enumerate(org["orden"])}
+    web_list, web_status = web_drafts() if include_web else (_cached_web_drafts(), "recordados")
+    by_web = {draft["slug"]: draft for draft in web_list}
+    hidden = set(archivados())
+    installed = _installed_by_system()
+    systems: list[dict] = []
 
-    vistos: set[str] = set()
-    for m in catalogo.listar(raiz):
-        vistos.add(m["id"])
-        agregar(m["id"], "local", titulo=m.get("titulo"), descripcion=m.get("descripcion", ""), familia=m.get("familia", ""),
-                version=m.get("version", ""), errores=m.get("errores", []), avisos=m.get("avisos", []),
-                implementado=_implementado(m["id"], raiz))
-    for e in papelera(raiz):   # lo más reciente primero: una entrada por id
-        if e["id"] not in vistos:
-            vistos.add(e["id"])
-            agregar(e["id"], "papelera", titulo=e.get("titulo"), familia=e.get("familia", ""), version=e.get("version", ""),
-                    entrada=e["entrada"])
-    for b in web:
-        if b["slug"] not in vistos:
-            vistos.add(b["slug"])
-            agregar(b["slug"], "web")
-    sistemas.sort(key=lambda x: (posicion.get(x["id"], len(posicion)), x["titulo"].lower()))
-    return {"carpetas": org["carpetas"], "orden": [x["id"] for x in sistemas], "sistemas": sistemas, "archivados": sorted(ocultos),
-            "catalogo": str(catalogo.catalogo(raiz)), "papelera": len(papelera(raiz)), "web": estado_web}
-def _carpeta(org: dict, cid) -> dict:
-    for c in org["carpetas"]:
-        if c["id"] == cid:
-            return c
+    def add_item(system_id: str, state: str, **fields) -> None:
+        draft = by_web.get(system_id)
+        systems.append({
+            "id": system_id,
+            "titulo": fields.get("titulo") or (draft or {}).get("titulo") or system_id,
+            "descripcion": fields.get("descripcion", ""),
+            "familia": fields.get("familia", ""),
+            "version": fields.get("version", ""),
+            "errores": fields.get("errores", []),
+            "avisos": fields.get("avisos", []),
+            "estado": state,
+            "local": state == "local",
+            "web": draft is not None,
+            "publicado": bool(draft and draft.get("publicado")),
+            "archivado": system_id in hidden,
+            "instalado": installed.get(system_id, []),
+            "entrada": fields.get("entrada"),
+            "implementado": fields.get("implementado"),
+            "carpeta": (org["sistemas"].get(system_id) or {}).get("carpeta"),
+        })
+
+    seen: set[str] = set()
+    for manifest in catalog.list_systems(root):
+        seen.add(manifest["id"])
+        add_item(
+            manifest["id"], "local",
+            titulo=manifest.get("titulo"), descripcion=manifest.get("descripcion", ""),
+            familia=manifest.get("familia", ""), version=manifest.get("version", ""),
+            errores=manifest.get("errores", []), avisos=manifest.get("avisos", []),
+            implementado=_is_implemented(manifest["id"], root),
+        )
+    for item in papelera(root):
+        if item["id"] not in seen:
+            seen.add(item["id"])
+            add_item(
+                item["id"], "papelera",
+                titulo=item.get("titulo"), familia=item.get("familia", ""),
+                version=item.get("version", ""), entrada=item["entrada"],
+            )
+    for draft in web_list:
+        if draft["slug"] not in seen:
+            seen.add(draft["slug"])
+            add_item(draft["slug"], "web")
+    systems.sort(key=lambda item: (positions.get(item["id"], len(positions)), item["titulo"].lower()))
+    return {
+        "carpetas": org["carpetas"], "orden": [item["id"] for item in systems], "sistemas": systems,
+        "archivados": sorted(hidden), "catalogo": str(catalog.catalog_dir(root)),
+        "papelera": len(papelera(root)), "web": web_status,
+    }
+
+
+def _find_folder(org: dict, folder_id) -> dict:
+    for folder in org["carpetas"]:
+        if folder["id"] == folder_id:
+            return folder
     raise FileNotFoundError("esa carpeta ya no existe; recarga la página")
-def _nombre(valor) -> str:
-    nombre = " ".join(str(valor or "").split())
-    if not nombre:
-        raise ValueError("falta el nombre de la carpeta")
-    if len(nombre) > MAX_NOMBRE:
-        raise ValueError(f"el nombre de la carpeta es demasiado largo (máximo {MAX_NOMBRE} caracteres)")
-    return nombre
-def _hermana_repetida(org: dict, nombre: str, padre, salvo=None) -> None:
-    if any(c["nombre"].lower() == nombre.lower() and c["padre"] == padre and c["id"] != salvo for c in org["carpetas"]):
-        raise FileExistsError(f"ya hay una carpeta «{nombre}» ahí")
-def _descendientes(org: dict, cid: str) -> set[str]:
-    salida, pendientes = set(), [cid]
-    while pendientes:
-        actual = pendientes.pop()
-        for c in org["carpetas"]:
-            if c["padre"] == actual and c["id"] not in salida:
-                salida.add(c["id"])
-                pendientes.append(c["id"])
-    return salida
-ARCHIVADOS = "archivados.json"
-ID_ARCHIVABLE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
-from .my_systems_create import crear_carpeta, renombrar_carpeta, mover_carpeta, contenido_carpeta, borrar_carpeta, mover, arbol, archivados, archivar, carpeta_papelera, instalado_en, avisos_eliminar, eliminar, _entrada, papelera, resolver_entrada, restaurar, vaciar  # noqa: E402
-from .my_systems_replace import _reemplazar_textos, _errores_nombres, _comprobar_nuevo, _copiar, duplicar, renombrar  # noqa: E402
+
+def _validate_folder_name(value) -> str:
+    name = " ".join(str(value or "").split())
+    if not name:
+        raise ValueError("falta el nombre de la carpeta")
+    if len(name) > MAX_NAME_LENGTH:
+        raise ValueError(f"el nombre de la carpeta es demasiado largo (máximo {MAX_NAME_LENGTH} caracteres)")
+    return name
+
+
+def _check_duplicate_sibling(org: dict, name: str, parent, except_id=None) -> None:
+    if any(f["nombre"].lower() == name.lower() and f["padre"] == parent and f["id"] != except_id for f in org["carpetas"]):
+        raise FileExistsError(f"ya hay una carpeta «{name}» ahí")
+
+
+def _descendant_ids(org: dict, folder_id: str) -> set[str]:
+    result, pending = set(), [folder_id]
+    while pending:
+        current = pending.pop()
+        for folder in org["carpetas"]:
+            if folder["padre"] == current and folder["id"] not in result:
+                result.add(folder["id"])
+                pending.append(folder["id"])
+    return result
+
+
+ARCHIVED_FILE = "archivados.json"
+ARCHIVABLE_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+# 1.x compatibility aliases
+casa = kit_home
+catalogo = catalog
+entrada = entry
+nomenclatura = naming
+ARCHIVO = ORG_FILE
+PAPELERA = TRASH_DIR_NAME
+META = TRASH_META_FILE
+MAX_NOMBRE = MAX_NAME_LENGTH
+TEXTOS = TEXT_EXTENSIONS
+ENTRADA_VALIDA = VALID_TRASH_ENTRY
+BORRADORES_WEB = WEB_DRAFTS_FILE
+ARCHIVADOS = ARCHIVED_FILE
+ID_ARCHIVABLE = ARCHIVABLE_ID
+_archivo = _org_path
+_vacia = _empty_org
+_escribir = _write_org
+_limpia = _sanitize_org
+_ids = _local_ids
+_ids_mios = _my_system_ids
+leer = read_org
+_guardar = _save_org
+_borradores_recordados = _cached_web_drafts
+borradores_web = web_drafts
+_instalados_por_sistema = _installed_by_system
+_implementado = _is_implemented
+_carpeta = _find_folder
+_nombre = _validate_folder_name
+_descendientes = _descendant_ids
+
+
+def _hermana_repetida(org: dict, nombre: str, padre, salvo=None) -> None:
+    _check_duplicate_sibling(org, nombre, padre, except_id=salvo)
+
+
+def vista(raiz: Path | None = None, con_web: bool = True) -> dict:
+    return view(root=raiz, include_web=con_web)
+
+
+from .my_systems_create import crear_carpeta, renombrar_carpeta, mover_carpeta, contenido_carpeta, borrar_carpeta, mover, arbol, archivados, archivar, carpeta_papelera, instalado_en, avisos_eliminar, eliminar, _entrada, papelera, resolver_entrada, restaurar, vaciar  # noqa: E402, F401
+from .my_systems_replace import _reemplazar_textos, _errores_nombres, _comprobar_nuevo, _copiar, duplicar, renombrar  # noqa: E402, F401
 

@@ -1,12 +1,4 @@
-"""Generador de sistemas del catálogo, para personas y para agentes de IA (método: GENERADOR.md y GUIA-PARA-AGENTES.md).
-
-Dos modos sobre la misma base que `catalogo.crear`:
-  - completo: `desde_spec` escribe el sistema entero a partir de una especificación JSON (`plantilla_spec` da una de
-    partida). Se genera en una carpeta oculta del catálogo y solo pasa al catálogo si valida sin errores.
-  - guiado: `catalogo.crear` deja el esqueleto con marcadores {{…}} y `pendientes` dice qué falta, dónde y qué hacer después.
-
-Todas las funciones devuelven datos (listas y diccionarios); la CLI y el panel deciden cómo mostrarlos.
-"""
+"""Catalog system generator rendering, disk emission, and pending-work reporting."""
 
 from __future__ import annotations
 
@@ -15,297 +7,314 @@ import shutil
 import tempfile
 from pathlib import Path
 
-import catalogo
-import entrada
-import especificacion as esp
-import nomenclatura
-import piezas
+import catalog
+import entry
+import naming
+import pieces
+import specification as spec_mod
 
-base = esp.base
-FORMATO_SPEC = 1
-OCULTA = ".generando-"
-TEXTOS_OBLIGATORIOS = ("id", "titulo", "descripcion", "familia", "resumen", "que_resuelve", "entradas", "salidas")
-GENERADAS = ("proceso", "skills", "plantillas", "ejemplos", "cambios")
-NUCLEO = base.NUCLEO
-LIMITES_POR_DEFECTO = {
-    "reglas": [f"Solo se escribe en `{base.CARPETA_TRABAJO}/<id>/` y en el código que el pedido pida."],
-    "detenerse": ["El pedido cae fuera del alcance del sistema o pide una acción de «Solo una persona» (permisos.uxyn.md)."],
-}
-PERMISOS_VACIOS = {"rutas": {"protegidas": [], "fuera_de_ia": []}, "acciones": {"agente": [], "solo_persona": []}}
-MEMORIAS_POR_DEFECTO = {
-    "recordar": ["Acuerdos con la persona sobre cómo aplicar este sistema en el proyecto que no están escritos en otra parte.",
-                 "Particularidades del proyecto que cambian la forma de trabajar del sistema (rutas, nombres, excepciones aceptadas)."],
-    "no_recordar": ["Lo que ya vive en fichas, en el código o en otro sistema: se enlaza, no se copia.",
-                    "Datos que caducan enseguida (estado de una tarea, ramas, fechas sueltas) y secretos o credenciales."],
-}
-SIN_MARCADORES = ("plantillas/",)   # las plantillas de fichas llevan {{id}}, {{status}}… a propósito
+base = spec_mod.base
 
-AYUDA = {
-    "formato": f"versión del formato de especificación (hoy {FORMATO_SPEC})",
-    "id": "2 a 5 palabras kebab-case; empieza por el objeto gobernado (NOMENCLATURA.md)",
-    "titulo": "las palabras del id, en orden, con tildes y mayúscula inicial",
-    "descripcion": "una frase (máx. 300 caracteres) para el catálogo",
-    "familia": " | ".join(nomenclatura.NORMA["familias"]),
-    "activacion": "frases extra para activarlo (el id y el id con espacios se añaden solos)",
-    "resumen": "una o dos frases: qué garantiza el sistema (abre sistema.uxyn.md)",
-    "que_resuelve": "el problema de fondo en lenguaje llano: qué sale mal sin el sistema",
-    "problemas": "[{id: síntoma en kebab-case, descripcion}] — idealmente 1 a 5",
-    "fuera_de_alcance": "[{tema, derivar_a: id de un sistema del catálogo o null}] — al menos uno",
-    "cuando_usarlo / cuando_no_usarlo": "listas de situaciones concretas",
-    "entradas / salidas": "qué necesita del proyecto o de la persona / qué deja",
-    "complementarios": "[{id, motivo}] sistemas del catálogo que se combinan con este",
-    "decide_la_persona": "lo que solo decide una persona (va al README)",
-    "limites": "{reglas: [reglas duras y comprobables], detenerse: [cuándo parar y preguntar]} → limites.uxyn.md (núcleo; si falta, texto genérico)",
-    "permisos": "{rutas: {protegidas, fuera_de_ia}, acciones: {agente, solo_persona}} → «permisos» del manifiesto y permisos.uxyn.md (núcleo)",
-    "proceso": "[{fase, titulo?, condicion?, objetivo, entradas?, pasos, criterio_salida, resuelve, skills?}] en orden",
-    "skills": "[{nombre, titulo?, descripcion, resuelve, cuando, pasos, resultado?}] una acción por skill",
-    "fichas": "{tipo: {prefijo?, inicial, estados: {status: carpeta} o status_validos, solo_humano?, espera_humano?, secciones?}}",
-    "ajustes": "valores por defecto que cada proyecto puede cambiar en su ajustes.json",
-    "ejemplos": "[{nombre, titulo, pedido, recorrido, resultado}] casos resueltos",
-    "memorias": "{recordar: [qué conviene memorizar del proyecto], no_recordar: [qué no]} → memorias.uxyn.md (núcleo; si falta, texto genérico)",
-    "piezas_extra": f"piezas que se añaden con marcadores para completar a mano: {', '.join(p for p in base.PIEZAS if p not in GENERADAS)}",
-}
 
-def _resuelve(donde: str, valores, ids: set[str]) -> list[str]:
-    if valores is None:
+def _check_resolves(location: str, values, problem_ids: set[str]) -> list[str]:
+    if values is None:
         return []
-    if not _textos(valores):
-        return [f"{donde}.resuelve: lista de ids de «problemas»"]
-    return [f"{donde}.resuelve: cita «{v}», que no está en «problemas»" for v in valores if v not in ids]
+    if not _is_str_list(values):
+        return [f"{location}.resuelve: lista de ids de «problemas»"]
+    return [f"{location}.resuelve: cita «{val}», que no está en «problemas»" for val in values if val not in problem_ids]
 
 
-def _prefijos_usados(sistemas: dict[str, tuple[Path, dict]]) -> dict[str, str]:
-    return {d.get("prefijo"): f"{pid}.{tipo}" for pid, (_, m) in sistemas.items() for tipo, d in m.get("fichas", {}).items()}
+def _used_prefixes(systems: dict[str, tuple[Path, dict]]) -> dict[str, str]:
+    return {
+        card.get("prefijo"): f"{system_id}.{card_type}"
+        for system_id, (_, manifest) in systems.items()
+        for card_type, card in manifest.get("fichas", {}).items()
+    }
 
 
-def _vinetas(items) -> str:
-    return "\n".join(f"- {x}" for x in items)
+def _bullets(items) -> str:
+    return "\n".join(f"- {item}" for item in items)
 
 
-def _numeradas(items) -> str:
-    return "\n".join(f"{i}. {x}" for i, x in enumerate(items, 1))
+def _numbered(items) -> str:
+    return "\n".join(f"{idx}. {item}" for idx, item in enumerate(items, 1))
 
 
-def _lista_fm(items) -> str:
+def _fm_list(items) -> str:
     return "[" + ", ".join(items or []) + "]"
 
 
-def _sistema_md(spec: dict) -> str:
-    fuera = [f"{f['tema']}: " + (f"`{f['derivar_a']}`" if f.get("derivar_a") else "no lo cubre el kit") + "."
-             for f in spec["fuera_de_alcance"]]
-    partes = [f"# {spec['titulo']}", spec["resumen"],
-              "## Qué resuelve", spec["que_resuelve"],
-              "## Problemas que cubre", _vinetas(f"`{p['id']}`: {p['descripcion']}" for p in spec["problemas"]),
-              "## Fuera de alcance", _vinetas(fuera),
-              "## Cuándo usarlo", _vinetas(spec["cuando_usarlo"])]
+def _render_system_md(spec: dict) -> str:
+    out_of_scope = [
+        f"{item['tema']}: " + (f"`{item['derivar_a']}`" if item.get("derivar_a") else "no lo cubre el kit") + "."
+        for item in spec["fuera_de_alcance"]
+    ]
+    parts = [
+        f"# {spec['titulo']}", spec["resumen"],
+        "## Qué resuelve", spec["que_resuelve"],
+        "## Problemas que cubre", _bullets(f"`{p['id']}`: {p['descripcion']}" for p in spec["problemas"]),
+        "## Fuera de alcance", _bullets(out_of_scope),
+        "## Cuándo usarlo", _bullets(spec["cuando_usarlo"]),
+    ]
     if spec.get("cuando_no_usarlo"):
-        partes += ["## Cuándo no usarlo", _vinetas(spec["cuando_no_usarlo"])]
-    partes += ["## Entradas y salidas", _vinetas([f"Entradas: {spec['entradas']}", f"Salidas: {spec['salidas']}"])]
+        parts += ["## Cuándo no usarlo", _bullets(spec["cuando_no_usarlo"])]
+    parts += ["## Entradas y salidas", _bullets([f"Entradas: {spec['entradas']}", f"Salidas: {spec['salidas']}"])]
     if spec.get("complementarios"):
-        partes += ["## Sistemas complementarios", _vinetas(f"`{c['id']}`: {c['motivo']}" for c in spec["complementarios"])]
-    return "\n\n".join(partes) + "\n"
+        parts += ["## Sistemas complementarios", _bullets(f"`{c['id']}`: {c['motivo']}" for c in spec["complementarios"])]
+    return "\n\n".join(parts) + "\n"
 
 
-def _memorias_md(spec: dict) -> str:
-    memorias = spec.get("memorias") or MEMORIAS_POR_DEFECTO
-    pid = spec["id"]
-    return (f"# Memorias\n\nLo que el agente y la persona acuerdan recordar de este proyecto al trabajar con {spec['titulo'].lower()}.\n\n"
-            f"Viven en `{base.CARPETA_TRABAJO}/{pid}/memorias/` y se gestionan con "
-            f"`python3 {base.CARPETA_SISTEMAS_DE_GOBERNANZA}/{pid}/scripts/uxyn/memorias.py`. El agente las lee al activar el "
-            "sistema, aplica las vigentes y propone nuevas (quedan «propuesta»); solo una persona las aprueba o archiva (`--humano`).\n\n"
-            f"## Qué recordar\n\n{_vinetas(memorias['recordar'])}\n\n## Qué no recordar\n\n{_vinetas(memorias['no_recordar'])}\n")
+def _render_memories_md(spec: dict) -> str:
+    memories = spec.get("memorias") or DEFAULT_MEMORIES
+    system_id = spec["id"]
+    return (
+        f"# Memorias\n\nLo que el agente y la persona acuerdan recordar de este proyecto al trabajar con {spec['titulo'].lower()}.\n\n"
+        f"Viven en `{base.CARPETA_TRABAJO}/{system_id}/memorias/` y se gestionan con "
+        f"`python3 {base.CARPETA_SISTEMAS_DE_GOBERNANZA}/{system_id}/scripts/uxyn/memorias.py`. El agente las lee al activar el "
+        "sistema, aplica las vigentes y propone nuevas (quedan «propuesta»); solo una persona las aprueba o archiva (`--humano`).\n\n"
+        f"## Qué recordar\n\n{_bullets(memories['recordar'])}\n\n## Qué no recordar\n\n{_bullets(memories['no_recordar'])}\n"
+    )
 
 
-def _readme(spec: dict) -> str:
-    texto = f"# {spec['titulo']}\n\n{entrada.INICIO}\n{entrada.FIN}\n"
+def _render_readme(spec: dict) -> str:
+    text = f"# {spec['titulo']}\n\n{entry.START_MARKER}\n{entry.END_MARKER}\n"
     if spec.get("decide_la_persona"):
-        texto += "\n## Lo que decide la persona\n\n" + _vinetas(spec["decide_la_persona"]) + "\n"
-    return texto
+        text += "\n## Lo que decide la persona\n\n" + _bullets(spec["decide_la_persona"]) + "\n"
+    return text
 
 
-def _limites_md(spec: dict) -> str:
-    limites = spec.get("limites") or LIMITES_POR_DEFECTO
-    reglas = [r.replace("<id>", spec["id"]) for r in limites["reglas"]]
-    return ("# Límites\n\nSe cumplen en todo el trabajo del sistema. Romper uno lo decide una persona.\n\n" + _numeradas(reglas)
-            + "\n\n## Cuándo detenerse y preguntar\n\n" + _vinetas(limites["detenerse"]) + "\n")
+def _render_limits_md(spec: dict) -> str:
+    limits = spec.get("limites") or DEFAULT_LIMITS
+    rules = [rule.replace("<id>", spec["id"]) for rule in limits["reglas"]]
+    return (
+        "# Límites\n\nSe cumplen en todo el trabajo del sistema. Romper uno lo decide una persona.\n\n"
+        + _numbered(rules) + "\n\n## Cuándo detenerse y preguntar\n\n" + _bullets(limits["detenerse"]) + "\n"
+    )
 
 
-def _permisos_md(spec: dict) -> str:
-    import uxyn_permisos as permisos
-    texto = (f"# Permisos\n\nQué hace el agente solo y qué decide una persona al trabajar con {spec['titulo'].lower()}. "
-             "El bloque siguiente se genera a partir de «permisos» en `sistema.uxyn.json`; lo demás es del autor.\n\n"
-             f"{permisos.INICIO}\n{permisos.FIN}\n")
+def _render_permissions_md(spec: dict) -> str:
+    import uxyn_permisos as permissions
+    text = (
+        f"# Permisos\n\nQué hace el agente solo y qué decide una persona al trabajar con {spec['titulo'].lower()}. "
+        "El bloque siguiente se genera a partir de «permisos» en `sistema.uxyn.json`; lo demás es del autor.\n\n"
+        f"{permissions.INICIO}\n{permissions.FIN}\n"
+    )
     if spec.get("decide_la_persona"):
-        texto += "\n## Por qué\n\n" + _vinetas(spec["decide_la_persona"]) + "\n"
-    return texto
+        text += "\n## Por qué\n\n" + _bullets(spec["decide_la_persona"]) + "\n"
+    return text
 
 
-def _fase_md(f: dict) -> str:
-    partes = [f"---\nfase: {f['fase']}\nresuelve: {_lista_fm(f.get('resuelve'))}\nskills: {_lista_fm(f.get('skills'))}\n---",
-              f"# Fase: {f.get('titulo') or f['fase'].replace('-', ' ')}"]
-    if _texto(f.get("condicion")):
-        partes.append(f["condicion"])
-    partes += ["## Objetivo", f["objetivo"]]
-    if f.get("entradas"):
-        partes += ["## Entradas", _vinetas(f["entradas"])]
-    partes += ["## Pasos", _numeradas(f["pasos"]), "## Criterio de salida", _vinetas(f["criterio_salida"])]
-    return "\n\n".join(partes) + "\n"
+def _render_phase_md(phase: dict) -> str:
+    parts = [
+        f"---\nfase: {phase['fase']}\nresuelve: {_fm_list(phase.get('resuelve'))}\nskills: {_fm_list(phase.get('skills'))}\n---",
+        f"# Fase: {phase.get('titulo') or phase['fase'].replace('-', ' ')}",
+    ]
+    if _is_nonempty_str(phase.get("condicion")):
+        parts.append(phase["condicion"])
+    parts += ["## Objetivo", phase["objetivo"]]
+    if phase.get("entradas"):
+        parts += ["## Entradas", _bullets(phase["entradas"])]
+    parts += ["## Pasos", _numbered(phase["pasos"]), "## Criterio de salida", _bullets(phase["criterio_salida"])]
+    return "\n\n".join(parts) + "\n"
 
 
-def _skill_md(s: dict) -> str:
-    partes = [f"---\nname: {s['nombre']}\ndescription: {s['descripcion']}\nresuelve: {_lista_fm(s.get('resuelve'))}\n---",
-              f"# {s.get('titulo') or s['nombre'].replace('-', ' ').capitalize()}",
-              "## Cuándo usarla", _vinetas(s["cuando"])]
-    if s.get("cuando_no"):
-        partes += ["## Cuándo no usarla", _vinetas(s["cuando_no"])]
-    if s.get("entradas"):
-        partes += ["## Entradas", _vinetas(s["entradas"])]
-    partes += ["## Pasos", _numeradas(s["pasos"])]
-    if s.get("validacion"):
-        partes += ["## Validación", _vinetas(s["validacion"])]
-    if s.get("resultado"):
-        partes += ["## Resultado", _vinetas(s["resultado"])]
-    return "\n\n".join(partes) + "\n"
+def _render_skill_md(skill: dict) -> str:
+    parts = [
+        f"---\nname: {skill['nombre']}\ndescription: {skill['descripcion']}\nresuelve: {_fm_list(skill.get('resuelve'))}\n---",
+        f"# {skill.get('titulo') or skill['nombre'].replace('-', ' ').capitalize()}",
+        "## Cuándo usarla", _bullets(skill["cuando"]),
+    ]
+    if skill.get("cuando_no"):
+        parts += ["## Cuándo no usarla", _bullets(skill["cuando_no"])]
+    if skill.get("entradas"):
+        parts += ["## Entradas", _bullets(skill["entradas"])]
+    parts += ["## Pasos", _numbered(skill["pasos"])]
+    if skill.get("validacion"):
+        parts += ["## Validación", _bullets(skill["validacion"])]
+    if skill.get("resultado"):
+        parts += ["## Resultado", _bullets(skill["resultado"])]
+    return "\n\n".join(parts) + "\n"
 
 
-def _ficha_md(d: dict) -> str:
-    semilla = (catalogo.SEMILLAS / "plantillas" / "plantillas" / "ficha.md").read_text(encoding="utf-8")
-    secciones = d.get("secciones") or []
-    if not secciones:
-        return semilla
-    return semilla.replace("…\n", "".join(f"## {s}\n\n…\n\n" for s in secciones).rstrip("\n") + "\n")
+def _render_card_md(card_spec: dict) -> str:
+    seed = (catalog.PIECE_SEEDS / "plantillas" / "plantillas" / "ficha.md").read_text(encoding="utf-8")
+    sections = card_spec.get("secciones") or []
+    if not sections:
+        return seed
+    return seed.replace("…\n", "".join(f"## {section}\n\n…\n\n" for section in sections).rstrip("\n") + "\n")
 
 
-def _ejemplo_md(e: dict) -> str:
-    return (f"# Caso: {e['titulo']}\n\n## Pedido\n\n{e['pedido']}\n\n## Recorrido\n\n{e['recorrido']}\n\n"
-            f"## Resultado\n\n{e['resultado']}\n")
+def _render_example_md(example: dict) -> str:
+    return (
+        f"# Caso: {example['titulo']}\n\n## Pedido\n\n{example['pedido']}\n\n## Recorrido\n\n{example['recorrido']}\n\n"
+        f"## Resultado\n\n{example['resultado']}\n"
+    )
 
 
-def _definicion_ficha(tipo: str, d: dict, prefijo: str, unico: bool) -> dict:
-    salida = {"carpeta": d.get("carpeta", "." if unico else tipo), "prefijo": prefijo, "plantilla": f"plantillas/{tipo}.md", "inicial": d.get("inicial")}
-    for clave in ("estados", "status_validos", "solo_humano", "espera_humano", "comandos", "variantes"):
-        if clave in d:
-            salida[clave] = d[clave]
-    return salida
+def _card_definition(card_type: str, card_spec: dict, prefix: str, single: bool) -> dict:
+    definition = {
+        "carpeta": card_spec.get("carpeta", "." if single else card_type),
+        "prefijo": prefix,
+        "plantilla": f"plantillas/{card_type}.md",
+        "inicial": card_spec.get("inicial"),
+    }
+    for key in ("estados", "status_validos", "solo_humano", "espera_humano", "comandos", "variantes"):
+        if key in card_spec:
+            definition[key] = card_spec[key]
+    return definition
 
 
-def _escribir(c: Path, spec: dict, usados: dict[str, str]) -> None:
-    pid = spec["id"]
-    escribir = lambda rel, texto: ((c / rel).parent.mkdir(parents=True, exist_ok=True), (c / rel).write_text(texto, encoding="utf-8"))  # noqa: E731
-    m = base.leer_manifiesto(c)
-    frases = [pid, pid.replace("-", " "), *(spec.get("activacion") or [])]
-    m["activacion"] = list(dict.fromkeys(frases))
-    m["descripcion"] = spec["descripcion"]
-    m["alcance"] = {"problemas": [{"id": p["id"], "descripcion": p["descripcion"]} for p in spec["problemas"]],
-                    "fuera_de_alcance": [{"tema": f["tema"], "derivar_a": f.get("derivar_a")} for f in spec["fuera_de_alcance"]]}
-    m["piezas"] = sorted({*piezas_de(spec), *(["pruebas"] if (c / "pruebas").is_dir() else [])}, key=list(base.PIEZAS).index)
+def _write_from_spec(folder: Path, spec: dict, used_prefixes: dict[str, str]) -> None:
+    system_id = spec["id"]
+
+    def write_rel(rel: str, text: str) -> None:
+        (folder / rel).parent.mkdir(parents=True, exist_ok=True)
+        (folder / rel).write_text(text, encoding="utf-8")
+
+    manifest = base.leer_manifiesto(folder)
+    phrases = [system_id, system_id.replace("-", " "), *(spec.get("activacion") or [])]
+    manifest["activacion"] = list(dict.fromkeys(phrases))
+    manifest["descripcion"] = spec["descripcion"]
+    manifest["alcance"] = {
+        "problemas": [{"id": p["id"], "descripcion": p["descripcion"]} for p in spec["problemas"]],
+        "fuera_de_alcance": [{"tema": f["tema"], "derivar_a": f.get("derivar_a")} for f in spec["fuera_de_alcance"]],
+    }
+    manifest["piezas"] = sorted({*pieces_for_spec(spec), *(["pruebas"] if (folder / "pruebas").is_dir() else [])}, key=list(base.PIEZAS).index)
     if spec.get("ajustes"):
-        m["ajustes"] = spec["ajustes"]
-    m["permisos"] = json.loads(json.dumps(spec.get("permisos") or PERMISOS_VACIOS))
-    escribir(base.LIMITES, _limites_md(spec))
-    escribir(base.PERMISOS, _permisos_md(spec))
+        manifest["ajustes"] = spec["ajustes"]
+    manifest["permisos"] = json.loads(json.dumps(spec.get("permisos") or EMPTY_PERMISSIONS))
+    write_rel(base.LIMITES, _render_limits_md(spec))
+    write_rel(base.PERMISOS, _render_permissions_md(spec))
     if spec.get("proceso"):
-        m["proceso"] = [f["fase"] for f in spec["proceso"]]
-        for f in spec["proceso"]:
-            escribir(f"proceso/{f['fase']}.md", _fase_md(f))
-    for s in spec.get("skills") or []:
-        escribir(f"skills/{s['nombre']}/SKILL.md", _skill_md(s))
+        manifest["proceso"] = [phase["fase"] for phase in spec["proceso"]]
+        for phase in spec["proceso"]:
+            write_rel(f"proceso/{phase['fase']}.md", _render_phase_md(phase))
+    for skill in spec.get("skills") or []:
+        write_rel(f"skills/{skill['nombre']}/SKILL.md", _render_skill_md(skill))
     if spec.get("fichas"):
-        libres = dict(usados)
-        m["fichas"] = {}
-        for tipo, d in spec["fichas"].items():
-            prefijo = d.get("prefijo") or nomenclatura.proponer_prefijo(pid if len(spec["fichas"]) == 1 else f"{tipo}-{pid}", set(libres))
-            libres[prefijo] = f"{pid}.{tipo}"
-            m["fichas"][tipo] = _definicion_ficha(tipo, d, prefijo, len(spec["fichas"]) == 1)
-            escribir(f"plantillas/{tipo}.md", _ficha_md(d))
-    for e in spec.get("ejemplos") or []:
-        escribir(f"ejemplos/{e['nombre']}.md", _ejemplo_md(e))
-    escribir("CHANGELOG.md", f"# Cambios\n\n## {m['version']}\n\n- Primera versión, generada desde una especificación.\n")
-    escribir(base.DESCRIPCION, _sistema_md(spec))
-    escribir(base.MEMORIAS, _memorias_md(spec))
-    escribir(base.ENTRADA, _readme(spec))
-    (c / base.MANIFIESTO).write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    entrada.actualizar(c)
+        available = dict(used_prefixes)
+        manifest["fichas"] = {}
+        for card_type, card_spec in spec["fichas"].items():
+            prefix = card_spec.get("prefijo") or naming.suggest_prefix(
+                system_id if len(spec["fichas"]) == 1 else f"{card_type}-{system_id}", set(available)
+            )
+            available[prefix] = f"{system_id}.{card_type}"
+            manifest["fichas"][card_type] = _card_definition(card_type, card_spec, prefix, len(spec["fichas"]) == 1)
+            write_rel(f"plantillas/{card_type}.md", _render_card_md(card_spec))
+    for example in spec.get("ejemplos") or []:
+        write_rel(f"ejemplos/{example['nombre']}.md", _render_example_md(example))
+    write_rel("CHANGELOG.md", f"# Cambios\n\n## {manifest['version']}\n\n- Primera versión, generada desde una especificación.\n")
+    write_rel(base.DESCRIPCION, _render_system_md(spec))
+    write_rel(base.MEMORIAS, _render_memories_md(spec))
+    write_rel(base.ENTRADA, _render_readme(spec))
+    (folder / base.MANIFIESTO).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    entry.update_entry(folder)
 
 
-def _errores_finales(c: Path, raiz: Path | None) -> list[str]:
-    sistemas = catalogo._sistemas(raiz)
-    sistemas[c.name] = (c, base.leer_manifiesto(c))
-    nombres = nomenclatura.revisar_catalogo(sistemas)[c.name][0]
-    return esp.validar_sistema(c) + [f"nomenclatura: {e}" for e in nombres]
+def _final_errors(folder: Path, root: Path | None) -> list[str]:
+    systems = catalog._systems(root)
+    systems[folder.name] = (folder, base.leer_manifiesto(folder))
+    naming_errors = naming.check_catalog(systems)[folder.name][0]
+    return spec_mod.validate_system(folder) + [f"nomenclatura: {err}" for err in naming_errors]
+
+
+def generate_from_spec(spec: dict, apply: bool = False, root: Path | None = None) -> dict:
+    """Generate a full system from `spec`; writes into the catalog only when `apply=True` and valid."""
+    validation = validate_spec(spec, root)
+    system_id = spec.get("id") if isinstance(spec, dict) else None
+    result = {"id": system_id, "ruta": None, "aplicado": False, "archivos": [], **validation}
+    if validation["errores"]:
+        return result
+    destination = catalog.catalog_dir(root) / system_id
+    catalog.catalog_dir(root).mkdir(parents=True, exist_ok=True)
+    temp_dir = Path(tempfile.mkdtemp(prefix=HIDDEN_PREFIX, dir=catalog.catalog_dir(root)))
+    try:
+        extra = [p for p in pieces_for_spec(spec) if p not in GENERATED_PIECES and p != "pruebas"] + ["pruebas", "cambios"]
+        folder = catalog.create_system(system_id, spec["titulo"], spec["descripcion"], root=temp_dir, family=spec["familia"], pieces=extra)
+        _write_from_spec(folder, spec, _used_prefixes(catalog._systems(root)))
+        result["errores"] = _final_errors(folder, root)
+        result["avisos"] = validation["avisos"] + spec_mod.system_warnings(folder)
+        result["archivos"] = base.archivos_del_sistema(folder)
+        if apply and not result["errores"]:
+            if destination.exists():
+                raise FileExistsError(f"ya existe {destination}")
+            folder.rename(destination)
+            result.update(ruta=str(destination), aplicado=True)
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+    return result
+
+
+def list_placeholders(folder: Path) -> list[dict]:
+    """Return remaining `{{...}}` placeholders with file path and line number (excluding card templates)."""
+    found = []
+    for rel_path in sorted(base.archivos_del_sistema(folder), key=lambda r: (r not in CORE_FILES, r != base.DESCRIPCION, r)):
+        if not rel_path.endswith((".md", ".json")) or rel_path.startswith(NO_PLACEHOLDER_PREFIXES):
+            continue
+        for line_no, line in enumerate((folder / rel_path).read_text(encoding="utf-8").splitlines(), 1):
+            for marker in pieces.MARCADOR.findall(line):
+                found.append({"archivo": rel_path, "linea": line_no, "marcador": marker, "texto": line.strip()})
+    return found
+
+
+def pending_work(system_id: str, root: Path | None = None) -> dict:
+    """Return prioritized remaining work and the concrete next action for a catalog system."""
+    folder = catalog.system_dir(system_id, root)
+    manifest = base.leer_manifiesto(folder)
+    errors = _final_errors(folder, root)
+    markers = list_placeholders(folder)
+    comp = pieces.completitud(folder, manifest)
+    warnings = [w for w in spec_mod.system_warnings(folder) if "marcadores sin rellenar" not in w]
+    real_errors = [e for e in errors if "marcadores sin rellenar" not in e]
+    in_core = [item for item in markers if item["archivo"] in CORE_FILES]
+    if in_core:
+        first = in_core[0]
+        next_step = f"Rellena {first['marcador']} en {first['archivo']}:{first['linea']} (el núcleo no valida con marcadores)"
+    elif real_errors:
+        next_step = f"Corrige: {real_errors[0]}"
+    elif markers:
+        first = markers[0]
+        next_step = f"Rellena {first['marcador']} en {first['archivo']}:{first['linea']}"
+    elif comp["faltan_recomendadas"]:
+        piece = comp["faltan_recomendadas"][0]
+        next_step = f"Valora la pieza recomendada «{piece}»: uxyngraphar pieza {system_id} agregar {piece}"
+    elif warnings:
+        next_step = f"Revisa el aviso: {warnings[0]}"
+    else:
+        next_step = (
+            f"Listo: anota el cambio en CHANGELOG.md, sube la versión si procede (uxyngraphar version {system_id} …) "
+            "y ejecuta las pruebas del sistema"
+        )
+    return {
+        "id": system_id, "listo": not errors and not markers, "errores": errors, "marcadores": markers,
+        "faltan_recomendadas": comp["faltan_recomendadas"], "avisos": warnings, "siguiente": next_step,
+    }
+
+
+# 1.x compatibility aliases
+_resuelve, _prefijos_usados = _check_resolves, _used_prefixes
+_vinetas, _numeradas, _lista_fm = _bullets, _numbered, _fm_list
+_sistema_md, _memorias_md, _readme = _render_system_md, _render_memories_md, _render_readme
+_limites_md, _permisos_md, _fase_md, _skill_md = _render_limits_md, _render_permissions_md, _render_phase_md, _render_skill_md
+_ficha_md, _ejemplo_md, _definicion_ficha = _render_card_md, _render_example_md, _card_definition
+_escribir, _errores_finales, marcadores, pendientes = _write_from_spec, _final_errors, list_placeholders, pending_work
 
 
 def desde_spec(spec: dict, aplicar: bool = False, raiz: Path | None = None) -> dict:
-    """Genera el sistema completo. Sin `aplicar` solo simula; con `aplicar` lo deja en el catálogo si valida sin errores.
-
-    Devuelve {"id", "ruta", "aplicado", "archivos", "errores", "avisos"}. Nunca deja un sistema a medias en el catálogo.
-    """
-    r = validar_spec(spec, raiz)
-    pid = spec.get("id") if isinstance(spec, dict) else None
-    salida = {"id": pid, "ruta": None, "aplicado": False, "archivos": [], **r}
-    if r["errores"]:
-        return salida
-    destino = catalogo.catalogo(raiz) / pid
-    catalogo.catalogo(raiz).mkdir(parents=True, exist_ok=True)
-    temporal = Path(tempfile.mkdtemp(prefix=OCULTA, dir=catalogo.catalogo(raiz)))
-    try:
-        extra = [p for p in piezas_de(spec) if p not in GENERADAS and p != "pruebas"] + ["pruebas", "cambios"]   # pruebas de serie (M-07)
-        c = catalogo.crear(pid, spec["titulo"], spec["descripcion"], raiz=temporal, familia=spec["familia"], piezas=extra)
-        _escribir(c, spec, _prefijos_usados(catalogo._sistemas(raiz)))
-        salida["errores"] = _errores_finales(c, raiz)
-        salida["avisos"] = r["avisos"] + esp.avisos_sistema(c)
-        salida["archivos"] = base.archivos_del_sistema(c)
-        if aplicar and not salida["errores"]:
-            if destino.exists():
-                raise FileExistsError(f"ya existe {destino}")
-            c.rename(destino)
-            salida.update(ruta=str(destino), aplicado=True)
-    finally:
-        shutil.rmtree(temporal, ignore_errors=True)
-    return salida
+    return generate_from_spec(spec, apply=aplicar, root=raiz)
 
 
-def marcadores(c: Path) -> list[dict]:
-    """Marcadores {{…}} por rellenar, con archivo y línea (las plantillas de fichas los llevan a propósito)."""
-    salida = []
-    # El orden del sistema de archivos cambia entre Windows y Linux; «siguiente» debe ser el mismo en todos.
-    for rel in sorted(base.archivos_del_sistema(c), key=lambda r: (r not in NUCLEO, r != base.DESCRIPCION, r)):
-        if not rel.endswith((".md", ".json")) or rel.startswith(SIN_MARCADORES):
-            continue
-        for n, linea in enumerate((c / rel).read_text(encoding="utf-8").splitlines(), 1):
-            for marca in piezas.MARCADOR.findall(linea):
-                salida.append({"archivo": rel, "linea": n, "marcador": marca, "texto": linea.strip()})
-    return salida
-
-
-def pendientes(pid: str, raiz: Path | None = None) -> dict:
-    """Lo que le falta a un sistema del catálogo, por prioridad, y la siguiente acción concreta («siguiente»)."""
-    c = catalogo.carpeta(pid, raiz)
-    m = base.leer_manifiesto(c)
-    errores = _errores_finales(c, raiz)
-    marcas = marcadores(c)
-    completitud = piezas.completitud(c, m)
-    avisos = [a for a in esp.avisos_sistema(c) if "marcadores sin rellenar" not in a]
-    reales = [e for e in errores if "marcadores sin rellenar" not in e]
-    en_nucleo = [x for x in marcas if x["archivo"] in NUCLEO]
-    if en_nucleo:
-        x = en_nucleo[0]
-        siguiente = f"Rellena {x['marcador']} en {x['archivo']}:{x['linea']} (el núcleo no valida con marcadores)"
-    elif reales:
-        siguiente = f"Corrige: {reales[0]}"
-    elif marcas:
-        x = marcas[0]
-        siguiente = f"Rellena {x['marcador']} en {x['archivo']}:{x['linea']}"
-    elif completitud["faltan_recomendadas"]:
-        p = completitud["faltan_recomendadas"][0]
-        siguiente = f"Valora la pieza recomendada «{p}»: uxyngraphar pieza {pid} agregar {p}"
-    elif avisos:
-        siguiente = f"Revisa el aviso: {avisos[0]}"
-    else:
-        siguiente = (f"Listo: anota el cambio en CHANGELOG.md, sube la versión si procede (uxyngraphar version {pid} …) "
-                     f"y ejecuta las pruebas del sistema")
-    return {"id": pid, "listo": not errores and not marcas, "errores": errores, "marcadores": marcas,
-            "faltan_recomendadas": completitud["faltan_recomendadas"], "avisos": avisos, "siguiente": siguiente}
-
-from .generator import piezas_de, validar_spec, _texto, _textos  # noqa: E402
+from .generator import (  # noqa: E402, F401
+    CORE_FILES,
+    DEFAULT_LIMITS,
+    DEFAULT_MEMORIES,
+    EMPTY_PERMISSIONS,
+    GENERATED_PIECES,
+    HIDDEN_PREFIX,
+    NO_PLACEHOLDER_PREFIXES,
+    _is_nonempty_str,
+    _is_str_list,
+    pieces_for_spec,
+    validate_spec,
+)
 

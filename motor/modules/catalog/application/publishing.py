@@ -1,4 +1,4 @@
-"""Publicar un sistema del catálogo local al servidor (CLI y panel del kit)."""
+"""Publish a governance system from the local catalog to the remote server (CLI and panel)."""
 
 from __future__ import annotations
 
@@ -6,91 +6,120 @@ import json
 import tempfile
 from pathlib import Path
 
-import artefacto
-import catalogo
-import especificacion as esp
-import remoto
+import artifact
+import catalog
+import remote
+import specification as spec
 
-base = esp.base
-
-
-def _manifiesto(pid: str, raiz: Path | None = None) -> tuple[Path, dict]:
-    c = catalogo.carpeta(pid, raiz)
-    return c, base.leer_manifiesto(c)
+base = spec.base
 
 
-def editor_actual(pid: str, raiz: Path | None = None) -> str:
-    _, m = _manifiesto(pid, raiz)
-    return m.get("editor") or artefacto.EDITOR_POR_DEFECTO
+def _load_manifest(system_id: str, root: Path | None = None) -> tuple[Path, dict]:
+    folder = catalog.carpeta(system_id, root)
+    return folder, base.leer_manifiesto(folder)
 
 
-def fijar_editor(pid: str, editor: str, raiz: Path | None = None) -> str:
-    """Escribe `editor` en sistema.uxyn.json. Devuelve el valor anterior (o el por defecto)."""
-    editor = (editor or "").strip().lstrip("@")
-    if not editor or not base.ID_VALIDO.match(editor):
-        raise ValueError(f"editor inválido «{editor}»")
-    c, m = _manifiesto(pid, raiz)
-    anterior = m.get("editor") or artefacto.EDITOR_POR_DEFECTO
-    if anterior == editor:
-        return anterior
-    m["editor"] = editor
-    (c / base.MANIFIESTO).write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return anterior
+def current_publisher(system_id: str, root: Path | None = None) -> str:
+    _, manifest = _load_manifest(system_id, root)
+    return manifest.get("editor") or artifact.EDITOR_POR_DEFECTO
 
 
-def _exigir_sin_errores(pid: str, raiz: Path | None = None) -> dict:
-    fila = next((m for m in catalogo.listar(raiz) if m["id"] == pid), None)
-    if fila is None:
-        raise FileNotFoundError(f"el catálogo no tiene el sistema «{pid}»")
-    if fila.get("errores"):
-        raise ValueError("el sistema tiene errores:\n" + "\n".join(fila["errores"]))
-    return fila
+def set_publisher(system_id: str, publisher: str, root: Path | None = None) -> str:
+    """Write `editor` into `sistema.uxyn.json` and return the previous value (or default)."""
+    publisher = (publisher or "").strip().lstrip("@")
+    if not publisher or not base.ID_VALIDO.match(publisher):
+        raise ValueError(f"editor inválido «{publisher}»")
+    folder, manifest = _load_manifest(system_id, root)
+    previous = manifest.get("editor") or artifact.EDITOR_POR_DEFECTO
+    if previous == publisher:
+        return previous
+    manifest["editor"] = publisher
+    (folder / base.MANIFIESTO).write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return previous
 
 
-def usuario_sesion() -> str | None:
-    """Slug del @usuario de la sesión del kit, o None si no hay sesión usable."""
-    datos = remoto.sesion()
-    usuario = (datos.get("usuario") or "").strip().lstrip("@")
-    if usuario:
-        return usuario
-    if not remoto.token():
+def _require_no_errors(system_id: str, root: Path | None = None) -> dict:
+    row = next((item for item in catalog.listar(root) if item["id"] == system_id), None)
+    if row is None:
+        raise FileNotFoundError(f"el catálogo no tiene el sistema «{system_id}»")
+    if row.get("errores"):
+        raise ValueError("el sistema tiene errores:\n" + "\n".join(row["errores"]))
+    return row
+
+
+def session_user() -> str | None:
+    """Return the signed-in `@user` slug for the kit session, or None if unavailable."""
+    data = remote.sesion()
+    user = (data.get("usuario") or "").strip().lstrip("@")
+    if user:
+        return user
+    if not remote.token():
         return None
     try:
-        yo = remoto.quien_soy()
-    except (PermissionError, remoto.SinServidor):
+        profile = remote.quien_soy()
+    except (PermissionError, remote.SinServidor):
         return None
-    return (yo.get("usuario") or "").strip().lstrip("@") or None
+    return (profile.get("usuario") or "").strip().lstrip("@") or None
 
 
-def publicar_local(pid: str, *, simular: bool = False, alinear_editor: bool = False,
-                   raiz: Path | None = None) -> dict:
-    """Empaqueta el sistema y, si no simula, lo publica en el Mercado.
+def publish_local(
+    system_id: str,
+    *,
+    dry_run: bool = False,
+    align_publisher: bool = False,
+    root: Path | None = None,
+) -> dict:
+    """Package the system and, unless `dry_run` is True, publish it to the marketplace.
 
-    Si `alinear_editor`, escribe en sistema.uxyn.json el @usuario de la sesión antes de empaquetar.
+    When `align_publisher` is True, updates `editor` in `sistema.uxyn.json` with the active
+    session `@user` before packaging.
     """
-    _exigir_sin_errores(pid, raiz)
-    editor = editor_actual(pid, raiz)
-    alineado = False
-    if alinear_editor:
-        usuario = usuario_sesion()
-        if not usuario:
+    _require_no_errors(system_id, root)
+    publisher = current_publisher(system_id, root)
+    aligned = False
+    if align_publisher:
+        user = session_user()
+        if not user:
             raise PermissionError("sin sesión: inicia sesión en Herramienta")
-        if editor != usuario:
-            fijar_editor(pid, usuario, raiz)
-            editor = usuario
-            alineado = True
-            _exigir_sin_errores(pid, raiz)
+        if publisher != user:
+            set_publisher(system_id, user, root)
+            publisher = user
+            aligned = True
+            _require_no_errors(system_id, root)
 
-    with tempfile.TemporaryDirectory(prefix="uxy-publicar-") as tmp:
-        z = artefacto.empaquetar(pid, Path(tmp), raiz)
-        tamano = z.stat().st_size
-        sha = artefacto.sha256_de(z)
-        _, m = artefacto.leer(z)
-        version = m.get("version") or ""
-        if simular:
-            return {"simulado": True, "id": pid, "version": version, "editor": editor,
-                    "tamano": tamano, "sha256": sha, "alineado": alineado}
-        r = remoto.publicar(z)
-        return {**r, "id": r.get("id", pid), "editor": r.get("editor", editor),
-                "version": r.get("version", version), "alineado": alineado,
-                "tamano": tamano, "sha256": sha}
+    with tempfile.TemporaryDirectory(prefix="uxy-publish-") as tmp:
+        archive = artifact.empaquetar(system_id, Path(tmp), root)
+        size = archive.stat().st_size
+        sha = artifact.sha256_de(archive)
+        _, manifest = artifact.leer(archive)
+        version = manifest.get("version") or ""
+        if dry_run:
+            return {
+                "simulado": True, "id": system_id, "version": version, "editor": publisher,
+                "tamano": size, "sha256": sha, "alineado": aligned,
+            }
+        result = remote.publicar(archive)
+        return {
+            **result, "id": result.get("id", system_id), "editor": result.get("editor", publisher),
+            "version": result.get("version", version), "alineado": aligned,
+            "tamano": size, "sha256": sha,
+        }
+
+
+# 1.x compatibility aliases
+esp = spec
+editor_actual = current_publisher
+fijar_editor = set_publisher
+usuario_sesion = session_user
+
+
+def publicar_local(
+    pid: str,
+    *,
+    simular: bool = False,
+    alinear_editor: bool = False,
+    raiz: Path | None = None,
+) -> dict:
+    return publish_local(pid, dry_run=simular, align_publisher=alinear_editor, root=raiz)

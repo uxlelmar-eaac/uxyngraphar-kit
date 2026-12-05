@@ -1,20 +1,20 @@
-"""Validación transversal de piezas, núcleo y completitud del manifiesto."""
+"""Cross-cutting validation of standard pieces, core files, and manifest completeness."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-import especificacion as esp
+import specification as spec
 
-base = esp.base
-MARCADOR = re.compile(r"\{\{[^}]*\}\}")
-REGLA_NUMERADA = re.compile(r"^\d+\. \S", re.M)
-SECCIONES_SISTEMA = ("Qué resuelve", "Problemas que cubre", "Fuera de alcance", "Cuándo usarlo", "Entradas y salidas")
-SECCIONES_MEMORIAS = ("Qué recordar", "Qué no recordar")
-SECCIONES_LIMITES = ("Cuándo detenerse y preguntar",)
-# Piezas que conviene tener según la familia (solo avisos).
-RECOMENDADAS = {
+base = spec.base
+PLACEHOLDER_PATTERN = re.compile(r"\{\{[^}]*\}\}")
+NUMBERED_RULE_PATTERN = re.compile(r"^\d+\. \S", re.M)
+SYSTEM_SECTIONS = ("Qué resuelve", "Problemas que cubre", "Fuera de alcance", "Cuándo usarlo", "Entradas y salidas")
+MEMORIES_SECTIONS = ("Qué recordar", "Qué no recordar")
+LIMITS_SECTIONS = ("Cuándo detenerse y preguntar",)
+# Recommended pieces per family (warnings only).
+RECOMMENDED_PIECES = {
     "arquitectura": ("proceso", "componentes", "ejemplos"),
     "codigo": ("herramientas", "ejemplos"),
     "seguridad": ("proceso", "herramientas"),
@@ -23,164 +23,207 @@ RECOMENDADAS = {
     "producto": ("proceso", "referencia"),
     "plataforma": ("proceso",),
 }
-COMUNES = ("cambios",)
-MAX_PROBLEMAS = 5
-AVISO_SIN_DECLARAR = "carpeta propia sin declarar en «extensiones»"
+COMMON_PIECES = ("cambios",)
+MAX_PROBLEMS = 5
+UNDECLARED_WARNING = "carpeta propia sin declarar en «extensiones»"
 
 
-def secciones(texto: str) -> set[str]:
-    return {linea[3:].strip() for linea in texto.splitlines() if linea.startswith("## ")}
+def heading_sections(text: str) -> set[str]:
+    return {line[3:].strip() for line in text.splitlines() if line.startswith("## ")}
 
 
-def leer(ruta: Path) -> str:
-    return ruta.read_text(encoding="utf-8")
+def read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
 
 
-def _faltan_secciones(rel: str, texto: str, requeridas: tuple[str, ...]) -> list[str]:
-    presentes = secciones(texto)
-    return [f"{rel}: falta la sección «## {s}»" for s in requeridas if s not in presentes]
+def _missing_sections(rel_path: str, text: str, required: tuple[str, ...]) -> list[str]:
+    present = heading_sections(text)
+    return [f"{rel_path}: falta la sección «## {section}»" for section in required if section not in present]
 
 
-def _titulo(rel: str, texto: str, esperado: str | None = None) -> list[str]:
-    primera = texto.lstrip().split("\n", 1)[0]
-    if not primera.startswith("# "):
-        return [f"{rel}: la primera línea es «# {esperado or '<título>'}»"]
-    if esperado and primera[2:].strip() != esperado:
-        return [f"{rel}: la primera línea es «# {esperado}»"]
+def _check_title(rel_path: str, text: str, expected: str | None = None) -> list[str]:
+    first_line = text.lstrip().split("\n", 1)[0]
+    if not first_line.startswith("# "):
+        return [f"{rel_path}: la primera línea es «# {expected or '<título>'}»"]
+    if expected and first_line[2:].strip() != expected:
+        return [f"{rel_path}: la primera línea es «# {expected}»"]
     return []
 
 
-def _marcadores(rel: str, texto: str) -> list[str]:
-    return [f"{rel}: marcadores sin rellenar ({', '.join(sorted(set(MARCADOR.findall(texto)))[:3])})"] if MARCADOR.search(texto) else []
+def _check_placeholders(rel_path: str, text: str) -> list[str]:
+    if not PLACEHOLDER_PATTERN.search(text):
+        return []
+    found = ", ".join(sorted(set(PLACEHOLDER_PATTERN.findall(text)))[:3])
+    return [f"{rel_path}: marcadores sin rellenar ({found})"]
 
 
-def skills_declaradas(carpeta: Path) -> dict[str, dict]:
-    salida = {}
-    raiz = carpeta / base.PIEZAS["skills"]
-    if raiz.is_dir():
-        for d in sorted(raiz.iterdir()):
-            if d.is_dir() and (d / "SKILL.md").is_file():
-                salida[d.name] = base.leer_frontmatter(leer(d / "SKILL.md"))[0]
-    return salida
+def declared_skills(folder: Path) -> dict[str, dict]:
+    result = {}
+    skills_root = folder / base.PIEZAS["skills"]
+    if skills_root.is_dir():
+        for entry_dir in sorted(skills_root.iterdir()):
+            if entry_dir.is_dir() and (entry_dir / "SKILL.md").is_file():
+                result[entry_dir.name] = base.leer_frontmatter(read_text(entry_dir / "SKILL.md"))[0]
+    return result
 
 
-def validar(carpeta: Path, m: dict) -> tuple[list[str], list[str]]:
-    """Errores y avisos de todas las piezas declaradas, de la estructura de primer nivel y de la especialización."""
-    from . import pieces as piezas
+def validate_pieces(folder: Path, manifest: dict) -> tuple[list[str], list[str]]:
+    """Return `(errors, warnings)` for declared pieces, top-level structure, and specialization."""
+    from . import pieces as pieces_mod
 
-    carpeta = Path(carpeta)
-    errores, avisos = [], []
-    declaradas = [p for p in m.get("piezas") or [] if p in base.PIEZAS]
-    extensiones = base.extensiones_declaradas(m)
-    if base.extensiones_en_lista(m.get("extensiones")):
-        avisos.append(f"extensiones: es una lista; debe ser un objeto {{\"carpeta\": \"para qué sirve\"}}, p. ej. "
-                      f"{base.ejemplo_extensiones(m.get('extensiones'))}. «uxyngraphar indice-sistema {m.get('id')}» la convierte "
-                      "sola; tus carpetas no se tocan")
-    for pieza in declaradas:
-        if not (carpeta / base.PIEZAS[pieza]).exists():
-            errores.append(f"pieza «{pieza}»: declarada pero falta {base.PIEZAS[pieza]}")
+    folder = Path(folder)
+    errors: list[str] = []
+    warnings: list[str] = []
+    declared = [piece for piece in manifest.get("piezas") or [] if piece in base.PIEZAS]
+    extensions = base.extensiones_declaradas(manifest)
+    if base.extensiones_en_lista(manifest.get("extensiones")):
+        warnings.append(
+            f"extensiones: es una lista; debe ser un objeto {{\"carpeta\": \"para qué sirve\"}}, p. ej. "
+            f"{base.ejemplo_extensiones(manifest.get('extensiones'))}. «uxyngraphar indice-sistema {manifest.get('id')}» "
+            "la convierte sola; tus carpetas no se tocan"
+        )
+    for piece in declared:
+        if not (folder / base.PIEZAS[piece]).exists():
+            errors.append(f"pieza «{piece}»: declarada pero falta {base.PIEZAS[piece]}")
             continue
-        e, a = piezas.VALIDADORES[pieza](carpeta, m)
-        errores += e
-        avisos += a
-    for pieza, ruta in base.PIEZAS.items():
-        if pieza not in declaradas and (carpeta / ruta).exists():
-            errores.append(f"{ruta}: existe pero «{pieza}» no está en «piezas»")
-    for ruta in extensiones:
-        if not (carpeta / ruta.strip("/")).exists():
-            errores.append(f"extensiones.{ruta}: declarada pero no existe")
-    for nombre in sin_declarar(carpeta, m):
-        avisos.append(f"{nombre}: {AVISO_SIN_DECLARAR}; se declara sola al regenerar el índice («uxyngraphar indice-sistema "
-                      f"{m.get('id')}») o añade a «extensiones» \"{nombre}\": \"para qué sirve\". Tu carpeta no se toca; "
-                      "al publicar tiene que estar declarada")
-    avisos += especializacion(carpeta, m, declaradas)
-    return errores, avisos
+        piece_errors, piece_warnings = pieces_mod.VALIDADORES[piece](folder, manifest)
+        errors += piece_errors
+        warnings += piece_warnings
+    for piece, rel_path in base.PIEZAS.items():
+        if piece not in declared and (folder / rel_path).exists():
+            errors.append(f"{rel_path}: existe pero «{piece}» no está en «piezas»")
+    for rel_path in extensions:
+        if not (folder / rel_path.strip("/")).exists():
+            errors.append(f"extensiones.{rel_path}: declarada pero no existe")
+    for name in undeclared_entries(folder, manifest):
+        warnings.append(
+            f"{name}: {UNDECLARED_WARNING}; se declara sola al regenerar el índice («uxyngraphar indice-sistema "
+            f"{manifest.get('id')}») o añade a «extensiones» \"{name}\": \"para qué sirve\". Tu carpeta no se toca; "
+            "al publicar tiene que estar declarada"
+        )
+    warnings += check_specialization(folder, manifest, declared)
+    return errors, warnings
 
 
-def sin_declarar(carpeta: Path, m: dict) -> list[str]:
-    """Entradas de primer nivel que no son núcleo, pieza estándar ni extensión declarada (las propias de la persona)."""
-    permitidos = base.RESERVADOS | {k.strip("/") for k in base.extensiones_declaradas(m)}
-    return [p.name for p in sorted(Path(carpeta).iterdir())
-            if p.name not in permitidos and not base.IGNORAR.search(p.name) and not p.name.startswith(".")]
+def undeclared_entries(folder: Path, manifest: dict) -> list[str]:
+    """Top-level entries that are neither core, standard piece, nor declared extension."""
+    allowed = base.RESERVADOS | {key.strip("/") for key in base.extensiones_declaradas(manifest)}
+    return [
+        item.name
+        for item in sorted(Path(folder).iterdir())
+        if item.name not in allowed and not base.IGNORAR.search(item.name) and not item.name.startswith(".")
+    ]
 
 
-def especializacion(carpeta: Path, m: dict, declaradas: list[str]) -> list[str]:
-    avisos = []
-    problemas = base.ids_problemas(m)
-    if len(problemas) > MAX_PROBLEMAS:
-        avisos.append(f"alcance: {len(problemas)} problemas (más de {MAX_PROBLEMAS}); posible sistema generalista, valora dividirlo")
-    cubiertos = set()
-    if "skills" in declaradas:
-        for fm in skills_declaradas(carpeta).values():
-            cubiertos |= set(fm.get("resuelve") or [])
-    if "proceso" in declaradas:
-        for fase in m.get("proceso") or []:
-            ruta = carpeta / "proceso" / f"{fase}.md"
-            if ruta.is_file():
-                cubiertos |= set(base.leer_frontmatter(leer(ruta))[0].get("resuelve") or [])
-    if "skills" in declaradas or "proceso" in declaradas:
-        for p in sorted(problemas - cubiertos):
-            avisos.append(f"alcance: el problema «{p}» no lo cubre ninguna fase ni skill")
-    faltan = [p for p in (*RECOMENDADAS.get(m.get("familia"), ()), *COMUNES) if p not in declaradas]
-    if faltan:
-        avisos.append(f"completitud: piezas recomendadas para «{m.get('familia')}» que faltan: {', '.join(faltan)}")
-    return avisos
+def check_specialization(folder: Path, manifest: dict, declared: list[str]) -> list[str]:
+    warnings: list[str] = []
+    problems = base.ids_problemas(manifest)
+    if len(problems) > MAX_PROBLEMS:
+        warnings.append(
+            f"alcance: {len(problems)} problemas (más de {MAX_PROBLEMS}); posible sistema generalista, valora dividirlo"
+        )
+    covered: set[str] = set()
+    if "skills" in declared:
+        for frontmatter in declared_skills(folder).values():
+            covered |= set(frontmatter.get("resuelve") or [])
+    if "proceso" in declared:
+        for phase in manifest.get("proceso") or []:
+            phase_path = folder / "proceso" / f"{phase}.md"
+            if phase_path.is_file():
+                covered |= set(base.leer_frontmatter(read_text(phase_path))[0].get("resuelve") or [])
+    if "skills" in declared or "proceso" in declared:
+        for problem in sorted(problems - covered):
+            warnings.append(f"alcance: el problema «{problem}» no lo cubre ninguna fase ni skill")
+    missing = [piece for piece in (*RECOMMENDED_PIECES.get(manifest.get("familia"), ()), *COMMON_PIECES) if piece not in declared]
+    if missing:
+        warnings.append(f"completitud: piezas recomendadas para «{manifest.get('familia')}» que faltan: {', '.join(missing)}")
+    return warnings
 
 
-def completitud(carpeta: Path, m: dict) -> dict:
-    """Resumen para `validar --completitud`: piezas presentes, recomendadas que faltan y extensiones."""
-    declaradas = [p for p in m.get("piezas") or [] if p in base.PIEZAS]
-    recomendadas = [*RECOMENDADAS.get(m.get("familia"), ()), *COMUNES]
-    return {"piezas": declaradas, "faltan_recomendadas": [p for p in recomendadas if p not in declaradas],
-            "otras_disponibles": [p for p in base.PIEZAS if p not in declaradas and p not in recomendadas],
-            "extensiones": sorted(k.strip("/") for k in base.extensiones_declaradas(m)), "problemas": sorted(base.ids_problemas(m))}
+def completeness_summary(folder: Path, manifest: dict) -> dict:
+    """Summary for `validate --completeness`: present pieces, missing recommended pieces, and extensions."""
+    declared = [piece for piece in manifest.get("piezas") or [] if piece in base.PIEZAS]
+    recommended = [*RECOMMENDED_PIECES.get(manifest.get("familia"), ()), *COMMON_PIECES]
+    return {
+        "piezas": declared,
+        "faltan_recomendadas": [piece for piece in recommended if piece not in declared],
+        "otras_disponibles": [piece for piece in base.PIEZAS if piece not in declared and piece not in recommended],
+        "extensiones": sorted(key.strip("/") for key in base.extensiones_declaradas(manifest)),
+        "problemas": sorted(base.ids_problemas(manifest)),
+    }
 
 
-def limites_y_permisos(carpeta: Path, m: dict) -> list[str]:
-    """Errores de limites.uxyn.md (reglas numeradas y «Cuándo detenerse y preguntar») y permisos.uxyn.md (bloque al día y
-    scripts de «permisos.acciones» que existen)."""
-    import uxyn_permisos as permisos
-    errores = []
-    ruta = carpeta / base.LIMITES
-    if ruta.is_file():
-        texto = leer(ruta)
-        errores += _titulo(base.LIMITES, texto, "Límites")
-        if not REGLA_NUMERADA.search(texto):
-            errores.append(f"{base.LIMITES}: al menos una regla numerada («1. …»)")
-        errores += _faltan_secciones(base.LIMITES, texto, SECCIONES_LIMITES)
-        errores += _marcadores(base.LIMITES, texto)
-    ruta = carpeta / base.PERMISOS
-    if ruta.is_file():
-        texto = leer(ruta)
-        errores += _titulo(base.PERMISOS, texto, "Permisos")
-        errores += _marcadores(base.PERMISOS, texto)
-        if not permisos.al_dia(carpeta):
-            errores.append(f"{base.PERMISOS}: el bloque de permisos no corresponde al manifiesto; "
-                           f"ejecuta «uxyngraphar indice-sistema {m['id']}»")
-    errores += [f"permisos.acciones: no existe {s}" for s in permisos.scripts_que_faltan(carpeta, m, esp.COMUN)]
-    return errores
+def validate_limits_and_permissions(folder: Path, manifest: dict) -> list[str]:
+    """Validate `limites.uxyn.md` and `permisos.uxyn.md` (block up to date and declared scripts exist)."""
+    import uxyn_permisos as permissions
+    errors: list[str] = []
+    limits_path = folder / base.LIMITES
+    if limits_path.is_file():
+        text = read_text(limits_path)
+        errors += _check_title(base.LIMITES, text, "Límites")
+        if not NUMBERED_RULE_PATTERN.search(text):
+            errors.append(f"{base.LIMITES}: al menos una regla numerada («1. …»)")
+        errors += _missing_sections(base.LIMITES, text, LIMITS_SECTIONS)
+        errors += _check_placeholders(base.LIMITES, text)
+    perms_path = folder / base.PERMISOS
+    if perms_path.is_file():
+        text = read_text(perms_path)
+        errors += _check_title(base.PERMISOS, text, "Permisos")
+        errors += _check_placeholders(base.PERMISOS, text)
+        if not permissions.al_dia(folder):
+            errors.append(
+                f"{base.PERMISOS}: el bloque de permisos no corresponde al manifiesto; "
+                f"ejecuta «uxyngraphar indice-sistema {manifest['id']}»"
+            )
+    errors += [f"permisos.acciones: no existe {script}" for script in permissions.scripts_que_faltan(folder, manifest, spec.COMUN)]
+    return errors
 
 
-def nucleo(carpeta: Path, m: dict) -> list[str]:
-    """Errores de sistema.uxyn.md, memorias.uxyn.md, limites.uxyn.md, permisos.uxyn.md, readme.uxyn.md y marcadores en el núcleo."""
-    errores = []
-    ruta = carpeta / base.DESCRIPCION
-    if ruta.is_file():
-        texto = leer(ruta)
-        errores += _titulo(base.DESCRIPCION, texto, m.get("titulo"))
-        errores += _faltan_secciones(base.DESCRIPCION, texto, SECCIONES_SISTEMA)
-        errores += _marcadores(base.DESCRIPCION, texto)
-        for p in sorted(base.ids_problemas(m)):
-            if f"`{p}`" not in texto:
-                errores.append(f"{base.DESCRIPCION}: «Problemas que cubre» no menciona `{p}`")
-    ruta = carpeta / base.MEMORIAS
-    if ruta.is_file():
-        texto = leer(ruta)
-        errores += _titulo(base.MEMORIAS, texto, "Memorias")
-        errores += _faltan_secciones(base.MEMORIAS, texto, SECCIONES_MEMORIAS)
-        errores += _marcadores(base.MEMORIAS, texto)
-    errores += limites_y_permisos(carpeta, m)
-    for rel in (base.ENTRADA, base.MANIFIESTO):
-        if (carpeta / rel).is_file():
-            errores += _marcadores(rel, leer(carpeta / rel))
-    return errores
+def validate_core(folder: Path, manifest: dict) -> list[str]:
+    """Validate `sistema.uxyn.md`, `memorias.uxyn.md`, `limites.uxyn.md`, `permisos.uxyn.md`, and `readme.uxyn.md`."""
+    errors: list[str] = []
+    desc_path = folder / base.DESCRIPCION
+    if desc_path.is_file():
+        text = read_text(desc_path)
+        errors += _check_title(base.DESCRIPCION, text, manifest.get("titulo"))
+        errors += _missing_sections(base.DESCRIPCION, text, SYSTEM_SECTIONS)
+        errors += _check_placeholders(base.DESCRIPCION, text)
+        for problem in sorted(base.ids_problemas(manifest)):
+            if f"`{problem}`" not in text:
+                errors.append(f"{base.DESCRIPCION}: «Problemas que cubre» no menciona `{problem}`")
+    mem_path = folder / base.MEMORIAS
+    if mem_path.is_file():
+        text = read_text(mem_path)
+        errors += _check_title(base.MEMORIAS, text, "Memorias")
+        errors += _missing_sections(base.MEMORIAS, text, MEMORIES_SECTIONS)
+        errors += _check_placeholders(base.MEMORIAS, text)
+    errors += validate_limits_and_permissions(folder, manifest)
+    for rel_path in (base.ENTRADA, base.MANIFIESTO):
+        if (folder / rel_path).is_file():
+            errors += _check_placeholders(rel_path, read_text(folder / rel_path))
+    return errors
+
+
+# 1.x compatibility aliases
+esp = spec
+MARCADOR = PLACEHOLDER_PATTERN
+REGLA_NUMERADA = NUMBERED_RULE_PATTERN
+SECCIONES_SISTEMA = SYSTEM_SECTIONS
+SECCIONES_MEMORIAS = MEMORIES_SECTIONS
+SECCIONES_LIMITES = LIMITS_SECTIONS
+RECOMENDADAS = RECOMMENDED_PIECES
+COMUNES = COMMON_PIECES
+MAX_PROBLEMAS = MAX_PROBLEMS
+AVISO_SIN_DECLARAR = UNDECLARED_WARNING
+secciones = heading_sections
+leer = read_text
+_faltan_secciones = _missing_sections
+_titulo = _check_title
+_marcadores = _check_placeholders
+skills_declaradas = declared_skills
+validar = validate_pieces
+sin_declarar = undeclared_entries
+especializacion = check_specialization
+completitud = completeness_summary
+limites_y_permisos = validate_limits_and_permissions
+nucleo = validate_core
