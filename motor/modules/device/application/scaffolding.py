@@ -1,37 +1,42 @@
-"""`uxyngraphar andamiar`: crea en el proyecto la estructura del andamiaje de un sistema instalado. Nunca sobrescribe.
+"""Project scaffolding helper (`uxyngraphar andamiar`). Never overwrites existing files.
 
-Usa la misma lógica que el script portable del sistema (`scripts/uxyn/andamiar.py`), así que da igual lanzarlo desde
-el motor o desde el sistema.
+Delegates to the portable `scripts/uxyn/andamiar.py` logic so engine and system stay identical.
 """
-
 from __future__ import annotations
 
 from pathlib import Path
 
-import especificacion as esp
-import andamiar  # noqa: E402,I001  scripts/uxyn/ de sistemas-de-gobernanza/_base: lo pone en sys.path especificacion
+import especificacion as spec
+import andamiar  # noqa: E402,I001
 
-base = esp.base
-
-
-def sistema_instalado(raiz_app: Path, pid: str) -> Path:
-    carpeta = Path(raiz_app).resolve() / base.CARPETA_SISTEMAS_DE_GOBERNANZA / pid
-    if not (carpeta / base.MANIFIESTO).is_file():
-        raise FileNotFoundError(f"«{pid}» no está instalado en {raiz_app}")
-    return carpeta
+base = spec.base
 
 
-def variantes(raiz_app: Path, pid: str) -> dict:
-    return andamiar.variantes(sistema_instalado(raiz_app, pid))
+def installed_system(app_root: Path, system_id: str) -> Path:
+    folder = Path(app_root).resolve() / base.CARPETA_SISTEMAS_DE_GOBERNANZA / system_id
+    if not (folder / base.MANIFIESTO).is_file():
+        raise FileNotFoundError(f"\u00ab{system_id}\u00bb no est\u00e1 instalado en {app_root}")
+    return folder
 
 
-def simular(raiz_app: Path, pid: str, variante: str, nombre: str) -> list[tuple[str, bool]]:
-    raiz = Path(raiz_app).resolve()
-    return [(final.relative_to(raiz).as_posix(), existe)
-            for final, _, existe in andamiar.plan(sistema_instalado(raiz, pid), variante, nombre, raiz)]
+def variants(app_root: Path, system_id: str) -> dict:
+    return andamiar.variantes(installed_system(app_root, system_id))
 
 
-def aplicar(raiz_app: Path, pid: str, variante: str, nombre: str) -> tuple[list[str], list[str]]:
-    raiz = Path(raiz_app).resolve()
-    creados, omitidos = andamiar.aplicar(sistema_instalado(raiz, pid), variante, nombre, raiz)
-    return [f.relative_to(raiz).as_posix() for f in creados], [f.relative_to(raiz).as_posix() for f in omitidos]
+def preview(app_root: Path, system_id: str, variant: str, name: str) -> list[tuple[str, bool]]:
+    root = Path(app_root).resolve()
+    return [
+        (target.relative_to(root).as_posix(), exists)
+        for target, _, exists in andamiar.plan(installed_system(root, system_id), variant, name, root)
+    ]
+
+
+def apply(app_root: Path, system_id: str, variant: str, name: str) -> tuple[list[str], list[str]]:
+    root = Path(app_root).resolve()
+    created, skipped = andamiar.aplicar(installed_system(root, system_id), variant, name, root)
+    return [f.relative_to(root).as_posix() for f in created], [f.relative_to(root).as_posix() for f in skipped]
+
+
+# 1.x compatibility aliases
+esp = spec
+sistema_instalado, variantes, simular, aplicar = installed_system, variants, preview, apply

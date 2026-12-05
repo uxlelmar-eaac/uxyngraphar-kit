@@ -1,214 +1,213 @@
-"""Handlers MCP de lectura y consulta_nucleo."""
-
+"""Read-only and core-query handlers for the MCP server."""
 from __future__ import annotations
 
 from pathlib import Path
 
-import generar
-import nucleo
-import remoto
+import especificacion as spec
+import generar as generate
+import nucleo as core
+import remoto as remote
 
 from .mcp_tools_core import (
-    MAX_BUSCAR, MAX_TEXTO, LECTURAS_NUCLEO, base, _carpeta_sistema, _exigir_integro, _ext_ok, _json, _proyecto,
-    _resolver_pieza,
+    LECTURAS_NUCLEO, MAX_BUSCAR, MAX_TEXTO, _carpeta_sistema, _exigir_integro,
+    _ext_ok, _json, _proyecto, _resolver_pieza, base,
 )
-import especificacion as esp
 
 
-# ---------- handlers lectura / núcleo ----------
-
-def _buscar_sistemas(argumentos: dict) -> str:
-    texto = str(argumentos.get("texto") or "")[:200]
-    if not texto.strip():
-        raise ValueError("Indica «texto» con el problema a buscar.")
+def _search_systems(args: dict) -> str:
+    query = str(args.get("texto") or "")[:200]
+    if not query.strip():
+        raise ValueError("Indica \u00abtexto\u00bb con el problema a buscar.")
     try:
-        limite = int(argumentos.get("limite") or 15)
+        limit = int(args.get("limite") or 15)
     except (TypeError, ValueError):
-        limite = 15
-    limite = max(1, min(MAX_BUSCAR, limite))
-    encontrados = remoto.buscar(texto)[:limite]
-    campos = ("editor", "id", "titulo", "descripcion", "familia", "version", "motor")
-    return _json([{k: s.get(k) for k in campos if k in s or k in ("editor", "id", "titulo", "descripcion", "familia", "version")}
-                  for s in encontrados])
+        limit = 15
+    limit = max(1, min(MAX_BUSCAR, limit))
+    found = remote.buscar(query)[:limit]
+    fields = ("editor", "id", "titulo", "descripcion", "familia", "version", "motor")
+    required = ("editor", "id", "titulo", "descripcion", "familia", "version")
+    return _json([{k: s.get(k) for k in fields if k in s or k in required} for s in found])
 
 
-def _sistemas_del_proyecto(_argumentos: dict) -> str:
-    raiz = _proyecto()
-    nucleo.asegurar_recibos(raiz, origen="mcp")
-    inf = nucleo.comprobar(raiz, alertar=False)
-    por_id = {s["id"]: s for s in inf["sistemas"]}
-    filas = []
-    for m in generar.instalados(raiz):
-        n = por_id.get(m["id"]) or {}
-        filas.append({
-            "id": m.get("id"), "titulo": m.get("titulo"), "descripcion": m.get("descripcion"),
-            "version": m.get("version"), "familia": m.get("familia"), "motor": m.get("motor"),
-            "activacion": m.get("activacion"),
-            "integro": bool(n.get("integro")), "sin_recibo": bool(n.get("sin_recibo")),
-            "recibo_roto": bool(n.get("recibo_roto")),
+def _project_systems(_args: dict) -> str:
+    root = _proyecto()
+    core.asegurar_recibos(root, origen="mcp")
+    report = core.comprobar(root, alertar=False)
+    by_id = {s["id"]: s for s in report["sistemas"]}
+    rows = []
+    for item in generate.instalados(root):
+        info = by_id.get(item["id"]) or {}
+        rows.append({
+            "id": item.get("id"), "titulo": item.get("titulo"), "descripcion": item.get("descripcion"),
+            "version": item.get("version"), "familia": item.get("familia"), "motor": item.get("motor"),
+            "activacion": item.get("activacion"),
+            "integro": bool(info.get("integro")), "sin_recibo": bool(info.get("sin_recibo")),
+            "recibo_roto": bool(info.get("recibo_roto")),
         })
-    return _json({"proyecto": str(raiz), "ok": inf.get("ok"), "sistemas": filas})
+    return _json({"proyecto": str(root), "ok": report.get("ok"), "sistemas": rows})
 
 
-def _verificar_integridad(argumentos: dict) -> str:
-    raiz = _proyecto()
-    pid = str(argumentos.get("id") or "").strip() or None
-    inf = nucleo.comprobar(raiz, pid, alertar=True)
-    alterados = [s["id"] for s in inf.get("sistemas") or [] if not s.get("integro")]
-    salida = {"ok": inf.get("ok"), "alterados": alterados, "informe": inf}
-    texto = _json(salida)
-    if pid:
-        sis = (inf["sistemas"] or [{}])[0]
-        if not sis.get("integro"):
-            raise ValueError(nucleo.mensaje_sistema_alterado(pid) + "\n" + texto)
-    elif not inf.get("ok"):
-        raise ValueError("Sistemas alterados: " + ", ".join(alterados) + "\n" + texto)
-    return texto
+def _verify_integrity(args: dict) -> str:
+    root = _proyecto()
+    system_id = str(args.get("id") or "").strip() or None
+    report = core.comprobar(root, system_id, alertar=True)
+    altered = [s["id"] for s in report.get("sistemas") or [] if not s.get("integro")]
+    payload = _json({"ok": report.get("ok"), "alterados": altered, "informe": report})
+    if system_id:
+        sys_info = (report["sistemas"] or [{}])[0]
+        if not sys_info.get("integro"):
+            raise ValueError(core.mensaje_sistema_alterado(system_id) + "\n" + payload)
+    elif not report.get("ok"):
+        raise ValueError("Sistemas alterados: " + ", ".join(altered) + "\n" + payload)
+    return payload
 
 
-def _leer_sistema(argumentos: dict) -> str:
-    raiz = _proyecto()
-    pid = str(argumentos.get("id") or "")
-    carpeta = _carpeta_sistema(raiz, pid)
-    _exigir_integro(raiz, pid)
-    piezas = argumentos.get("piezas")
-    if isinstance(piezas, list) and piezas:
-        partes = []
-        for rel in piezas:
-            ruta = _resolver_pieza(carpeta, str(rel))
-            partes.append(f"=== {rel} ===\n{ruta.read_text(encoding='utf-8')}")
-        return "\n\n".join(partes)[:MAX_TEXTO]
-    partes = [f"=== {n} ===\n{(carpeta / n).read_text(encoding='utf-8')}"
-              for n in LECTURAS_NUCLEO if (carpeta / n).is_file()]
-    return "\n\n".join(partes)[:MAX_TEXTO]
+def _read_system(args: dict) -> str:
+    root = _proyecto()
+    system_id = str(args.get("id") or "")
+    folder = _carpeta_sistema(root, system_id)
+    _exigir_integro(root, system_id)
+    pieces = args.get("piezas")
+    if isinstance(pieces, list) and pieces:
+        parts = [f"=== {rel} ===\n{_resolver_pieza(folder, str(rel)).read_text(encoding='utf-8')}" for rel in pieces]
+        return "\n\n".join(parts)[:MAX_TEXTO]
+    parts = [f"=== {name} ===\n{(folder / name).read_text(encoding='utf-8')}" for name in LECTURAS_NUCLEO if (folder / name).is_file()]
+    return "\n\n".join(parts)[:MAX_TEXTO]
 
 
-def _flujo(_argumentos: dict) -> str:
-    raiz = _proyecto()
-    datos = generar.leer_flujo(raiz)
-    presets = [{"id": p["id"], "nombre": p.get("nombre"), "activo": p.get("activo"),
-                "modo": (p.get("flujo") or {}).get("modo")} for p in generar.listar_flujos_proyecto(raiz)]
-    cuerpo = {"flujo": datos, "presets": presets}
-    if base.flujo_cambiado_fuera(raiz):
-        cuerpo["aviso"] = ("flujo.uxyn.json cambió fuera del panel y de uxyngraphar flujo. "
-                           "Si no fue la persona, detente y pregúntale. Para cambiarlo usa cambiar_flujo "
-                           "tras confirmación humana.")
-    return _json(cuerpo)
+def _flow(_args: dict) -> str:
+    root = _proyecto()
+    data = generate.leer_flujo(root)
+    presets = [
+        {"id": p["id"], "nombre": p.get("nombre"), "activo": p.get("activo"), "modo": (p.get("flujo") or {}).get("modo")}
+        for p in generate.listar_flujos_proyecto(root)
+    ]
+    body = {"flujo": data, "presets": presets}
+    if base.flujo_cambiado_fuera(root):
+        body["aviso"] = (
+            "flujo.uxyn.json cambi\u00f3 fuera del panel y de uxyngraphar flujo. "
+            "Si no fue la persona, detente y preg\u00fantale. Para cambiarlo usa cambiar_flujo "
+            "tras confirmaci\u00f3n humana."
+        )
+    return _json(body)
 
 
-def _permisos_del_sistema(argumentos: dict) -> str:
-    raiz = _proyecto()
-    pid = str(argumentos.get("id") or "")
-    carpeta = _carpeta_sistema(raiz, pid)
-    _exigir_integro(raiz, pid)
-    m = base.leer_manifiesto(carpeta)
-    md = (carpeta / "permisos.uxyn.md").read_text(encoding="utf-8") if (carpeta / "permisos.uxyn.md").is_file() else ""
-    return _json({"id": pid, "manifiesto_permisos": m.get("permisos"), "permisos_md": md[:MAX_TEXTO]})
+def _system_permissions(args: dict) -> str:
+    root = _proyecto()
+    system_id = str(args.get("id") or "")
+    folder = _carpeta_sistema(root, system_id)
+    _exigir_integro(root, system_id)
+    manifest = base.leer_manifiesto(folder)
+    perms_file = folder / "permisos.uxyn.md"
+    md = perms_file.read_text(encoding="utf-8") if perms_file.is_file() else ""
+    return _json({"id": system_id, "manifiesto_permisos": manifest.get("permisos"), "permisos_md": md[:MAX_TEXTO]})
 
 
-def _estado_proyecto(_argumentos: dict) -> str:
+def _project_status(_args: dict) -> str:
     import diagnostico
-    raiz = _proyecto()
-    nucleo.asegurar_recibos(raiz, origen="mcp")
-    inf = nucleo.comprobar(raiz, alertar=False)
-    avisos = [a for a in diagnostico.avisos(red=False)
-              if not a.get("ruta") or Path(a["ruta"]).resolve() == raiz]
+
+    root = _proyecto()
+    core.asegurar_recibos(root, origen="mcp")
+    report = core.comprobar(root, alertar=False)
+    warnings = [w for w in diagnostico.avisos(red=False) if not w.get("ruta") or Path(w["ruta"]).resolve() == root]
     return _json({
-        "proyecto": str(raiz),
-        "motor": esp.VERSION_MOTOR,
-        "ok": inf.get("ok"),
-        "sistemas": inf.get("sistemas"),
-        "flujo_cambiado": inf.get("flujo_cambiado"),
-        "protecciones": inf.get("protecciones"),
-        "avisos": avisos,
+        "proyecto": str(root), "motor": spec.VERSION_MOTOR, "ok": report.get("ok"),
+        "sistemas": report.get("sistemas"), "flujo_cambiado": report.get("flujo_cambiado"),
+        "protecciones": report.get("protecciones"), "avisos": warnings,
     })
 
 
-def _alertas(argumentos: dict) -> str:
+def _alerts(args: dict) -> str:
     try:
-        limite = int(argumentos.get("limite") or 30)
+        limit = int(args.get("limite") or 30)
     except (TypeError, ValueError):
-        limite = 30
-    limite = max(1, min(100, limite))
-    solo = argumentos.get("solo_no_vistas")
-    if solo is None:
-        solo = True
-    filas = nucleo.alertas(limite=limite, solo_no_vistas=bool(solo))
+        limit = 30
+    limit = max(1, min(100, limit))
+    unread_only = args.get("solo_no_vistas")
+    if unread_only is None:
+        unread_only = True
+    rows = core.alertas(limite=limit, solo_no_vistas=bool(unread_only))
     return _json({
-        "alertas": filas,
-        "accion": "Si hay integridad rota: reparar_proyecto tras confirmación humana; no reescribas archivos a mano.",
+        "alertas": rows,
+        "accion": "Si hay integridad rota: reparar_proyecto tras confirmaci\u00f3n humana; no reescribas archivos a mano.",
     })
 
 
-def _leer_indice(_argumentos: dict) -> str:
-    raiz = _proyecto()
-    ruta = raiz / base.CARPETA_RAIZ / esp.INDICE
-    if not ruta.is_file():
-        generar.indice(raiz)
-    return ruta.read_text(encoding="utf-8")[:MAX_TEXTO]
+def _read_index(_args: dict) -> str:
+    root = _proyecto()
+    path = root / base.CARPETA_RAIZ / spec.INDICE
+    if not path.is_file():
+        generate.indice(root)
+    return path.read_text(encoding="utf-8")[:MAX_TEXTO]
 
 
-def _listar_piezas_sistema(argumentos: dict) -> str:
-    raiz = _proyecto()
-    pid = str(argumentos.get("id") or "")
-    carpeta = _carpeta_sistema(raiz, pid)
-    _exigir_integro(raiz, pid)
-    archivos = []
-    for p in sorted(carpeta.rglob("*")):
-        if not p.is_file() or not _ext_ok(p):
+def _list_system_pieces(args: dict) -> str:
+    root = _proyecto()
+    system_id = str(args.get("id") or "")
+    folder = _carpeta_sistema(root, system_id)
+    _exigir_integro(root, system_id)
+    files = []
+    for item in sorted(folder.rglob("*")):
+        if not item.is_file() or not _ext_ok(item):
             continue
-        rel = p.relative_to(carpeta).as_posix()
+        rel = item.relative_to(folder).as_posix()
         if "__pycache__" in rel or rel.endswith(".pyc"):
             continue
-        archivos.append(rel)
-    return _json({"id": pid, "archivos": archivos})
+        files.append(rel)
+    return _json({"id": system_id, "archivos": files})
 
 
-def _leer_pieza(argumentos: dict) -> str:
-    raiz = _proyecto()
-    pid = str(argumentos.get("id") or "")
-    carpeta = _carpeta_sistema(raiz, pid)
-    _exigir_integro(raiz, pid)
-    ruta = _resolver_pieza(carpeta, str(argumentos.get("ruta") or ""))
-    return f"=== {ruta.relative_to(carpeta).as_posix()} ===\n{ruta.read_text(encoding='utf-8')}"[:MAX_TEXTO]
+def _read_piece(args: dict) -> str:
+    root = _proyecto()
+    system_id = str(args.get("id") or "")
+    folder = _carpeta_sistema(root, system_id)
+    _exigir_integro(root, system_id)
+    path = _resolver_pieza(folder, str(args.get("ruta") or ""))
+    return f"=== {path.relative_to(folder).as_posix()} ===\n{path.read_text(encoding='utf-8')}"[:MAX_TEXTO]
 
 
-def _memorias_vigentes(argumentos: dict) -> str:
+def _active_memories(args: dict) -> str:
     import memorias_repo
-    raiz = _proyecto()
-    filas = memorias_repo.listar(raiz)
-    pid = str(argumentos.get("id") or "").strip()
-    if pid:
-        filas = [f for f in filas if f.get("id") == pid]
-    # Quitar contenido largo: dejar metadatos + recorte
-    limpio = []
-    for s in filas:
-        mems = []
-        for m in s.get("memorias") or []:
-            mems.append({k: m.get(k) for k in ("id", "status", "titulo", "fecha", "valida_hasta", "caducada", "ruta")} |
-                        {"contenido": (m.get("contenido") or "")[:4000]})
-        limpio.append({"id": s["id"], "titulo": s.get("titulo"), "propuestas": s.get("propuestas"), "memorias": mems})
-    return _json(limpio)[:MAX_TEXTO]
+
+    root = _proyecto()
+    rows = memorias_repo.listar(root)
+    system_id = str(args.get("id") or "").strip()
+    if system_id:
+        rows = [r for r in rows if r.get("id") == system_id]
+    cleaned = []
+    for item in rows:
+        mems = [
+            {k: m.get(k) for k in ("id", "status", "titulo", "fecha", "valida_hasta", "caducada", "ruta")}
+            | {"contenido": (m.get("contenido") or "")[:4000]}
+            for m in item.get("memorias") or []
+        ]
+        cleaned.append({"id": item["id"], "titulo": item.get("titulo"), "propuestas": item.get("propuestas"), "memorias": mems})
+    return _json(cleaned)[:MAX_TEXTO]
 
 
-def _diagnostico(_argumentos: dict) -> str:
+def _diagnostics(_args: dict) -> str:
     import diagnostico
-    raiz = _proyecto()
-    avisos = [a for a in diagnostico.avisos(red=False)
-              if not a.get("ruta") or Path(a["ruta"]).resolve() == raiz]
-    return _json({"proyecto": str(raiz), "avisos": avisos})
+
+    root = _proyecto()
+    warnings = [w for w in diagnostico.avisos(red=False) if not w.get("ruta") or Path(w["ruta"]).resolve() == root]
+    return _json({"proyecto": str(root), "avisos": warnings})
 
 
-def _guia_mcp(_argumentos: dict) -> str:
+def _mcp_guide(_args: dict) -> str:
     return (
-        "uxyngraphar MCP — guía rápida\n\n"
-        "1) Arranque: estado_proyecto o diagnostico; si hay alterados → verificar_integridad y avisa; no edites a mano.\n"
-        "2) Leer gobernanza: sistemas_del_proyecto → leer_sistema / leer_pieza / permisos_del_sistema / flujo / leer_indice.\n"
+        "uxyngraphar MCP \u2014 gu\u00eda r\u00e1pida\n\n"
+        "1) Arranque: estado_proyecto o diagnostico; si hay alterados \u2192 verificar_integridad y avisa; no edites a mano.\n"
+        "2) Leer gobernanza: sistemas_del_proyecto \u2192 leer_sistema / leer_pieza / permisos_del_sistema / flujo / leer_indice.\n"
         "3) Memorias: memorias_vigentes (solo lectura); proponer memorias nuevas sigue siendo por scripts del sistema.\n"
         "4) Escritura (instalar_sistema, actualizar_sistema, quitar_sistema, reparar_proyecto, cambiar_flujo, "
         "regenerar_indice, marcar_alertas_vistas): NUNCA sin que la persona apruebe la frase_confirmacion "
-        "(o UXYNGRAPHAR_HUMANO=1). Primera llamada sin confirmación → JSON con requiere_confirmacion.\n"
-        "5) No uses tools de escritura para «arreglar» un sistema alterado reescribiendo archivos: reparar_proyecto.\n"
+        "(o UXYNGRAPHAR_HUMANO=1). Primera llamada sin confirmaci\u00f3n \u2192 JSON con requiere_confirmacion.\n"
+        "5) No uses tools de escritura para \u00abarreglar\u00bb un sistema alterado reescribiendo archivos: reparar_proyecto.\n"
     )
 
 
+# 1.x compatibility aliases
+_buscar_sistemas, _sistemas_del_proyecto, _verificar_integridad = _search_systems, _project_systems, _verify_integrity
+_leer_sistema, _flujo, _permisos_del_sistema, _estado_proyecto = _read_system, _flow, _system_permissions, _project_status
+_alertas, _leer_indice, _listar_piezas_sistema, _leer_pieza = _alerts, _read_index, _list_system_pieces, _read_piece
+_memorias_vigentes, _diagnostico, _guia_mcp = _active_memories, _diagnostics, _mcp_guide

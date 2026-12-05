@@ -1,34 +1,20 @@
-"""Conexiones: tus agentes de IA (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Grok, Copilot) y uxyngraphar.
+"""AI agent connections (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Grok, Copilot).
 
-Conectar un agente a un proyecto hace dos cosas, y desconectarlo las deshace:
-1. **Instrucciones**: el bloque de uxyngraphar en el archivo que ese agente lee (CLAUDE.md, AGENTS.md, GEMINI.md o
-   `.github/copilot-instructions.md`). Los tres primeros ya los escribe la instalación; GEMINI.md y el de Copilot se
-   crean aquí y desde entonces las actualizaciones los mantienen.
-2. **MCP**: registra `uxyngraphar mcp` (lectura + núcleo + escritura confirmada; ver herramientas_mcp.py) en la
-   configuración MCP del agente para ese proyecto. Solo se toca la entrada «uxyngraphar»; el resto del archivo es de
-   la persona. Si el archivo no es JSON válido, no se toca y se dice por qué.
-
-Codex guarda su configuración MCP para todo el equipo (`~/.codex/config.toml`): ahí se añade un bloque marcado.
+Connecting an agent writes the uxyngraphar instructions block and registers the MCP server.
 """
-
 from __future__ import annotations
 
-import json
 import os
-import sys
 from pathlib import Path
 
-import casa
-import generar
-import herramienta
+import casa as home_mod
+import generar as generate
 
-NOMBRE = "uxyngraphar"
-ESTADO = "conexiones.json"
-TOML_INI, TOML_FIN = "# >>> uxyngraphar (MCP)", "# <<< uxyngraphar (MCP)"
+SERVER_NAME = "uxyngraphar"
+STATE_FILE = "conexiones.json"
+TOML_START, TOML_END = "# >>> uxyngraphar (MCP)", "# <<< uxyngraphar (MCP)"
 
-# id → nombre, cómo detectarlo, archivo de instrucciones y configuración MCP:
-#   ("json", ruta en el proyecto, clave)  ·  ("opencode", ruta)  ·  ("codex", None)  ·  None (sin MCP automático)
-AGENTES: dict[str, dict] = {
+AGENTS: dict[str, dict] = {
     "claude": {"nombre": "Claude Code", "carpetas": [".claude"], "programas": ["claude"],
                "instrucciones": "CLAUDE.md", "mcp": ("json", ".mcp.json", "mcpServers")},
     "codex": {"nombre": "Codex", "carpetas": [".codex"], "programas": ["codex"],
@@ -46,21 +32,20 @@ AGENTES: dict[str, dict] = {
 }
 
 
-class ConfiguracionInvalida(ValueError):
-    """Un archivo de configuración del agente no es JSON válido: no se toca."""
+class InvalidConfig(ValueError):
+    """Agent configuration file is not valid JSON; left untouched."""
 
 
-def _inicio() -> Path:
+def _agents_home() -> Path:
     return Path(os.environ.get("UXYNGRAPHAR_INICIO_AGENTES") or Path.home())
 
 
-def _carpeta_propia(agente: str, carpeta: Path) -> bool:
-    """True si la carpeta solo guarda lo que escribió uxyngraphar (~/.codex con nuestro bloque en config.toml): que
-    exista no prueba que el agente esté instalado."""
-    if agente != "codex" or carpeta != _toml_codex().parent:
+def _is_own_folder(agent: str, folder: Path) -> bool:
+    """Return True if ~/.codex only contains our own MCP block in config.toml."""
+    if agent != "codex" or folder != _toml_codex().parent:
         return False
     try:
-        if any(h.name != "config.toml" for h in carpeta.iterdir()):
+        if any(child.name != "config.toml" for child in folder.iterdir()):
             return False
         toml = _toml_codex()
         return not toml.is_file() or not _sin_bloque_toml(toml.read_text(encoding="utf-8", errors="replace")).strip()
@@ -68,162 +53,168 @@ def _carpeta_propia(agente: str, carpeta: Path) -> bool:
         return False
 
 
-def detectar(agente: str) -> bool:
-    """True si el agente está en este equipo: su carpeta de configuración (si no la creamos nosotros) o su programa, en
-    el PATH o dentro de su app de escritorio (Claude Code de Claude Desktop, ver `ia_local.ejecutable`)."""
+def detect(agent: str) -> bool:
+    """Return True if the agent's config dir or CLI executable is present on this device."""
     import ia_local
-    datos = AGENTES[agente]
-    if any((_inicio() / c).exists() and not _carpeta_propia(agente, _inicio() / c) for c in datos["carpetas"]):
+
+    info = AGENTS[agent]
+    if any((_agents_home() / c).exists() and not _is_own_folder(agent, _agents_home() / c) for c in info["carpetas"]):
         return True
-    return any(ia_local.ejecutable(p) for p in datos["programas"])
+    return any(ia_local.ejecutable(prog) for prog in info["programas"])
 
 
+def _write_instructions(agent: str, project: Path) -> str:
+    rel = AGENTS[agent]["instrucciones"]
+    path = project / rel
+    if path.is_symlink():
+        return str(path)
+    current = path.read_text(encoding="utf-8") if path.is_file() else ""
+    updated = generate.insertar_bloque(current, generate.instalados(project))
+    if updated != current:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(updated, encoding="utf-8")
+    return str(path)
 
-def _poner_instrucciones(agente: str, proyecto: Path) -> str:
-    rel = AGENTES[agente]["instrucciones"]
-    ruta = proyecto / rel
-    if ruta.is_symlink():
-        return str(ruta)
-    actual = ruta.read_text(encoding="utf-8") if ruta.is_file() else ""
-    nuevo = generar.insertar_bloque(actual, generar.instalados(proyecto))
-    if nuevo != actual:
-        ruta.parent.mkdir(parents=True, exist_ok=True)
-        ruta.write_text(nuevo, encoding="utf-8")
-    return str(ruta)
 
-
-def _quitar_instrucciones(agente: str, proyecto: Path) -> None:
-    rel = AGENTES[agente]["instrucciones"]
-    if rel in generar.ARCHIVOS_AGENTE:
-        return   # los mantiene la instalación de uxyngraphar (los usan varios agentes)
-    ruta = proyecto / rel
-    if ruta.is_file() and not ruta.is_symlink():
-        resto = generar.quitar_bloque(ruta.read_text(encoding="utf-8"))
-        if resto.strip():
-            ruta.write_text(resto, encoding="utf-8")
+def _remove_instructions(agent: str, project: Path) -> None:
+    rel = AGENTS[agent]["instrucciones"]
+    if rel in generate.ARCHIVOS_AGENTE:
+        return
+    path = project / rel
+    if path.is_file() and not path.is_symlink():
+        remaining = generate.quitar_bloque(path.read_text(encoding="utf-8"))
+        if remaining.strip():
+            path.write_text(remaining, encoding="utf-8")
         else:
-            ruta.unlink()
+            path.unlink()
 
 
-def _estado() -> dict:
-    datos = casa.leer_json(ESTADO, {})
-    return datos if isinstance(datos, dict) else {}
+def _read_state() -> dict:
+    data = home_mod.leer_json(STATE_FILE, {})
+    return data if isinstance(data, dict) else {}
 
 
-def _comprobar(agente: str, proyectos: list[str]) -> list[Path]:
-    if agente not in AGENTES:
-        raise ValueError(f"agente desconocido: {agente}")
-    salida = []
-    for p in proyectos:
-        ruta = Path(p).expanduser().resolve()
-        if not (ruta / generar.base.CARPETA_RAIZ).is_dir():
-            raise ValueError(f"{ruta}: no tiene uxyngraphar; instala algún sistema antes de conectar agentes")
-        salida.append(ruta)
-    return salida
+def _validate_projects(agent: str, projects: list[str]) -> list[Path]:
+    if agent not in AGENTS:
+        raise ValueError(f"agente desconocido: {agent}")
+    out = []
+    for raw in projects:
+        path = Path(raw).expanduser().resolve()
+        if not (path / generate.base.CARPETA_RAIZ).is_dir():
+            raise ValueError(f"{path}: no tiene uxyngraphar; instala alg\u00fan sistema antes de conectar agentes")
+        out.append(path)
+    return out
 
 
-def conectar(agente: str, proyectos: list[str]) -> list[dict]:
-    hechos = []
-    estado = _estado()
-    for proyecto in _comprobar(agente, proyectos):
-        instrucciones = _poner_instrucciones(agente, proyecto)
-        mcp = _poner_mcp(agente, proyecto)
-        conocidos = estado.setdefault(agente, [])
-        if str(proyecto) not in conocidos:
-            conocidos.append(str(proyecto))
-        hechos.append({"proyecto": str(proyecto), "instrucciones": instrucciones, "mcp": mcp})
-    casa.escribir_json(ESTADO, estado)
-    return hechos
+def connect(agent: str, projects: list[str]) -> list[dict]:
+    done = []
+    state = _read_state()
+    for project in _validate_projects(agent, projects):
+        instructions = _write_instructions(agent, project)
+        mcp = _poner_mcp(agent, project)
+        known = state.setdefault(agent, [])
+        if str(project) not in known:
+            known.append(str(project))
+        done.append({"proyecto": str(project), "instrucciones": instructions, "mcp": mcp})
+    home_mod.escribir_json(STATE_FILE, state)
+    return done
 
 
-def desconectar(agente: str, proyectos: list[str]) -> list[str]:
-    estado = _estado()
-    conocidos = estado.get(agente, [])
-    hechos = []
-    for proyecto in _comprobar(agente, proyectos):
-        restantes = [p for p in conocidos if p != str(proyecto)]
-        _quitar_mcp(agente, proyecto, quedan_otros=bool(restantes))
-        _quitar_instrucciones(agente, proyecto)
-        conocidos = restantes
-        hechos.append(str(proyecto))
-    estado[agente] = conocidos
-    casa.escribir_json(ESTADO, estado)
-    return hechos
+def disconnect(agent: str, projects: list[str]) -> list[str]:
+    state = _read_state()
+    known = state.get(agent, [])
+    done = []
+    for project in _validate_projects(agent, projects):
+        remaining = [p for p in known if p != str(project)]
+        _quitar_mcp(agent, project, quedan_otros=bool(remaining))
+        _remove_instructions(agent, project)
+        known = remaining
+        done.append(str(project))
+    state[agent] = known
+    home_mod.escribir_json(STATE_FILE, state)
+    return done
 
 
-def retirar_proyecto(proyecto: Path) -> tuple[list[str], list[str]]:
-    """Desconecta todos los agentes de un proyecto que se desinstala: la entrada MCP de cada configuración, los bloques
-    de GEMINI.md y de Copilot, y el bloque global de Codex si ya no queda otro proyecto conectado. (hechos, problemas)."""
-    proyecto = Path(proyecto).resolve()
-    estado = _estado()
-    hechos: list[str] = []
-    problemas: list[str] = []
-    for agente, datos in AGENTES.items():
-        conocidos = [p for p in estado.get(agente, []) if p != str(proyecto)]
-        mcp = datos["mcp"]
+def detach_project(project: Path) -> tuple[list[str], list[str]]:
+    """Disconnect all agents from a project being uninstalled. Return (done, issues)."""
+    project = Path(project).resolve()
+    state = _read_state()
+    done: list[str] = []
+    issues: list[str] = []
+    for agent, info in AGENTS.items():
+        known = [p for p in state.get(agent, []) if p != str(project)]
+        mcp = info["mcp"]
         try:
             if mcp and mcp[0] == "codex":
-                if str(proyecto) in estado.get(agente, []) and not conocidos and _mcp_conectado(agente, proyecto):
-                    _quitar_mcp(agente, proyecto, quedan_otros=False)
-                    hechos.append(f"{datos['nombre']}: bloque MCP retirado de {_toml_codex()}")
-            elif mcp and _mcp_conectado(agente, proyecto):
-                _quitar_mcp(agente, proyecto, quedan_otros=bool(conocidos))
-                hechos.append(f"{datos['nombre']}: MCP retirado de {mcp[1]}")
-            inst = proyecto / datos["instrucciones"]
-            if datos["instrucciones"] not in generar.ARCHIVOS_AGENTE and inst.is_file() and \
-                    generar.INICIO in inst.read_text(encoding="utf-8", errors="replace"):
-                _quitar_instrucciones(agente, proyecto)
-                hechos.append(f"{datos['nombre']}: bloque retirado de {datos['instrucciones']}")
-        except (ConfiguracionInvalida, OSError) as e:
-            problemas.append(f"{datos['nombre']}: {e}")
-        if agente in estado:
-            estado[agente] = conocidos
-    casa.escribir_json(ESTADO, estado)
-    return hechos, problemas
+                if str(project) in state.get(agent, []) and not known and _mcp_conectado(agent, project):
+                    _quitar_mcp(agent, project, quedan_otros=False)
+                    done.append(f"{info['nombre']}: bloque MCP retirado de {_toml_codex()}")
+            elif mcp and _mcp_conectado(agent, project):
+                _quitar_mcp(agent, project, quedan_otros=bool(known))
+                done.append(f"{info['nombre']}: MCP retirado de {mcp[1]}")
+            inst = project / info["instrucciones"]
+            if (info["instrucciones"] not in generate.ARCHIVOS_AGENTE and inst.is_file()
+                    and generate.INICIO in inst.read_text(encoding="utf-8", errors="replace")):
+                _remove_instructions(agent, project)
+                done.append(f"{info['nombre']}: bloque retirado de {info['instrucciones']}")
+        except (InvalidConfig, OSError) as exc:
+            issues.append(f"{info['nombre']}: {exc}")
+        if agent in state:
+            state[agent] = known
+    home_mod.escribir_json(STATE_FILE, state)
+    return done, issues
 
 
-def restos(proyecto: Path) -> list[str]:
-    """Lo que aún conecta el proyecto con uxyngraphar a través de los agentes (comprobación final de la desinstalación)."""
-    proyecto = Path(proyecto)
-    salida = set()
-    for agente, datos in AGENTES.items():
-        mcp = datos["mcp"]
-        if mcp and mcp[0] != "codex" and _mcp_conectado(agente, proyecto):
-            salida.add(f"entrada MCP «{NOMBRE}» en {mcp[1]}")
-        inst = proyecto / datos["instrucciones"]
-        if inst.is_file() and not inst.is_symlink() and generar.INICIO in inst.read_text(encoding="utf-8", errors="replace"):
-            salida.add(f"bloque de uxyngraphar en {datos['instrucciones']}")
-    return sorted(salida)
+def leftovers(project: Path) -> list[str]:
+    """Report remaining agent MCP entries or instruction blocks in `project`."""
+    project = Path(project)
+    out = set()
+    for agent, info in AGENTS.items():
+        mcp = info["mcp"]
+        if mcp and mcp[0] != "codex" and _mcp_conectado(agent, project):
+            out.add(f"entrada MCP \u00ab{SERVER_NAME}\u00bb en {mcp[1]}")
+        inst = project / info["instrucciones"]
+        if inst.is_file() and not inst.is_symlink() and generate.INICIO in inst.read_text(encoding="utf-8", errors="replace"):
+            out.add(f"bloque de uxyngraphar en {info['instrucciones']}")
+    return sorted(out)
 
 
-def codex_huerfano() -> bool:
-    """True si ~/.codex/config.toml conserva nuestro bloque MCP sin ningún proyecto conectado a Codex."""
-    ruta = _toml_codex()
-    return ruta.is_file() and TOML_INI in ruta.read_text(encoding="utf-8", errors="replace") and not _estado().get("codex")
+def orphan_codex() -> bool:
+    """Return True if ~/.codex/config.toml still has our MCP block with no Codex projects."""
+    path = _toml_codex()
+    return path.is_file() and TOML_START in path.read_text(encoding="utf-8", errors="replace") and not _read_state().get("codex")
 
 
-def resumen(proyectos: list[str]) -> list[dict]:
-    """Cada agente: si está en este equipo y en qué proyectos está conectado (mirando los archivos, no solo el estado)."""
-    salida = []
-    estado = _estado()
-    for clave, datos in AGENTES.items():
-        conectados = []
-        for p in proyectos:
-            ruta = Path(p).expanduser().resolve()
-            if str(ruta) not in estado.get(clave, []) or not (ruta / generar.base.CARPETA_RAIZ).is_dir():
+def summary(projects: list[str]) -> list[dict]:
+    """Return detection and connected-project status for each supported agent."""
+    out = []
+    state = _read_state()
+    for key, info in AGENTS.items():
+        connected = []
+        for raw in projects:
+            path = Path(raw).expanduser().resolve()
+            if str(path) not in state.get(key, []) or not (path / generate.base.CARPETA_RAIZ).is_dir():
                 continue
-            inst = ruta / datos["instrucciones"]
-            tiene_instr = inst.is_file() and generar.INICIO in inst.read_text(encoding="utf-8", errors="replace")
-            if tiene_instr and _mcp_conectado(clave, ruta) is not False:
-                conectados.append(str(ruta))
-        salida.append({"id": clave, "nombre": datos["nombre"], "detectado": detectar(clave),
-                       "instrucciones": datos["instrucciones"], "mcp": bool(datos["mcp"]),
-                       "proyectos": conectados})
-    return salida
+            inst = path / info["instrucciones"]
+            has_inst = inst.is_file() and generate.INICIO in inst.read_text(encoding="utf-8", errors="replace")
+            if has_inst and _mcp_conectado(key, path) is not False:
+                connected.append(str(path))
+        out.append({
+            "id": key, "nombre": info["nombre"], "detectado": detect(key),
+            "instrucciones": info["instrucciones"], "mcp": bool(info["mcp"]), "proyectos": connected,
+        })
+    return out
 
 
+# 1.x compatibility aliases (defined before submodule imports)
+casa, generar = home_mod, generate
+NOMBRE, ESTADO, TOML_INI, TOML_FIN, AGENTES = SERVER_NAME, STATE_FILE, TOML_START, TOML_END, AGENTS
+ConfiguracionInvalida, _inicio, _carpeta_propia, detectar = InvalidConfig, _agents_home, _is_own_folder, detect
+_poner_instrucciones, _quitar_instrucciones, _estado, _comprobar = _write_instructions, _remove_instructions, _read_state, _validate_projects
+conectar, desconectar, retirar_proyecto, restos = connect, disconnect, detach_project, leftovers
+codex_huerfano, resumen = orphan_codex, summary
 
-from .connections_mcp import (
-    comando_mcp, _mcp_conectado, _poner_mcp, _quitar_mcp, _sin_bloque_toml, _toml_codex,
+from .connections_mcp import (  # noqa: E402, F401
+    _mcp_conectado, _poner_mcp, _quitar_mcp, _sin_bloque_toml, _toml_codex, comando_mcp, mcp_command,
 )
-from .connections_text import mcp_manual, texto_conectar
+from .connections_text import connect_instructions, manual_mcp_config, mcp_manual, texto_conectar  # noqa: E402, F401

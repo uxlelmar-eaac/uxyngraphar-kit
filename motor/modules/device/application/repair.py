@@ -1,137 +1,148 @@
-"""`uxyngraphar reparar`: deja la herramienta (y, si se pide, los proyectos registrados) sanos sin cambiar de versión.
-
-Casa: restos de cortes, candado abandonado, versiones del legado sin apartar, panel.json huérfano, versiones con
-archivos dañados (se descargan de nuevo), versión activa inválida (vuelve a la última buena), datos en el formato de la
-versión, comando (con un Python que exista), bloque del PATH y accesos directos. Proyectos: `repo.reparar`.
-Si la herramienta está tan rota que ni arranca, el instalador de una línea con `--reparar` hace lo mismo desde fuera.
-"""
-
+"""Repair the local uxyngraphar home installation and optionally registered projects."""
 from __future__ import annotations
 
 import os
 import sys
 from pathlib import Path
 
-import casa
-import herramienta
-import proyectos
+import casa as home_mod
+import herramienta as tool_mod
+import proyectos as projects_mod
 import repo
+
 from .kit_home import ar
 
 
-def _python_del_lanzador(ruta: str) -> str:
+def _launcher_python(path: str) -> str:
     try:
-        with open(ruta, encoding="utf-8", errors="replace") as f:
-            primera = f.readline().strip()
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            first = fh.readline().strip()
     except OSError:
         return ""
-    return primera[2:].split()[0] if primera.startswith("#!") and primera[2:].strip() else ""
+    return first[2:].split()[0] if first.startswith("#!") and first[2:].strip() else ""
 
 
-def reparar_casa(descargar: bool = True) -> dict:
-    home = str(casa.carpeta())
-    hechos: list[str] = []
-    problemas: list[str] = []
+def repair_home(download: bool = True) -> dict:
+    home = str(home_mod.carpeta())
+    done: list[str] = []
+    issues: list[str] = []
     os.makedirs(home, exist_ok=True)
     with ar.Candado(home):
         if ar.apartar_legado(home):
-            hechos.append("versiones del legado apartadas en legado/")
+            done.append("versiones del legado apartadas en legado/")
         ar.limpiar_restos(home)
         import panel
-        if (casa.carpeta() / panel.ESTADO).is_file() and not panel.panel_abierto():
-            (casa.carpeta() / panel.ESTADO).unlink(missing_ok=True)
-            hechos.append("panel.json huérfano retirado")
-        for v in ar.versiones_guardadas(home):
-            malos = ar.archivos_alterados(os.path.join(home, "versiones", v))
-            if not malos:
+
+        if (home_mod.carpeta() / panel.ESTADO).is_file() and not panel.panel_abierto():
+            (home_mod.carpeta() / panel.ESTADO).unlink(missing_ok=True)
+            done.append("panel.json hu\u00e9rfano retirado")
+        for ver in ar.versiones_guardadas(home):
+            bad = ar.archivos_alterados(os.path.join(home, "versiones", ver))
+            if not bad:
                 continue
-            if not descargar:
-                problemas.append(f"versión {v}: {len(malos)} archivos dañados ({', '.join(malos[:3])}…)")
+            if not download:
+                issues.append(f"versi\u00f3n {ver}: {len(bad)} archivos da\u00f1ados ({', '.join(bad[:3])}\u2026)")
                 continue
             try:
-                ar.instalar_version(home, v, forzar=True)
-                hechos.append(f"versión {v}: {len(malos)} archivos dañados; descargada y comprobada de nuevo")
-            except ar.ErrorInstalacion as e:
-                problemas.append(f"versión {v}: dañada y no se pudo descargar de nuevo ({e})")
-        registro = ar.leer_registro(home)
-        activa = ar.version_activa(home)
-        if not activa and not ar.versiones_guardadas(home) and not registro.get("lanzadores"):
-            return {"hechos": hechos, "problemas": problemas, "activa": "",
-                    "nota": f"no hay ninguna herramienta instalada en {home} (esta es la copia del repositorio)"}
-        if activa and descargar and ar.VERSION_RE.match(activa) and not ar.version_completa(os.path.join(home, "versiones", activa)):
+                ar.instalar_version(home, ver, forzar=True)
+                done.append(f"versi\u00f3n {ver}: {len(bad)} archivos da\u00f1ados; descargada y comprobada de nuevo")
+            except ar.ErrorInstalacion as exc:
+                issues.append(f"versi\u00f3n {ver}: da\u00f1ada y no se pudo descargar de nuevo ({exc})")
+        record = ar.leer_registro(home)
+        active = ar.version_activa(home)
+        if not active and not ar.versiones_guardadas(home) and not record.get("lanzadores"):
+            return {
+                "hechos": done, "problemas": issues, "activa": "",
+                "nota": f"no hay ninguna herramienta instalada en {home} (esta es la copia del repositorio)",
+            }
+        if active and download and ar.VERSION_RE.match(active) and not ar.version_completa(os.path.join(home, "versiones", active)):
             try:
-                ar.instalar_version(home, activa, forzar=True)
-                hechos.append(f"versión activa {activa}: estaba incompleta; descargada y comprobada de nuevo")
-            except ar.ErrorInstalacion as e:
-                hechos.append(f"versión activa {activa}: incompleta y no se pudo descargar de nuevo ({e}); busco otra")
-        if not ar.version_completa(os.path.join(home, "versiones", activa or "-")):
-            guardadas = ar.versiones_guardadas(home)
-            opciones = [v for v in [registro.get("ultima_buena"), registro.get("anterior")] if v in guardadas] + guardadas[::-1]
-            for v in opciones:
+                ar.instalar_version(home, active, forzar=True)
+                done.append(f"versi\u00f3n activa {active}: estaba incompleta; descargada y comprobada de nuevo")
+            except ar.ErrorInstalacion as exc:
+                done.append(f"versi\u00f3n activa {active}: incompleta y no se pudo descargar de nuevo ({exc}); busco otra")
+        if not ar.version_completa(os.path.join(home, "versiones", active or "-")):
+            saved = ar.versiones_guardadas(home)
+            candidates = [v for v in [record.get("ultima_buena"), record.get("anterior")] if v in saved] + saved[::-1]
+            for ver in candidates:
                 try:
-                    registro = ar.activar_version(home, v)
-                    hechos.append(f"la versión activa ({activa or 'ninguna'}) no estaba completa; activa ahora la {v}")
-                    activa = v
+                    record = ar.activar_version(home, ver)
+                    done.append(f"la versi\u00f3n activa ({active or 'ninguna'}) no estaba completa; activa ahora la {ver}")
+                    active = ver
                     break
-                except ar.ErrorInstalacion as e:
-                    problemas.append(f"no pude activar la {v}: {e}")
+                except ar.ErrorInstalacion as exc:
+                    issues.append(f"no pude activar la {ver}: {exc}")
             else:
-                problemas.append("no hay ninguna versión completa: ejecuta el instalador de una línea con --reparar")
+                issues.append("no hay ninguna versi\u00f3n completa: ejecuta el instalador de una l\u00ednea con --reparar")
         else:
-            codigo, salida = ar.ejecutar_motor(os.path.join(home, "versiones", activa), home, "_casa", "migrar")
-            if codigo != 0:
-                problemas.append(f"datos de la casa: {salida.strip()}")
-        if herramienta.instalada() or ar.versiones_guardadas(home):
-            antes = {r: _python_del_lanzador(r) for r in registro.get("lanzadores", []) if os.path.isfile(r)}
-            lanzador, archivos = ar.crear_lanzadores(home, registro)
-            registro["lanzadores"] = sorted(set([r for r in registro.get("lanzadores", []) if os.path.isfile(r)] + archivos))
-            if lanzador not in antes:
-                hechos.append(f"comando rehecho: {lanzador}")
-            for r, python in antes.items():
-                if python and python != "/usr/bin/env" and not os.path.isfile(python):
-                    hechos.append(f"{r}: usaba un Python que ya no existe ({python}); ahora usa {sys.executable}")
-            perfil = registro.get("perfil")
-            if perfil and os.path.isfile(perfil):
-                with open(perfil, encoding="utf-8", errors="replace") as f:
-                    if ar.BLOQUE_INI not in f.read():
+            code, output = ar.ejecutar_motor(os.path.join(home, "versiones", active), home, "_casa", "migrar")
+            if code != 0:
+                issues.append(f"datos de la casa: {output.strip()}")
+        if tool_mod.instalada() or ar.versiones_guardadas(home):
+            before = {r: _launcher_python(r) for r in record.get("lanzadores", []) if os.path.isfile(r)}
+            launcher, files = ar.crear_lanzadores(home, record)
+            record["lanzadores"] = sorted(set([r for r in record.get("lanzadores", []) if os.path.isfile(r)] + files))
+            if launcher not in before:
+                done.append(f"comando rehecho: {launcher}")
+            for path, py_exe in before.items():
+                if py_exe and py_exe != "/usr/bin/env" and not os.path.isfile(py_exe):
+                    done.append(f"{path}: usaba un Python que ya no existe ({py_exe}); ahora usa {sys.executable}")
+            profile = record.get("perfil")
+            if profile and os.path.isfile(profile):
+                with open(profile, encoding="utf-8", errors="replace") as fh:
+                    if ar.BLOQUE_INI not in fh.read():
                         ar.agregar_a_perfil(ar.carpeta_bin(home))
-                        hechos.append(f"PATH: bloque repuesto en {perfil}")
-            tipos = sorted({a.get("tipo") for a in registro.get("accesos", []) if a.get("tipo")})
-            rotos = [a for a in registro.get("accesos", []) if a.get("ruta") and not os.path.lexists(a["ruta"])]
-            if rotos and tipos:
-                ar.quitar_accesos(registro)
-                avisos = ar.crear_accesos(home, lanzador, tipos, registro)
-                hechos.append(f"accesos directos rehechos: {', '.join(tipos)}")
-                problemas += avisos
-            ar.escribir_registro(home, registro)
-            if activa:
+                        done.append(f"PATH: bloque repuesto en {profile}")
+            types = sorted({a.get("tipo") for a in record.get("accesos", []) if a.get("tipo")})
+            broken = [a for a in record.get("accesos", []) if a.get("ruta") and not os.path.lexists(a["ruta"])]
+            if broken and types:
+                ar.quitar_accesos(record)
+                warnings = ar.crear_accesos(home, launcher, types, record)
+                done.append(f"accesos directos rehechos: {', '.join(types)}")
+                issues += warnings
+            ar.escribir_registro(home, record)
+            if active:
                 try:
-                    ar._probar_lanzador(lanzador, activa)
-                except ar.ErrorInstalacion as e:
-                    problemas.append(str(e))
-    return {"hechos": hechos, "problemas": problemas, "activa": ar.version_activa(home)}
+                    ar._probar_lanzador(launcher, active)
+                except ar.ErrorInstalacion as exc:
+                    issues.append(str(exc))
+    return {"hechos": done, "problemas": issues, "activa": ar.version_activa(home)}
 
 
-def reparar_proyectos() -> list[dict]:
+def repair_projects() -> list[dict]:
     import nucleo
-    salida = []
-    for ruta in proyectos.listar():
-        fila = {"ruta": ruta, "nombre": Path(ruta).name, "hechos": [], "error": ""}
+
+    out = []
+    for path in projects_mod.listar():
+        row = {"ruta": path, "nombre": Path(path).name, "hechos": [], "error": ""}
         try:
-            if not Path(ruta).is_dir():
+            if not Path(path).is_dir():
                 raise FileNotFoundError("la carpeta ya no existe")
-            fila["hechos"] = repo.reparar(Path(ruta))
-            recibos = nucleo.asegurar_recibos(Path(ruta), origen="reparar")
-            if recibos:
-                fila["hechos"].append(f"recibos: {', '.join(recibos)}")
-        except (ValueError, OSError, repo.transaccion.ProyectoOcupado) as e:
-            fila["error"] = str(e)
-        salida.append(fila)
-    return salida
+            row["hechos"] = repo.reparar(Path(path))
+            receipts = nucleo.asegurar_recibos(Path(path), origen="reparar")
+            if receipts:
+                row["hechos"].append(f"recibos: {', '.join(receipts)}")
+        except (ValueError, OSError, repo.transaccion.ProyectoOcupado) as exc:
+            row["error"] = str(exc)
+        out.append(row)
+    return out
+
+
+def repair(include_projects: bool = False, download: bool = True) -> dict:
+    report = repair_home(download)
+    if include_projects:
+        report["proyectos"] = repair_projects()
+    return report
+
+
+# 1.x compatibility aliases
+casa, herramienta, proyectos = home_mod, tool_mod, projects_mod
+_python_del_lanzador, reparar_proyectos = _launcher_python, repair_projects
+
+
+def reparar_casa(descargar: bool = True) -> dict:
+    return repair_home(download=descargar)
 
 
 def reparar(con_proyectos: bool = False, descargar: bool = True) -> dict:
-    informe = reparar_casa(descargar)
-    if con_proyectos:
-        informe["proyectos"] = reparar_proyectos()
-    return informe
+    return repair(include_projects=con_proyectos, download=descargar)

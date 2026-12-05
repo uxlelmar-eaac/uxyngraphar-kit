@@ -1,10 +1,4 @@
-"""Núcleo inmutable: un solo punto de comprobación de integridad, recibos externos y alertas.
-
-El manifiesto `integridad.uxyn.json` vive *dentro* del sistema; el recibo vive fuera
-(`~/.uxyngraphar/recibos/…`) para detectar si alguien reescribe el manifiesto a juego con
-archivos tocados. `comprobar` lo usan CLI, panel, MCP y ganchos.
-"""
-
+"""Immutable core: external install receipts (`~/.uxyngraphar/recibos/`) and local alerts queue."""
 from __future__ import annotations
 
 import hashlib
@@ -14,224 +8,234 @@ import threading
 import time
 from pathlib import Path
 
-import casa
-import especificacion as esp
-import generar
+import casa as home_mod
+import especificacion as spec
+import generar as generate
 
-base = esp.base
-
-CARPETA_RECIBOS = "recibos"
-CARPETA_ALERTAS = "alertas"
-ARCHIVO_ALERTAS = "alertas/alertas.jsonl"
-MAX_ALERTAS_BYTES = 1024 * 1024
-_candado = threading.Lock()
-
-
-def _huella_proyecto(raiz: Path) -> str:
-    return hashlib.sha256(str(Path(raiz).resolve()).encode("utf-8")).hexdigest()[:12]
+base = spec.base
+RECEIPTS_DIR = "recibos"
+ALERTS_DIR = "alertas"
+ALERTS_FILE = "alertas/alertas.jsonl"
+MAX_ALERTS_BYTES = 1024 * 1024
+_lock = threading.Lock()
 
 
-def carpeta_recibos(raiz: Path) -> Path:
-    raiz = Path(raiz).resolve()
-    return casa.carpeta() / CARPETA_RECIBOS / f"{raiz.name}-{_huella_proyecto(raiz)}"
+def _project_hash(root: Path) -> str:
+    return hashlib.sha256(str(Path(root).resolve()).encode("utf-8")).hexdigest()[:12]
 
 
-def _seguro_nombre(s: str) -> str:
-    return "".join(c if c.isalnum() or c in "-._" else "_" for c in str(s))
+def receipts_dir(root: Path) -> Path:
+    root = Path(root).resolve()
+    return home_mod.carpeta() / RECEIPTS_DIR / f"{root.name}-{_project_hash(root)}"
 
 
-def ruta_recibo(raiz: Path, editor: str, pid: str, version: str) -> Path:
-    return carpeta_recibos(raiz) / f"{_seguro_nombre(editor)}_{_seguro_nombre(pid)}_{_seguro_nombre(version)}.json"
+def _safe_name(text: str) -> str:
+    return "".join(c if c.isalnum() or c in "-._" else "_" for c in str(text))
 
 
-def _editor_de(manifiesto: dict) -> str:
-    ed = manifiesto.get("editor")
+def receipt_path(root: Path, editor: str, system_id: str, version: str) -> Path:
+    return receipts_dir(root) / f"{_safe_name(editor)}_{_safe_name(system_id)}_{_safe_name(version)}.json"
+
+
+def _manifest_editor(manifest: dict) -> str:
+    ed = manifest.get("editor")
     return ed if isinstance(ed, str) and ed.strip() else "uxyngraphar"
 
 
-def _sha_integridad(sistema: Path) -> str | None:
-    ruta = Path(sistema) / base.INTEGRIDAD
-    if not ruta.is_file():
-        return None
-    return base.sha256(ruta)
+def _integrity_sha(system_dir: Path) -> str | None:
+    path = Path(system_dir) / base.INTEGRIDAD
+    return base.sha256(path) if path.is_file() else None
 
 
-def _sha_artefacto_cache(editor: str, pid: str, version: str) -> str | None:
-    """Lee la marca de la caché remota si existe (sin red)."""
+def _cached_artifact_sha(editor: str, system_id: str, version: str) -> str | None:
+    """Read artifact SHA256 from local remote cache marker without network access."""
     try:
         import remoto
-        marca = remoto.cache() / editor / pid / version / remoto.MARCA_COMPLETO
-        if not marca.is_file():
+
+        marker = remoto.cache() / editor / system_id / version / remoto.MARCA_COMPLETO
+        if not marker.is_file():
             return None
-        datos = json.loads(marca.read_text(encoding="utf-8"))
-        sha = datos.get("sha256")
+        data = json.loads(marker.read_text(encoding="utf-8"))
+        sha = data.get("sha256")
         return sha if isinstance(sha, str) and sha else None
     except (OSError, ValueError, AttributeError, ImportError):
         return None
 
 
-def _sha_indice(editor: str, pid: str, version: str) -> str | None:
-    """Contrasta con el índice en caché (o fresco si hay red). No lanza si no hay red."""
+def _index_sha(editor: str, system_id: str, version: str) -> str | None:
+    """Compare against cached remote index without raising on offline errors."""
     try:
         import remoto
+
         try:
-            datos = remoto.indice(refrescar=False)
+            data = remoto.indice(refrescar=False)
         except remoto.SinServidor:
             return None
-        for s in datos.get("sistemas") or []:
-            if s.get("id") != pid or s.get("editor", "uxyngraphar") != editor:
+        for item in data.get("sistemas") or []:
+            if item.get("id") != system_id or item.get("editor", "uxyngraphar") != editor:
                 continue
-            for v in s.get("versiones") or []:
-                if v.get("version") == version and isinstance(v.get("sha256"), str):
-                    return v["sha256"] or None
-    except Exception:  # noqa: BLE001 — contraste opcional
+            for ver in item.get("versiones") or []:
+                if ver.get("version") == version and isinstance(ver.get("sha256"), str):
+                    return ver["sha256"] or None
+    except Exception:  # noqa: BLE001
         return None
     return None
 
 
-def escribir_recibo(
-    raiz: Path,
-    sistema: Path | None = None,
+def write_receipt(
+    root: Path,
+    system_dir: Path | None = None,
     *,
-    pid: str | None = None,
-    origen: str = "motor",
-    sha256_artefacto: str | None = None,
+    system_id: str | None = None,
+    origin: str = "motor",
+    artifact_sha256: str | None = None,
 ) -> Path | None:
-    """Persiste el recibo tras instalar/actualizar. No falla la operación si el disco no deja escribir."""
-    raiz = Path(raiz).resolve()
-    carpeta = Path(sistema) if sistema else None
-    if carpeta is None and pid:
-        carpeta = raiz / base.CARPETA_SISTEMAS_DE_GOBERNANZA / pid
-    if carpeta is None or not base.tiene_manifiesto(carpeta):
+    """Persist external integrity receipt after install/update. Swallows disk errors."""
+    root = Path(root).resolve()
+    folder = Path(system_dir) if system_dir else None
+    if folder is None and system_id:
+        folder = root / base.CARPETA_SISTEMAS_DE_GOBERNANZA / system_id
+    if folder is None or not base.tiene_manifiesto(folder):
         return None
-    m = base.leer_manifiesto(carpeta)
-    editor = _editor_de(m)
-    version = str(m.get("version") or "")
-    sha_int = _sha_integridad(carpeta)
+    manifest = base.leer_manifiesto(folder)
+    editor = _manifest_editor(manifest)
+    version = str(manifest.get("version") or "")
+    sha_int = _integrity_sha(folder)
     if not sha_int:
         return None
-    if sha256_artefacto is None:
-        sha256_artefacto = _sha_artefacto_cache(editor, m["id"], version)
-    recibo = {
-        "formato": 1,
-        "editor": editor,
-        "id": m["id"],
-        "version": version,
-        "sha256": sha256_artefacto,
-        "sha256_integridad": sha_int,
-        "fecha": time.strftime("%Y-%m-%dT%H:%M:%S"),
-        "origen": origen,
-        "proyecto": str(raiz),
+    if artifact_sha256 is None:
+        artifact_sha256 = _cached_artifact_sha(editor, manifest["id"], version)
+    receipt = {
+        "formato": 1, "editor": editor, "id": manifest["id"], "version": version,
+        "sha256": artifact_sha256, "sha256_integridad": sha_int,
+        "fecha": time.strftime("%Y-%m-%dT%H:%M:%S"), "origen": origin, "proyecto": str(root),
     }
-    destino = ruta_recibo(raiz, editor, m["id"], version)
+    dest = receipt_path(root, editor, manifest["id"], version)
     try:
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        tmp = destino.with_suffix(".tmp")
-        tmp.write_text(json.dumps(recibo, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp, destino)
-        return destino
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_suffix(".tmp")
+        tmp.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, dest)
+        return dest
     except OSError:
         return None
 
 
-def leer_recibo(raiz: Path, editor: str, pid: str, version: str) -> dict | None:
-    ruta = ruta_recibo(raiz, editor, pid, version)
+def read_receipt(root: Path, editor: str, system_id: str, version: str) -> dict | None:
+    path = receipt_path(root, editor, system_id, version)
     try:
-        datos = json.loads(ruta.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return datos if isinstance(datos, dict) else None
+    return data if isinstance(data, dict) else None
+
+
+def record_alert(kind: str, message: str, *, project: str = "", system: str = "", **extra) -> None:
+    """Append an alert to the local alerts JSONL queue without failing the caller."""
+    entry = {
+        "fecha": time.strftime("%Y-%m-%dT%H:%M:%S"), "tipo": kind, "mensaje": message,
+        "proyecto": project, "sistema": system, "vista": False, **extra,
+    }
+    if not home_mod.carpeta().is_dir() and not os.environ.get("UXYNGRAPHAR_HOME"):
+        return
+    try:
+        with _lock:
+            home_mod.carpeta().mkdir(parents=True, exist_ok=True)
+            dest = home_mod.carpeta() / ALERTS_FILE
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if dest.is_file() and dest.stat().st_size > MAX_ALERTS_BYTES:
+                os.replace(dest, dest.with_name(dest.name + ".1"))
+            with open(dest, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def list_alerts(limit: int = 50, unread_only: bool = True) -> list[dict]:
+    out: list[dict] = []
+    alerts_dir = home_mod.carpeta() / ALERTS_DIR
+    for path in (alerts_dir / "alertas.jsonl", alerts_dir / "alertas.jsonl.1"):
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for raw in reversed(lines):
+            try:
+                row = json.loads(raw)
+            except ValueError:
+                continue
+            if unread_only and row.get("vista"):
+                continue
+            out.append(row)
+            if len(out) >= limit:
+                return out
+    return out
+
+
+def mark_alerts_seen() -> None:
+    """Mark all entries in the active alerts JSONL file as seen."""
+    dest = home_mod.carpeta() / ALERTS_FILE
+    try:
+        lines = dest.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    updated = []
+    for raw in lines:
+        try:
+            row = json.loads(raw)
+            row["vista"] = True
+            updated.append(json.dumps(row, ensure_ascii=False))
+        except ValueError:
+            updated.append(raw)
+    try:
+        tmp = dest.with_suffix(".tmp")
+        tmp.write_text("\n".join(updated) + ("\n" if updated else ""), encoding="utf-8")
+        os.replace(tmp, dest)
+    except OSError:
+        pass
+
+
+def ensure_receipts(root: Path, *, origin: str = "asegurar") -> list[str]:
+    """Backfill external receipts for intact installed systems that lack one."""
+    root = Path(root).resolve()
+    done = []
+    for item in generate.instalados(root):
+        folder = root / base.CARPETA_SISTEMAS_DE_GOBERNANZA / item["id"]
+        if not base.integro(base.comprobar_integridad(folder)):
+            continue
+        editor = _manifest_editor(item)
+        if read_receipt(root, editor, item["id"], str(item.get("version") or "")):
+            continue
+        if write_receipt(root, folder, origin=origin):
+            done.append(item["id"])
+    return done
+
+
+# 1.x compatibility aliases (defined before core_check import)
+casa, esp, generar = home_mod, spec, generate
+CARPETA_RECIBOS, CARPETA_ALERTAS, ARCHIVO_ALERTAS, MAX_ALERTAS_BYTES = RECEIPTS_DIR, ALERTS_DIR, ALERTS_FILE, MAX_ALERTS_BYTES
+_huella_proyecto, carpeta_recibos, _seguro_nombre, ruta_recibo = _project_hash, receipts_dir, _safe_name, receipt_path
+_editor_de, _sha_integridad, _sha_artefacto_cache, _sha_indice = _manifest_editor, _integrity_sha, _cached_artifact_sha, _index_sha
+leer_recibo, marcar_alertas_vistas = read_receipt, mark_alerts_seen
+
+
+def escribir_recibo(raiz: Path, sistema: Path | None = None, *, pid: str | None = None,
+                    origen: str = "motor", sha256_artefacto: str | None = None) -> Path | None:
+    return write_receipt(raiz, sistema, system_id=pid, origin=origen, artifact_sha256=sha256_artefacto)
 
 
 def registrar_alerta(tipo: str, mensaje: str, *, proyecto: str = "", sistema: str = "", **extra) -> None:
-    """Cola local de alertas (portada / MCP). Nunca hace fallar al llamante."""
-    linea = {
-        "fecha": time.strftime("%Y-%m-%dT%H:%M:%S"),
-        "tipo": tipo,
-        "mensaje": mensaje,
-        "proyecto": proyecto,
-        "sistema": sistema,
-        "vista": False,
-        **extra,
-    }
-    if not casa.carpeta().is_dir() and not os.environ.get("UXYNGRAPHAR_HOME"):
-        return
-    try:
-        with _candado:
-            casa.carpeta().mkdir(parents=True, exist_ok=True)
-            destino = casa.carpeta() / ARCHIVO_ALERTAS
-            destino.parent.mkdir(parents=True, exist_ok=True)
-            if destino.is_file() and destino.stat().st_size > MAX_ALERTAS_BYTES:
-                os.replace(destino, destino.with_name(destino.name + ".1"))
-            with open(destino, "a", encoding="utf-8") as f:
-                f.write(json.dumps(linea, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+    record_alert(tipo, mensaje, project=proyecto, system=sistema, **extra)
 
 
 def alertas(limite: int = 50, solo_no_vistas: bool = True) -> list[dict]:
-    salida: list[dict] = []
-    base_alertas = casa.carpeta() / "alertas"
-    for archivo in (base_alertas / "alertas.jsonl", base_alertas / "alertas.jsonl.1"):
-        try:
-            lineas = archivo.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            continue
-        for texto in reversed(lineas):
-            try:
-                fila = json.loads(texto)
-            except ValueError:
-                continue
-            if solo_no_vistas and fila.get("vista"):
-                continue
-            salida.append(fila)
-            if len(salida) >= limite:
-                return salida
-    return salida
-
-
-def marcar_alertas_vistas() -> None:
-    """Marca como vistas las alertas actuales (reescribe el jsonl activo)."""
-    destino = casa.carpeta() / ARCHIVO_ALERTAS
-    try:
-        lineas = destino.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return
-    nuevas = []
-    for texto in lineas:
-        try:
-            fila = json.loads(texto)
-            fila["vista"] = True
-            nuevas.append(json.dumps(fila, ensure_ascii=False))
-        except ValueError:
-            nuevas.append(texto)
-    try:
-        tmp = destino.with_suffix(".tmp")
-        tmp.write_text("\n".join(nuevas) + ("\n" if nuevas else ""), encoding="utf-8")
-        os.replace(tmp, destino)
-    except OSError:
-        pass
+    return list_alerts(limit=limite, unread_only=solo_no_vistas)
 
 
 def asegurar_recibos(raiz: Path, *, origen: str = "asegurar") -> list[str]:
-    """Si el sistema ya es íntegro y falta recibo, lo escribe (backfill)."""
-    raiz = Path(raiz).resolve()
-    hechos = []
-    for m in generar.instalados(raiz):
-        carpeta = raiz / base.CARPETA_SISTEMAS_DE_GOBERNANZA / m["id"]
-        if not base.integro(base.comprobar_integridad(carpeta)):
-            continue
-        editor = _editor_de(m)
-        if leer_recibo(raiz, editor, m["id"], str(m.get("version") or "")):
-            continue
-        if escribir_recibo(raiz, carpeta, origen=origen):
-            hechos.append(m["id"])
-    return hechos
+    return ensure_receipts(raiz, origin=origen)
 
 
-from .core_check import (  # noqa: E402
-    _comprobar_sistema,
-    _protecciones_desalineadas,
-    comprobar,
-    mensaje_sistema_alterado,
+from .core_check import (  # noqa: E402, F401
+    _comprobar_sistema, _protecciones_desalineadas, altered_system_message, check, comprobar, mensaje_sistema_alterado,
 )

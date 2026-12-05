@@ -1,7 +1,4 @@
-"""Flujos guardados: plantillas reutilizables de «qué sistemas y cómo trabaja el agente» (`flujos/<id>.json` en la carpeta
-de uxyngraphar, fuera de `versiones/`, así que sobreviven a las actualizaciones). Aplicar uno a un proyecto instala los
-sistemas que falten y escribe su flujo.uxyn.json."""
-
+"""Reusable saved governance flows (`flujos/<id>.json` in uxyngraphar home)."""
 from __future__ import annotations
 
 import re
@@ -9,206 +6,227 @@ import time
 import unicodedata
 from pathlib import Path
 
-import casa
-import fuentes
-import especificacion as esp
-import generar
+import casa as home_mod
+import especificacion as spec
+import fuentes as sources_mod
+import generar as generate
 import repo
 
-CARPETA = "flujos"
-FORMATO = 1
+FOLDER = "flujos"
+FORMAT = 1
 
 
-def _carpeta() -> Path:
-    return casa.carpeta() / CARPETA
+def _flows_dir() -> Path:
+    return home_mod.carpeta() / FOLDER
 
 
-def _slug(nombre: str) -> str:
-    plano = unicodedata.normalize("NFKD", nombre).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", "-", plano).strip("-")[:60] or "flujo"
+def _slugify(name: str) -> str:
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:60] or "flujo"
 
 
-def _ruta(fid: str) -> Path:
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", str(fid or "")):
-        raise ValueError(f"flujo guardado no válido: «{fid}»")
-    return _carpeta() / f"{fid}.json"
+def _flow_path(flow_id: str) -> Path:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", str(flow_id or "")):
+        raise ValueError(f"flujo guardado no v\u00e1lido: \u00ab{flow_id}\u00bb")
+    return _flows_dir() / f"{flow_id}.json"
 
 
-def _id_libre(nombre: str, propio: str | None = None) -> str:
-    base_id, n = _slug(nombre), 1
+def _free_id(name: str, own_id: str | None = None) -> str:
+    base_id, idx = _slugify(name), 1
     fid = base_id
-    while _ruta(fid).exists() and fid != propio:
-        n += 1
-        fid = f"{base_id}-{n}"
+    while _flow_path(fid).exists() and fid != own_id:
+        idx += 1
+        fid = f"{base_id}-{idx}"
     return fid
 
 
-def validar(datos: dict) -> list[str]:
-    errores = []
-    if not isinstance(datos, dict):
+def validate(data: dict) -> list[str]:
+    errors = []
+    if not isinstance(data, dict):
         return ["el flujo guardado debe ser un objeto JSON"]
-    if not str(datos.get("nombre") or "").strip():
-        errores.append("ponle un nombre al flujo")
-    sistemas = datos.get("sistemas")
-    if not isinstance(sistemas, list) or not all(isinstance(p, str) for p in sistemas):
-        return errores + ["sistemas: lista de ids"]
-    faltan = sorted(set(sistemas) - set(fuentes.versiones()))
-    if faltan:
-        errores.append("sistemas que no están en el catálogo: " + ", ".join(faltan))
-    errores += [e.replace("sistema no instalado", "sistema que no está en el flujo") for e in
-                esp.validar_flujo(datos.get("flujo"), set(sistemas))]
-    return errores
+    if not str(data.get("nombre") or "").strip():
+        errors.append("ponle un nombre al flujo")
+    systems = data.get("sistemas")
+    if not isinstance(systems, list) or not all(isinstance(p, str) for p in systems):
+        return errors + ["sistemas: lista de ids"]
+    missing = sorted(set(systems) - set(sources_mod.versiones()))
+    if missing:
+        errors.append("sistemas que no est\u00e1n en el cat\u00e1logo: " + ", ".join(missing))
+    errors += [
+        err.replace("sistema no instalado", "sistema que no est\u00e1 en el flujo")
+        for err in spec.validar_flujo(data.get("flujo"), set(systems))
+    ]
+    return errors
 
 
-def _limpio(datos: dict) -> dict:
-    flujo = {**esp.FLUJO_INICIAL, **(datos.get("flujo") or {})}
-    return {"formato": FORMATO, "nombre": str(datos.get("nombre", "")).strip(), "descripcion": str(datos.get("descripcion") or "").strip(),
-            "sistemas": list(dict.fromkeys(datos.get("sistemas") or [])), "flujo": flujo,
-            "actualizado": time.strftime("%Y-%m-%d %H:%M")}
+def _normalize_flow(data: dict) -> dict:
+    flow = {**spec.FLUJO_INICIAL, **(data.get("flujo") or {})}
+    return {
+        "formato": FORMAT,
+        "nombre": str(data.get("nombre", "")).strip(),
+        "descripcion": str(data.get("descripcion") or "").strip(),
+        "sistemas": list(dict.fromkeys(data.get("sistemas") or [])),
+        "flujo": flow,
+        "actualizado": time.strftime("%Y-%m-%d %H:%M"),
+    }
 
 
-def listar() -> list[dict]:
-    carpeta = _carpeta()
-    salida = []
-    for ruta in sorted(carpeta.glob("*.json")) if carpeta.is_dir() else []:
+def list_flows() -> list[dict]:
+    folder = _flows_dir()
+    out = []
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         try:
-            salida.append({"id": ruta.stem, **casa.leer_json(f"{CARPETA}/{ruta.name}", {})})
+            out.append({"id": path.stem, **home_mod.leer_json(f"{FOLDER}/{path.name}", {})})
         except TypeError:
             continue
-    return sorted(salida, key=lambda f: (str(f.get("nombre", "")).lower(), f["id"]))
+    return sorted(out, key=lambda f: (str(f.get("nombre", "")).lower(), f["id"]))
 
 
-def leer(fid: str) -> dict:
-    ruta = _ruta(fid)
-    if not ruta.is_file():
-        raise FileNotFoundError(f"no existe el flujo guardado «{fid}»")
-    return {"id": fid, **casa.leer_json(f"{CARPETA}/{ruta.name}", {})}
+def read_flow(flow_id: str) -> dict:
+    path = _flow_path(flow_id)
+    if not path.is_file():
+        raise FileNotFoundError(f"no existe el flujo guardado \u00ab{flow_id}\u00bb")
+    return {"id": flow_id, **home_mod.leer_json(f"{FOLDER}/{path.name}", {})}
 
 
-def guardar(datos: dict) -> str:
-    """Crea o (con «id») reemplaza un flujo guardado. Devuelve su id."""
-    limpio = _limpio(datos)
-    errores = validar(limpio)
-    if errores:
-        raise ValueError("; ".join(errores))
-    propio = datos.get("id") or None
-    if propio:
-        _ruta(propio)
-    fid = propio or _id_libre(limpio["nombre"])
-    casa.escribir_json(f"{CARPETA}/{fid}.json", limpio)
+def save_flow(data: dict) -> str:
+    """Create or replace a saved flow and return its id."""
+    cleaned = _normalize_flow(data)
+    errors = validate(cleaned)
+    if errors:
+        raise ValueError("; ".join(errors))
+    own_id = data.get("id") or None
+    if own_id:
+        _flow_path(own_id)
+    fid = own_id or _free_id(cleaned["nombre"])
+    home_mod.escribir_json(f"{FOLDER}/{fid}.json", cleaned)
     return fid
 
 
-def desde_proyecto(raiz: Path, nombre: str, descripcion: str = "") -> str:
-    """Guarda como plantilla los sistemas instalados y el flujo.uxyn.json de un proyecto."""
-    sistemas = [m["id"] for m in generar.instalados(raiz)]
-    flujo = generar.leer_flujo(raiz) if generar.ruta_flujo(raiz).is_file() else dict(esp.FLUJO_INICIAL)   # sin escribir en el proyecto
-    return guardar({"nombre": nombre, "descripcion": descripcion, "sistemas": sistemas, "flujo": flujo})
+def from_project(root: Path, name: str, description: str = "") -> str:
+    """Save a project's installed systems and flujo.uxyn.json as a reusable flow."""
+    systems = [m["id"] for m in generate.instalados(root)]
+    flow = generate.leer_flujo(root) if generate.ruta_flujo(root).is_file() else dict(spec.FLUJO_INICIAL)
+    return save_flow({"nombre": name, "descripcion": description, "sistemas": systems, "flujo": flow})
 
 
-def aplicar(fid: str, raices: list[str]) -> list[dict]:
-    """Instala lo que falte y escribe flujo.uxyn.json en cada proyecto. Un fallo en uno no detiene a los demás."""
-    datos = leer(fid)
-    resultados = []
-    for r in raices:
-        fila = {"ruta": r, "instalados": [], "error": ""}
+def apply_flow(flow_id: str, roots: list[str]) -> list[dict]:
+    """Install missing systems and apply the saved flow across each project root."""
+    data = leer(flow_id)
+    results = []
+    for raw in roots:
+        row = {"ruta": raw, "instalados": [], "error": ""}
         try:
-            raiz = Path(r).resolve()
-            if not raiz.is_dir():
+            root = Path(raw).resolve()
+            if not root.is_dir():
                 raise FileNotFoundError("la carpeta del proyecto no existe")
-            faltan = [p for p in datos["sistemas"] if not repo.carpeta_instalada(raiz, p).exists()]
-            if faltan:
-                fila["instalados"] = repo.instalar(raiz, faltan)
+            missing = [sid for sid in data["sistemas"] if not repo.carpeta_instalada(root, sid).exists()]
+            if missing:
+                row["instalados"] = repo.instalar(root, missing)
             else:
-                generar.regenerar(raiz)
-            errores = generar.guardar_flujo(raiz, {**esp.FLUJO_INICIAL, **datos["flujo"]})
-            if errores:
-                raise ValueError("; ".join(errores))
-        except (ValueError, FileNotFoundError, FileExistsError) as e:
-            fila["error"] = str(e)
-        except Exception as e:  # noqa: BLE001 - un proyecto que falla no detiene a los demás
-            fila["error"] = f"{type(e).__name__}: {e}"
-        resultados.append(fila)
-    return resultados
+                generate.regenerar(root)
+            errors = generate.guardar_flujo(root, {**spec.FLUJO_INICIAL, **data["flujo"]})
+            if errors:
+                raise ValueError("; ".join(errors))
+        except (ValueError, FileNotFoundError, FileExistsError) as exc:
+            row["error"] = str(exc)
+        except Exception as exc:  # noqa: BLE001
+            row["error"] = f"{type(exc).__name__}: {exc}"
+        results.append(row)
+    return results
 
 
-def duplicar(fid: str) -> str:
-    datos = leer(fid)
-    datos.pop("id")
-    datos["nombre"] = f"{datos.get('nombre', fid)} (copia)"
-    return guardar(datos)
+def duplicate_flow(flow_id: str) -> str:
+    data = leer(flow_id)
+    data.pop("id")
+    data["nombre"] = f"{data.get('nombre', flow_id)} (copia)"
+    return save_flow(data)
 
 
-def borrar(fid: str) -> None:
-    ruta = _ruta(fid)
-    if not ruta.is_file():
-        raise FileNotFoundError(f"no existe el flujo guardado «{fid}»")
-    ruta.unlink()
+def delete_flow(flow_id: str) -> None:
+    path = _flow_path(flow_id)
+    if not path.is_file():
+        raise FileNotFoundError(f"no existe el flujo guardado \u00ab{flow_id}\u00bb")
+    path.unlink()
 
 
-def exportar(fid: str) -> dict:
-    datos = leer(fid)
-    datos.pop("id")
-    return datos
+def export_flow(flow_id: str) -> dict:
+    data = leer(flow_id)
+    data.pop("id")
+    return data
 
 
-def importar(datos: dict) -> str:
-    if not isinstance(datos, dict):
+def import_flow(data: dict) -> str:
+    if not isinstance(data, dict):
         raise ValueError("el archivo no es un flujo guardado")
-    datos = {k: v for k, v in datos.items() if k != "id"}
-    return guardar(datos)
+    return save_flow({k: v for k, v in data.items() if k != "id"})
 
 
-# ── Mercado de flujos (servidor >= 1.1.0) ────────────────────────────────────────────────────────────────────────────
-# Un flujo publicado solo cita sistemas publicados (editor/id): así cualquiera puede traerlo e instalarlo. No viaja nada
-# del proyecto: nombre, descripción, sistemas y flujo.uxyn.json.
-
-def para_publicar(fid: str) -> dict:
-    """Lo que se publicaría: {slug, nombre, descripcion, sistemas: [{editor, id}], flujo}. Falla si algún sistema no
-    está publicado (el Mercado no puede ofrecer un flujo que no se puede instalar)."""
+def for_publish(flow_id: str) -> dict:
+    """Build marketplace publish payload, ensuring every referenced system is published."""
     import remoto
-    datos = leer(fid)
-    disponibles = remoto.versiones_disponibles()
-    refs, faltan = [], []
-    for pid in datos.get("sistemas") or []:
-        d = disponibles.get(pid)
-        if d and d.get("editor"):
-            refs.append({"editor": d["editor"], "id": pid})
+
+    data = leer(flow_id)
+    available = remoto.versiones_disponibles()
+    refs, missing = [], []
+    for sid in data.get("sistemas") or []:
+        info = available.get(sid)
+        if info and info.get("editor"):
+            refs.append({"editor": info["editor"], "id": sid})
         else:
-            faltan.append(pid)
-    if faltan:
-        raise ValueError("para publicar un flujo, sus sistemas deben estar publicados en el Mercado; faltan: " + ", ".join(faltan))
+            missing.append(sid)
+    if missing:
+        raise ValueError("para publicar un flujo, sus sistemas deben estar publicados en el Mercado; faltan: " + ", ".join(missing))
     if not refs:
         raise ValueError("el flujo no tiene sistemas")
-    return {"slug": fid, "nombre": datos.get("nombre") or fid, "descripcion": datos.get("descripcion") or "",
-            "sistemas": refs, "flujo": {**esp.FLUJO_INICIAL, **(datos.get("flujo") or {})}}
+    return {
+        "slug": flow_id, "nombre": data.get("nombre") or flow_id, "descripcion": data.get("descripcion") or "",
+        "sistemas": refs, "flujo": {**spec.FLUJO_INICIAL, **(data.get("flujo") or {})},
+    }
+
+
+def publish_flow(flow_id: str, dry_run: bool = False) -> dict:
+    import remoto
+
+    body = for_publish(flow_id)
+    if dry_run:
+        return {"vista_previa": body, "publicado": False}
+    if not remoto.token():
+        raise PermissionError("sin sesi\u00f3n: uxyngraphar iniciar-sesion")
+    status, res = remoto._pedir_json("/me/flujos", body, con_sesion=True)  # noqa: SLF001
+    if status == 404:
+        raise remoto.SinServidor("este servidor a\u00fan no tiene el Mercado de flujos (hace falta el servidor 1.1.0)")
+    if status >= 400:
+        raise remoto.SinServidor(remoto._mensaje(res, f"el servidor respondi\u00f3 HTTP {status}"))  # noqa: SLF001
+    return {"vista_previa": body, "publicado": True, **(res if isinstance(res, dict) else {})}
+
+
+def fetch_flow(ref: str) -> str:
+    """Fetch a marketplace flow (editor/slug) and its referenced systems."""
+    import remoto
+
+    match = re.fullmatch(r"([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)", str(ref or "").strip())
+    if not match:
+        raise ValueError(f"flujo inv\u00e1lido \u00ab{ref}\u00bb (usa editor/flujo)")
+    data = remoto._json(f"/flujos/{match.group(1)}/{match.group(2)}")  # noqa: SLF001
+    ids = []
+    for item in data.get("sistemas") or []:
+        remoto.traer(f"{item['editor']}/{item['id']}")
+        ids.append(item["id"])
+    return save_flow({
+        "nombre": data.get("nombre") or match.group(2), "descripcion": data.get("descripcion") or "",
+        "sistemas": ids, "flujo": data.get("flujo") or {},
+    })
+
+
+# 1.x compatibility aliases
+casa, fuentes, esp, generar = home_mod, sources_mod, spec, generate
+CARPETA, FORMATO = FOLDER, FORMAT
+_carpeta, _slug, _ruta, _id_libre = _flows_dir, _slugify, _flow_path, _free_id
+validar, _limpio, listar, leer, guardar = validate, _normalize_flow, list_flows, read_flow, save_flow
+desde_proyecto, aplicar, duplicar, borrar = from_project, apply_flow, duplicate_flow, delete_flow
+exportar, importar, para_publicar, traer = export_flow, import_flow, for_publish, fetch_flow
 
 
 def publicar(fid: str, simular: bool = False) -> dict:
-    import remoto
-    cuerpo = para_publicar(fid)
-    if simular:
-        return {"vista_previa": cuerpo, "publicado": False}
-    if not remoto.token():
-        raise PermissionError("sin sesión: uxyngraphar iniciar-sesion")
-    codigo, r = remoto._pedir_json("/me/flujos", cuerpo, con_sesion=True)  # noqa: SLF001 - cliente HTTP del propio kit
-    if codigo == 404:
-        raise remoto.SinServidor("este servidor aún no tiene el Mercado de flujos (hace falta el servidor 1.1.0)")
-    if codigo >= 400:
-        raise remoto.SinServidor(remoto._mensaje(r, f"el servidor respondió HTTP {codigo}"))  # noqa: SLF001
-    return {"vista_previa": cuerpo, "publicado": True, **(r if isinstance(r, dict) else {})}
-
-
-def traer(ref: str) -> str:
-    """Trae un flujo del Mercado (editor/slug): sus sistemas al catálogo y el flujo a «flujos guardados»."""
-    import remoto
-    m = re.fullmatch(r"([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)", str(ref or "").strip())
-    if not m:
-        raise ValueError(f"flujo inválido «{ref}» (usa editor/flujo)")
-    datos = remoto._json(f"/flujos/{m.group(1)}/{m.group(2)}")  # noqa: SLF001
-    ids = []
-    for s in datos.get("sistemas") or []:
-        remoto.traer(f"{s['editor']}/{s['id']}")
-        ids.append(s["id"])
-    return guardar({"nombre": datos.get("nombre") or m.group(2), "descripcion": datos.get("descripcion") or "",
-                    "sistemas": ids, "flujo": datos.get("flujo") or {}})
+    return publish_flow(fid, dry_run=simular)

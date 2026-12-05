@@ -1,7 +1,4 @@
-"""`uxyngraphar diagnostico`: un informe del equipo y de los proyectos registrados para entender qué pasa o pegarlo en una
-incidencia (M-17). Con `anonimizar`, la carpeta personal pasa a `~` y cada proyecto se nombra solo por su carpeta.
-`avisos()` resume lo que pide atención en la portada del panel (M-28)."""
-
+"""Device and registered-projects diagnostics report (`uxyngraphar diagnostico`, M-17/M-28)."""
 from __future__ import annotations
 
 import json
@@ -11,180 +8,200 @@ import shutil
 import sys
 from pathlib import Path
 
-import casa
-import fuentes
-import especificacion as esp
-import generar
-import herramienta
-import protecciones
-import proyectos
+import casa as home_mod
+import especificacion as spec
+import fuentes as sources_mod
+import generar as generate
+import herramienta as tool_mod
+import protecciones as protections
+import proyectos as projects_mod
 import repo
-import transaccion
-import vocabulario
+import transaccion as transaction
+import vocabulario as vocabulary
 
-base = esp.base
+base = spec.base
 
 
-def _proyecto(ruta: str, versiones: dict[str, str]) -> dict:
-    raiz = Path(ruta)
-    fila: dict = {"ruta": ruta, "nombre": raiz.name, "existe": raiz.is_dir()}
-    if not fila["existe"]:
-        return fila
-    fila["tipo"] = "actual" if (raiz / base.CARPETA_RAIZ).is_dir() else "sin_uxyngraphar"
-    if fila["tipo"] != "actual":
-        return fila
-    filas = repo.estado(raiz, versiones=versiones)
-    fila["sistemas"] = len(filas)
-    fila["alterados"] = [f["id"] for f in filas if not f["integro"]]
-    fila["actualizables"] = [f["id"] for f in filas if f["actualizable"]]
-    fila["interrumpida"] = bool(transaccion.interrumpida(raiz))
-    fila["ocupado"] = bool(transaccion.ocupado(raiz))
-    flujo = generar.ruta_flujo(raiz)
-    if flujo.is_file():
+def _project_report(path: str, versions: dict[str, str]) -> dict:
+    root = Path(path)
+    row: dict = {"ruta": path, "nombre": root.name, "existe": root.is_dir()}
+    if not row["existe"]:
+        return row
+    row["tipo"] = "actual" if (root / base.CARPETA_RAIZ).is_dir() else "sin_uxyngraphar"
+    if row["tipo"] != "actual":
+        return row
+    rows = repo.estado(root, versiones=versions)
+    row["sistemas"] = len(rows)
+    row["alterados"] = [r["id"] for r in rows if not r["integro"]]
+    row["actualizables"] = [r["id"] for r in rows if r["actualizable"]]
+    row["interrumpida"] = bool(transaction.interrumpida(root))
+    row["ocupado"] = bool(transaction.ocupado(root))
+    flow_path = generate.ruta_flujo(root)
+    if flow_path.is_file():
         try:
-            errores = esp.validar_flujo(generar.leer_flujo(raiz), {m["id"] for m in generar.instalados(raiz)})
-        except ValueError as e:
-            errores = [f"no es JSON válido: {e}"]
-        fila["flujo"] = errores or "válido"
+            errors = spec.validar_flujo(generate.leer_flujo(root), {m["id"] for m in generate.instalados(root)})
+        except ValueError as exc:
+            errors = [f"no es JSON v\u00e1lido: {exc}"]
+        row["flujo"] = errors or "v\u00e1lido"
     else:
-        fila["flujo"] = "no existe"
-    fila["archivos_agente"] = {n: (raiz / n).is_file() and generar.INICIO in (raiz / n).read_text(encoding="utf-8", errors="replace")
-                               for n in generar.ARCHIVOS_AGENTE}
+        row["flujo"] = "no existe"
+    row["archivos_agente"] = {
+        name: (root / name).is_file() and generate.INICIO in (root / name).read_text(encoding="utf-8", errors="replace")
+        for name in generate.ARCHIVOS_AGENTE
+    }
     try:
-        cfg = protecciones.leer_ajustes_claude(raiz / protecciones.CLAUDE) if (raiz / protecciones.CLAUDE).is_file() else {}
+        claude_path = root / protections.CLAUDE
+        cfg = protections.leer_ajustes_claude(claude_path) if claude_path.is_file() else {}
         deny = set(cfg.get("permissions", {}).get("deny", []))
-        faltan = [r for r in protecciones.reglas_deny(generar.instalados(raiz)) if r not in deny]
-        fila["protecciones"] = "al día" if not faltan else f"faltan {len(faltan)} reglas (uxyngraphar reparar --proyectos)"
-    except ValueError as e:
-        fila["protecciones"] = str(e)
-    fila["vocabulario_pendiente"] = vocabulario.pendientes(raiz)
+        missing = [r for r in protections.reglas_deny(generate.instalados(root)) if r not in deny]
+        row["protecciones"] = "al d\u00eda" if not missing else f"faltan {len(missing)} reglas (uxyngraphar reparar --proyectos)"
+    except ValueError as exc:
+        row["protecciones"] = str(exc)
+    row["vocabulario_pendiente"] = vocabulary.pendientes(root)
     import memorias_repo
-    fila["memorias_propuestas"] = memorias_repo.propuestas(raiz)
-    return fila
+
+    row["memorias_propuestas"] = memorias_repo.propuestas(root)
+    return row
+
+
+def build_report(network: bool = True) -> dict:
+    home = home_mod.carpeta()
+    active = tool_mod.ar.version_activa(str(home))
+    data: dict = {
+        "uxyngraphar": {
+            "version": tool_mod.version(), "instalada": tool_mod.instalada(), "activa": active,
+            "guardadas": tool_mod.ar.versiones_guardadas(str(home)), "carpeta": str(home),
+        },
+        "sistema": {"python": sys.version.split()[0], "ejecutable": sys.executable, "so": platform.platform()},
+        "comando": {
+            "lanzador": tool_mod.lanzador(), "en_path": bool(shutil.which("uxyngraphar")),
+            "path_bin": tool_mod.ar.en_path(tool_mod.ar.carpeta_bin(str(home))),
+        },
+    }
+    if network:
+        data["uxyngraphar"]["ultima"] = tool_mod.ultima()
+    import panel
+
+    panel_state = home_mod.leer_json(panel.ESTADO, None)
+    data["panel"] = ("abierto" if panel.panel_abierto() else "panel.json hu\u00e9rfano (uxyngraphar reparar)") if panel_state else "cerrado"
+    versions = sources_mod.versiones()
+    data["proyectos"] = []
+    for path in projects_mod.listar():
+        try:
+            data["proyectos"].append(_project_report(path, versions))
+        except Exception as exc:  # noqa: BLE001
+            data["proyectos"].append({"ruta": path, "nombre": Path(path).name, "error": f"{type(exc).__name__}: {exc}"})
+    return data
+
+
+def anonymize(data: dict) -> dict:
+    """Replace user home directory and full project paths with anonymized placeholders."""
+    text = json.dumps(data, ensure_ascii=False)
+    for proj in data.get("proyectos", []):
+        text = text.replace(json.dumps(proj["ruta"], ensure_ascii=False)[1:-1], f"<proyecto {proj['nombre']}>")
+    folder = data.get("uxyngraphar", {}).get("carpeta", "")
+    if folder and not folder.startswith(str(Path.home())):
+        text = text.replace(json.dumps(folder, ensure_ascii=False)[1:-1], "<carpeta de uxyngraphar>")
+    for user_home in {str(Path.home()), str(Path.home().resolve()), os.path.expanduser("~")}:
+        text = text.replace(json.dumps(user_home, ensure_ascii=False)[1:-1], "~")
+    return json.loads(text)
+
+
+def format_text(data: dict) -> str:
+    ux, sys_info = data["uxyngraphar"], data["sistema"]
+    kind = "instalada" if ux["instalada"] else "copia del repositorio"
+    active_str = ux["activa"] or "\u2014"
+    saved_str = ", ".join(ux["guardadas"]) or "\u2014"
+    lines = [f"uxyngraphar {ux['version']} ({kind}); activa: {active_str}; guardadas: {saved_str}", f"carpeta: {ux['carpeta']}"]
+    if "ultima" in ux:
+        latest = ux["ultima"]
+        new_note = " (hay una nueva)" if latest.get("hay_nueva") else ""
+        err_note = f" \u2014 sin red: {latest['error']}" if latest.get("error") else ""
+        lines.append(f"\u00faltima publicada: {latest.get('ultima') or '?'}{new_note}{err_note}")
+    launcher_str = data["comando"]["lanzador"] or "\u2014"
+    in_path_str = "s\u00ed" if data["comando"]["en_path"] else "no"
+    lines += [
+        f"Python {sys_info['python']} ({sys_info['ejecutable']}) en {sys_info['so']}",
+        f"comando: {launcher_str}; en el PATH: {in_path_str}",
+        f"panel: {data['panel']}", "", "Proyectos:",
+    ]
+    if not data["proyectos"]:
+        lines.append("  (ninguno en la lista: a\u00f1ade uno con \u00abuxyngraphar proyectos agregar RUTA\u00bb)")
+    for proj in data["proyectos"]:
+        if proj.get("error") or not proj.get("existe"):
+            lines.append(f"  {proj['nombre']}: {proj.get('error') or 'la carpeta ya no existe'}")
+            continue
+        if proj["tipo"] != "actual":
+            lines.append(f"  {proj['nombre']}: sin uxyngraphar")
+            continue
+        parts = [f"{proj['sistemas']} sistemas"]
+        parts += [f"alterados: {', '.join(proj['alterados'])}"] if proj["alterados"] else []
+        parts += [f"actualizables: {', '.join(proj['actualizables'])}"] if proj["actualizables"] else []
+        parts += ["cambio interrumpido (reparar)"] if proj["interrumpida"] else []
+        flow_val = proj["flujo"] if isinstance(proj["flujo"], str) else "; ".join(proj["flujo"])
+        parts += [f"flujo.uxyn.json: {flow_val}"]
+        missing_agent = [n for n, ok in proj["archivos_agente"].items() if not ok]
+        parts += [f"sin bloque en {', '.join(missing_agent)}"] if missing_agent else []
+        parts += [f"protecciones: {proj['protecciones']}"]
+        parts += [f"{proj['vocabulario_pendiente']} fichas con status heredados"] if proj["vocabulario_pendiente"] else []
+        parts += [f"{proj['memorias_propuestas']} memorias propuestas por aprobar"] if proj.get("memorias_propuestas") else []
+        lines.append(f"  {proj['nombre']}: " + "; ".join(parts))
+    return "\n".join(lines) + "\n"
+
+
+def build_warnings(network: bool = True) -> list[dict]:
+    """Build actionable dashboard warnings: [{tipo, mensaje, accion, ruta}]."""
+    import nucleo
+
+    data = build_report(network)
+    out = []
+    latest = data["uxyngraphar"].get("ultima") or {}
+    if latest.get("hay_nueva"):
+        out.append({"tipo": "version", "mensaje": f"Hay una versi\u00f3n nueva de uxyngraphar: {latest['ultima']}.", "accion": "actualizar", "ruta": ""})
+    for proj in data["proyectos"]:
+        if proj.get("tipo") != "actual":
+            continue
+        if proj["interrumpida"]:
+            out.append({"tipo": "interrumpida", "mensaje": f"{proj['nombre']}: un cambio qued\u00f3 a medias.", "accion": "reparar", "ruta": proj["ruta"]})
+        if proj.get("alterados"):
+            ids = ", ".join(proj["alterados"][:5])
+            more = f" (+{len(proj['alterados']) - 5})" if len(proj["alterados"]) > 5 else ""
+            out.append({"tipo": "integridad", "mensaje": f"{proj['nombre']}: sistema(s) alterado(s): {ids}{more}. Reinstala o repara.", "accion": "reparar", "ruta": proj["ruta"]})
+        try:
+            if base.flujo_cambiado_fuera(Path(proj["ruta"])):
+                out.append({"tipo": "flujo", "mensaje": f"{proj['nombre']}: flujo.uxyn.json cambi\u00f3 fuera del panel/CLI.", "accion": "abrir", "ruta": proj["ruta"]})
+        except OSError:
+            pass
+        prot = proj.get("protecciones") or ""
+        if isinstance(prot, str) and prot not in ("al d\u00eda", "") and not prot.startswith("v\u00e1lido"):
+            if "faltan" in prot or "Error" in prot or "error" in prot.lower():
+                out.append({"tipo": "protecciones", "mensaje": f"{proj['nombre']}: protecciones {prot}", "accion": "reparar", "ruta": proj["ruta"]})
+        if proj["actualizables"]:
+            out.append({"tipo": "actualizable", "mensaje": f"{proj['nombre']}: {len(proj['actualizables'])} sistema(s) con versi\u00f3n nueva.", "accion": "abrir", "ruta": proj["ruta"]})
+        if isinstance(proj["flujo"], list):
+            out.append({"tipo": "flujo", "mensaje": f"{proj['nombre']}: flujo.uxyn.json no es v\u00e1lido.", "accion": "reparar", "ruta": proj["ruta"]})
+        if proj["vocabulario_pendiente"]:
+            out.append({"tipo": "vocabulario", "mensaje": f"{proj['nombre']}: {proj['vocabulario_pendiente']} ficha(s) con status antiguos.", "accion": "abrir", "ruta": proj["ruta"]})
+        if proj.get("memorias_propuestas"):
+            out.append({"tipo": "memorias", "mensaje": f"{proj['nombre']}: {proj['memorias_propuestas']} memoria(s) propuesta(s) por el agente esperan tu decisi\u00f3n.", "accion": "abrir", "ruta": proj["ruta"]})
+        try:
+            nucleo.asegurar_recibos(Path(proj["ruta"]), origen="avisos")
+        except OSError:
+            pass
+    for alert in nucleo.alertas(limite=10, solo_no_vistas=True):
+        out.append({"tipo": alert.get("tipo") or "alerta", "mensaje": alert.get("mensaje") or "", "accion": "abrir", "ruta": alert.get("proyecto") or ""})
+    return out
+
+
+# 1.x compatibility aliases
+casa, fuentes, esp, generar = home_mod, sources_mod, spec, generate
+herramienta, protecciones, proyectos, transaccion, vocabulario = tool_mod, protections, projects_mod, transaction, vocabulary
+_proyecto, anonimizar, texto = _project_report, anonymize, format_text
 
 
 def informe(red: bool = True) -> dict:
-    home = casa.carpeta()
-    activa = herramienta.ar.version_activa(str(home))
-    datos: dict = {
-        "uxyngraphar": {"version": herramienta.version(), "instalada": herramienta.instalada(), "activa": activa,
-                        "guardadas": herramienta.ar.versiones_guardadas(str(home)), "carpeta": str(home)},
-        "sistema": {"python": sys.version.split()[0], "ejecutable": sys.executable, "so": platform.platform()},
-        "comando": {"lanzador": herramienta.lanzador(), "en_path": bool(shutil.which("uxyngraphar")),
-                    "path_bin": herramienta.ar.en_path(herramienta.ar.carpeta_bin(str(home)))},
-    }
-    if red:
-        datos["uxyngraphar"]["ultima"] = herramienta.ultima()
-    import panel
-    estado_panel = casa.leer_json(panel.ESTADO, None)
-    datos["panel"] = ("abierto" if panel.panel_abierto() else "panel.json huérfano (uxyngraphar reparar)") if estado_panel else "cerrado"
-    versiones = fuentes.versiones()
-    datos["proyectos"] = []
-    for ruta in proyectos.listar():
-        try:
-            datos["proyectos"].append(_proyecto(ruta, versiones))
-        except Exception as e:  # noqa: BLE001 - un proyecto ilegible no impide el informe de los demás
-            datos["proyectos"].append({"ruta": ruta, "nombre": Path(ruta).name, "error": f"{type(e).__name__}: {e}"})
-    return datos
-
-
-def anonimizar(datos: dict) -> dict:
-    """Quita la carpeta personal y las rutas completas de los proyectos (se queda el nombre de cada uno)."""
-    texto = json.dumps(datos, ensure_ascii=False)
-    for p in datos.get("proyectos", []):
-        texto = texto.replace(json.dumps(p["ruta"], ensure_ascii=False)[1:-1], f"<proyecto {p['nombre']}>")
-    carpeta = datos.get("uxyngraphar", {}).get("carpeta", "")
-    if carpeta and not carpeta.startswith(str(Path.home())):
-        texto = texto.replace(json.dumps(carpeta, ensure_ascii=False)[1:-1], "<carpeta de uxyngraphar>")
-    for casa_usuario in {str(Path.home()), str(Path.home().resolve()), os.path.expanduser("~")}:
-        texto = texto.replace(json.dumps(casa_usuario, ensure_ascii=False)[1:-1], "~")
-    return json.loads(texto)
-
-
-def texto(datos: dict) -> str:
-    u, s = datos["uxyngraphar"], datos["sistema"]
-    lineas = [f"uxyngraphar {u['version']} ({'instalada' if u['instalada'] else 'copia del repositorio'}); activa: {u['activa'] or '—'}; "
-              f"guardadas: {', '.join(u['guardadas']) or '—'}",
-              f"carpeta: {u['carpeta']}"]
-    if "ultima" in u:
-        ultima = u["ultima"]
-        lineas.append(f"última publicada: {ultima.get('ultima') or '?'}" + (" (hay una nueva)" if ultima.get("hay_nueva") else "")
-                      + (f" — sin red: {ultima['error']}" if ultima.get("error") else ""))
-    lineas += [f"Python {s['python']} ({s['ejecutable']}) en {s['so']}",
-               f"comando: {datos['comando']['lanzador'] or '—'}; en el PATH: {'sí' if datos['comando']['en_path'] else 'no'}",
-               f"panel: {datos['panel']}", "", "Proyectos:"]
-    if not datos["proyectos"]:
-        lineas.append("  (ninguno en la lista: añade uno con «uxyngraphar proyectos agregar RUTA»)")
-    for p in datos["proyectos"]:
-        if p.get("error") or not p.get("existe"):
-            lineas.append(f"  {p['nombre']}: {p.get('error') or 'la carpeta ya no existe'}")
-            continue
-        if p["tipo"] != "actual":
-            lineas.append(f"  {p['nombre']}: sin uxyngraphar")
-            continue
-        partes = [f"{p['sistemas']} sistemas"]
-        partes += [f"alterados: {', '.join(p['alterados'])}"] if p["alterados"] else []
-        partes += [f"actualizables: {', '.join(p['actualizables'])}"] if p["actualizables"] else []
-        partes += ["cambio interrumpido (reparar)"] if p["interrumpida"] else []
-        partes += [f"flujo.uxyn.json: {p['flujo'] if isinstance(p['flujo'], str) else '; '.join(p['flujo'])}"]
-        faltan = [n for n, ok in p["archivos_agente"].items() if not ok]
-        partes += [f"sin bloque en {', '.join(faltan)}"] if faltan else []
-        partes += [f"protecciones: {p['protecciones']}"]
-        partes += [f"{p['vocabulario_pendiente']} fichas con status heredados"] if p["vocabulario_pendiente"] else []
-        partes += [f"{p['memorias_propuestas']} memorias propuestas por aprobar"] if p.get("memorias_propuestas") else []
-        lineas.append(f"  {p['nombre']}: " + "; ".join(partes))
-    return "\n".join(lineas) + "\n"
+    return build_report(network=red)
 
 
 def avisos(red: bool = True) -> list[dict]:
-    """Lo que pide atención, para la portada del panel: {tipo, mensaje, accion, ruta}."""
-    import nucleo
-    datos = informe(red)
-    salida = []
-    ultima = datos["uxyngraphar"].get("ultima") or {}
-    if ultima.get("hay_nueva"):
-        salida.append({"tipo": "version", "mensaje": f"Hay una versión nueva de uxyngraphar: {ultima['ultima']}.",
-                       "accion": "actualizar", "ruta": ""})
-    for p in datos["proyectos"]:
-        if p.get("tipo") != "actual":
-            continue
-        if p["interrumpida"]:
-            salida.append({"tipo": "interrumpida", "mensaje": f"{p['nombre']}: un cambio quedó a medias.", "accion": "reparar", "ruta": p["ruta"]})
-        if p.get("alterados"):
-            ids = ", ".join(p["alterados"][:5])
-            mas = f" (+{len(p['alterados']) - 5})" if len(p["alterados"]) > 5 else ""
-            salida.append({"tipo": "integridad", "mensaje": f"{p['nombre']}: sistema(s) alterado(s): {ids}{mas}. Reinstala o repara.",
-                           "accion": "reparar", "ruta": p["ruta"]})
-        # Flujo tocado fuera del motor (huella) o JSON inválido
-        try:
-            if base.flujo_cambiado_fuera(Path(p["ruta"])):
-                salida.append({"tipo": "flujo", "mensaje": f"{p['nombre']}: flujo.uxyn.json cambió fuera del panel/CLI.",
-                               "accion": "abrir", "ruta": p["ruta"]})
-        except OSError:
-            pass
-        prot = p.get("protecciones") or ""
-        if isinstance(prot, str) and prot not in ("al día", "") and not prot.startswith("válido"):
-            if "faltan" in prot or "Error" in prot or "error" in prot.lower():
-                salida.append({"tipo": "protecciones", "mensaje": f"{p['nombre']}: protecciones {prot}",
-                               "accion": "reparar", "ruta": p["ruta"]})
-        if p["actualizables"]:
-            salida.append({"tipo": "actualizable", "mensaje": f"{p['nombre']}: {len(p['actualizables'])} sistema(s) con versión nueva.",
-                           "accion": "abrir", "ruta": p["ruta"]})
-        if isinstance(p["flujo"], list):
-            salida.append({"tipo": "flujo", "mensaje": f"{p['nombre']}: flujo.uxyn.json no es válido.", "accion": "reparar", "ruta": p["ruta"]})
-        if p["vocabulario_pendiente"]:
-            salida.append({"tipo": "vocabulario", "mensaje": f"{p['nombre']}: {p['vocabulario_pendiente']} ficha(s) con status antiguos.",
-                           "accion": "abrir", "ruta": p["ruta"]})
-        if p.get("memorias_propuestas"):
-            salida.append({"tipo": "memorias", "mensaje": f"{p['nombre']}: {p['memorias_propuestas']} memoria(s) propuesta(s) por el agente esperan tu decisión.",
-                           "accion": "abrir", "ruta": p["ruta"]})
-        # Recibos ausentes (aviso suave)
-        try:
-            nucleo.asegurar_recibos(Path(p["ruta"]), origen="avisos")
-        except OSError:
-            pass
-    # Cola local de alertas no vistas
-    for a in nucleo.alertas(limite=10, solo_no_vistas=True):
-        salida.append({"tipo": a.get("tipo") or "alerta", "mensaje": a.get("mensaje") or "",
-                       "accion": "abrir", "ruta": a.get("proyecto") or ""})
-    return salida
+    return build_warnings(network=red)

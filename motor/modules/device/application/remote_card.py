@@ -1,18 +1,6 @@
-"""Cliente del servidor de sistemas de gobernanza (`/v1/sistemas`): índice, búsqueda, descarga y publicación.
-
-Servidor: `UXYNGRAPHAR_SERVIDOR`, si no la clave «servidor» de `casa.json`, si no SERVIDOR_POR_DEFECTO.
-`UXYNGRAPHAR_SIN_RED=1` lo apaga (las pruebas y los equipos sin red trabajan solo con el catálogo local).
-
-Caché en la casa (`~/.uxyngraphar/sistemas-de-gobernanza/`):
-  indice.json                                   último índice recibido (+ etag y hora), sirve sin red
-  biblioteca.json                               tu biblioteca (lo adquirido y lo propio, ADR 0012), sirve sin red
-  <editor>/<id>/<version>/<id>/                 sistemas traídos, ya construidos y en solo lectura
-Solo la biblioteca estándar (ADR 0001): urllib, json, hashlib.
-"""
-
+"""Remote governance system cards, cache download, user library, and device session auth."""
 from __future__ import annotations
 
-import contextlib
 import json
 import os
 import re
@@ -20,296 +8,331 @@ import shutil
 import tempfile
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
-import artefacto
-import casa
-import especificacion as esp
+import artefacto as artifact_mod
+import casa as home_mod
+import especificacion as spec
 
-base = esp.base
+base = spec.base
 
-SERVIDOR_POR_DEFECTO = "https://api.uxyngraphar.com/v1"
-CARPETA_CACHE = "sistemas-de-gobernanza"
-ARCHIVO_INDICE = "indice.json"
-ARCHIVO_BIBLIOTECA = "biblioteca.json"
-ARCHIVO_SESION = "sesion.json"
-VIGENCIA_INDICE = 600          # segundos antes de volver a preguntar por el índice
-SEGUNDOS_RED = 15
-SEGUNDOS_INDICE = 5            # el índice se consulta al listar proyectos: sin red no debe frenar
-PAUSA_TRAS_FALLO = 60          # tras un fallo de red no se vuelve a intentar en este proceso durante este tiempo
-MARCA_COMPLETO = ".completo"
-REFERENCIA = re.compile(r"^(?:(?P<editor>[a-z0-9]+(?:-[a-z0-9]+)*)/)?(?P<id>[a-z0-9]+(?:-[a-z0-9]+)*)(?:@(?P<version>\d+\.\d+\.\d+))?$")
-
-# Circular controlado: remoto.py importa este módulo al final, cuando ya definió estas piezas.
+# Controlled circular import: `remote.py` imports this submodule at the bottom after defining these.
 from .remote import (  # noqa: E402
-    SinServidor,
-    NoEncontrado,
-    _vivo,
+    CACHE_DIR_NAME,
+    COMPLETE_MARKER,
+    DEFAULT_SERVER,
+    FAIL_COOLDOWN,
+    INDEX_FILE,
+    INDEX_TIMEOUT,
+    INDEX_TTL,
+    LIBRARY_FILE,
+    NET_TIMEOUT,
+    NoServer,
+    NotFound,
+    REF_RE,
+    SESSION_FILE,
+    SESSION_PREFIX,
+    _live,
 )
 
-# Lectura en vivo: el parche sobre el módulo canónico (o la fachada que escribe en él) se ve aquí.
-servidor = _vivo("servidor")
-cache = _vivo("cache")
-_pedir = _vivo("_pedir")
-_json = _vivo("_json")
-indice = _vivo("indice")
-resolver = _vivo("resolver")
+# Live lookups: patches on the canonical module (or its 1.x facade) are observed here.
+server_url = _live("servidor")
+cache_dir = _live("cache")
+_request = _live("_pedir")
+_fetch_json = _live("_json")
+fetch_index = _live("indice")
+resolve_ref = _live("resolver")
 
 
-def ficha(ref: str) -> dict:
-    r = resolver(ref)
+def system_card(ref: str) -> dict:
+    resolved = resolve_ref(ref)
     try:
-        return {**_json(f"/sistemas/{r['editor']}/{r['id']}"), "resuelta": r}
-    except SinServidor:
-        return {**next(s for s in indice()["sistemas"] if s["id"] == r["id"] and s["editor"] == r["editor"]), "resuelta": r}
+        return {**_fetch_json(f"/sistemas/{resolved['editor']}/{resolved['id']}"), "resuelta": resolved}
+    except NoServer:
+        entry = next(s for s in fetch_index()["sistemas"] if s["id"] == resolved["id"] and s["editor"] == resolved["editor"])
+        return {**entry, "resuelta": resolved}
 
 
-def en_cache(editor: str, pid: str, version: str) -> Path | None:
-    c = cache() / editor / pid / version
-    return c / pid if (c / MARCA_COMPLETO).is_file() and (c / pid).is_dir() else None
+def cached_path(publisher: str, sid: str, version: str) -> Path | None:
+    folder = cache_dir() / publisher / sid / version
+    return folder / sid if (folder / COMPLETE_MARKER).is_file() and (folder / sid).is_dir() else None
 
 
-def traer(ref: str) -> Path:
-    """Descarga (si no está en la caché) la versión resuelta, comprueba su sha256, la valida y devuelve la carpeta
-    construida `<cache>/<editor>/<id>/<version>/<id>/`."""
-    r = resolver(ref)
-    hecho = en_cache(r["editor"], r["id"], r["version"])
-    if hecho and base.integro(base.comprobar_integridad(hecho)):
-        return hecho
-    destino = cache() / r["editor"] / r["id"] / r["version"]
-    if destino.exists():
+def fetch_system(ref: str) -> Path:
+    """Download, verify sha256, unpack, and cache `<cache>/<editor>/<id>/<version>/<id>/`."""
+    resolved = resolve_ref(ref)
+    cached = cached_path(resolved["editor"], resolved["id"], resolved["version"])
+    if cached and base.integro(base.comprobar_integridad(cached)):
+        return cached
+    dest = cache_dir() / resolved["editor"] / resolved["id"] / resolved["version"]
+    if dest.exists():
         import repo
-        repo.borrar_arbol(destino)
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=destino.parent, prefix=".descargando-") as tmp:
-        zip_ = Path(tmp) / artefacto.nombre(r["id"], r["version"])
-        with _pedir(f"/sistemas/{r['editor']}/{r['id']}/versiones/{r['version']}/descarga",
-                    cabeceras={"Accept": "application/zip", **_autorizacion()}) as resp, open(zip_, "wb") as f:
-            shutil.copyfileobj(resp, f)
-        huella = artefacto.sha256_de(zip_)
-        if r.get("sha256") and huella != r["sha256"]:
-            raise artefacto.ArtefactoInvalido(f"{r['id']}@{r['version']}: sha256 distinto al del índice ({huella} ≠ {r['sha256']})")
-        pid, m = artefacto.leer(zip_)
-        if pid != r["id"] or m.get("version") != r["version"]:
-            raise artefacto.ArtefactoInvalido(f"el artefacto trae {pid}@{m.get('version')} y se pidió {r['id']}@{r['version']}")
-        carpeta = artefacto.desempaquetar(zip_, Path(tmp) / "x")
-        final = Path(tmp) / "final"
-        final.mkdir()
-        carpeta.rename(final / pid)
-        (final / MARCA_COMPLETO).write_text(json.dumps({"sha256": huella, "editor": r["editor"]}) + "\n", encoding="utf-8")
-        final.rename(destino)
+        repo.borrar_arbol(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".descargando-") as tmp:
+        zip_path = Path(tmp) / artifact_mod.nombre(resolved["id"], resolved["version"])
+        url_path = f"/sistemas/{resolved['editor']}/{resolved['id']}/versiones/{resolved['version']}/descarga"
+        with _request(url_path, cabeceras={"Accept": "application/zip", **_auth_headers()}) as resp, open(zip_path, "wb") as handle:
+            shutil.copyfileobj(resp, handle)
+        digest = artifact_mod.sha256_de(zip_path)
+        if resolved.get("sha256") and digest != resolved["sha256"]:
+            raise artifact_mod.ArtefactoInvalido(
+                f"{resolved['id']}@{resolved['version']}: sha256 distinto al del \u00edndice ({digest} \u2260 {resolved['sha256']})"
+            )
+        sid, manifest = artifact_mod.leer(zip_path)
+        if sid != resolved["id"] or manifest.get("version") != resolved["version"]:
+            raise artifact_mod.ArtefactoInvalido(
+                f"el artefacto trae {sid}@{manifest.get('version')} y se pidi\u00f3 {resolved['id']}@{resolved['version']}"
+            )
+        unpacked = artifact_mod.desempaquetar(zip_path, Path(tmp) / "x")
+        staged = Path(tmp) / "final"
+        staged.mkdir()
+        unpacked.rename(staged / sid)
+        (staged / COMPLETE_MARKER).write_text(json.dumps({"sha256": digest, "editor": resolved["editor"]}) + "\n", encoding="utf-8")
+        staged.rename(dest)
     import repo
-    repo.solo_lectura(destino / r["id"])
-    return destino / r["id"]
+    repo.solo_lectura(dest / resolved["id"])
+    return dest / resolved["id"]
 
 
-def _biblioteca_guardada() -> dict:
+def _saved_library() -> dict:
     try:
-        datos = json.loads((cache() / ARCHIVO_BIBLIOTECA).read_text(encoding="utf-8"))
+        data = json.loads((cache_dir() / LIBRARY_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    if not isinstance(datos, dict) or not isinstance(datos.get("sistemas"), list):
+    if not isinstance(data, dict) or not isinstance(data.get("sistemas"), list):
         return {}
     try:
-        actual = servidor()
-    except SinServidor:
-        actual = None
-    # La biblioteca de otro servidor no vale para este.
-    return datos if not actual or datos.get("_servidor") in (None, actual) else {}
+        current = server_url()
+    except NoServer:
+        current = None
+    return data if not current or data.get("_servidor") in (None, current) else {}
 
 
-def _sistemas_biblioteca() -> list[dict]:
-    """Lo de la biblioteca guardada con forma de índice ({editor, id, titulo, versiones: [...]}), sin usar la red."""
-    salida = []
-    for b in _biblioteca_guardada().get("sistemas", []):
-        if not isinstance(b, dict) or not REFERENCIA.match(f"{b.get('editor')}/{b.get('id')}"):
+def _library_systems() -> list[dict]:
+    """Convert cached library entries into index-shaped dicts without using the network."""
+    out = []
+    for item in _saved_library().get("sistemas", []):
+        if not isinstance(item, dict) or not REF_RE.match(f"{item.get('editor')}/{item.get('id')}"):
             continue
-        versiones = [{"version": b["version"], "sha256": b.get("sha256") or "", "tamano": b.get("tamano") or 0,
-                      "motor": b.get("motor") or ">=0.0", "retirada": False}] if b.get("version") else []
-        salida.append({"editor": b["editor"], "id": b["id"], "titulo": b.get("titulo", ""), "versiones": versiones,
-                       "origen": b.get("origen"), "de_pago": bool(b.get("de_pago")), "privado": bool(b.get("privado"))})
-    return salida
+        versions = (
+            [{"version": item["version"], "sha256": item.get("sha256") or "", "tamano": item.get("tamano") or 0,
+              "motor": item.get("motor") or ">=0.0", "retirada": False}]
+            if item.get("version") else []
+        )
+        out.append({
+            "editor": item["editor"], "id": item["id"], "titulo": item.get("titulo", ""), "versiones": versions,
+            "origen": item.get("origen"), "de_pago": bool(item.get("de_pago")), "privado": bool(item.get("privado")),
+        })
+    return out
 
 
-def _con_biblioteca(publicos: list[dict]) -> list[dict]:
-    """El índice público más lo de la biblioteca que no aparece en él (lo de pago y lo privado)."""
-    vistos = {(s.get("editor"), s.get("id")) for s in publicos}
-    return [*publicos, *(s for s in _sistemas_biblioteca() if (s["editor"], s["id"]) not in vistos)]
+def _with_library(public_items: list[dict]) -> list[dict]:
+    """Merge public index items with private/paid library items not listed publicly."""
+    seen = {(s.get("editor"), s.get("id")) for s in public_items}
+    return [*public_items, *(s for s in _library_systems() if (s["editor"], s["id"]) not in seen)]
+
+
+def fetch_library(refresh: bool = True) -> dict:
+    """Fetch `/me/biblioteca` with session auth (304 on ETag match; falls back to cache offline)."""
+    saved = _saved_library()
+    if not refresh and saved:
+        return saved
+    if not auth_token():
+        raise PermissionError("sin sesi\u00f3n: uxyngraphar iniciar-sesion")
+    headers = {**_auth_headers()}
+    if saved.get("_etag") and saved.get("_servidor") == server_url():
+        headers["If-None-Match"] = saved["_etag"]
+    try:
+        with _request("/me/biblioteca", cabeceras=headers) as resp:
+            if getattr(resp, "code", 200) == 304:
+                data = saved
+            else:
+                data = json.loads(resp.read().decode("utf-8"))
+                if not isinstance(data, dict) or not isinstance(data.get("sistemas"), list):
+                    raise NoServer("el servidor devolvi\u00f3 una biblioteca inv\u00e1lida")
+                data["_etag"] = resp.headers.get("ETag", "")
+    except NoServer:
+        if saved:
+            return saved
+        raise
+    data.update(_recibido=time.time(), _servidor=server_url(), _usuario=session_info().get("usuario"))
+    cache_dir().mkdir(parents=True, exist_ok=True)
+    (cache_dir() / LIBRARY_FILE).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return data
+
+
+def forget_library() -> bool:
+    path = cache_dir() / LIBRARY_FILE
+    if path.is_file():
+        path.unlink()
+        return True
+    return False
+
+
+def sync_library(notify=None) -> dict:
+    """Download all compatible library systems into the local cache without modifying repos."""
+    data = fetch_library(refresh=True)
+    out = {"total": 0, "descargados": [], "al_dia": [], "omitidos": [], "fallidos": []}
+    for item in data.get("sistemas", []):
+        if not isinstance(item, dict):
+            continue
+        ref = f"{item.get('editor')}/{item.get('id')}"
+        out["total"] += 1
+        if not item.get("version") or not item.get("sha256"):
+            out["omitidos"].append({"ref": ref, "motivo": "sin versi\u00f3n publicada"})
+            continue
+        if not spec.motor_compatible(item.get("motor") or ">=0.0"):
+            out["omitidos"].append({"ref": ref, "motivo": f"requiere motor {item['motor']}"})
+            continue
+        if cached_path(item["editor"], item["id"], item["version"]):
+            out["al_dia"].append(ref)
+            continue
+        try:
+            fetch_system(f"{ref}@{item['version']}")
+            out["descargados"].append(f"{ref}@{item['version']}")
+            if notify:
+                notify(f"{ref}@{item['version']}")
+        except (NoServer, NotFound, PermissionError, artifact_mod.ArtefactoInvalido, OSError, ValueError) as exc:
+            out["fallidos"].append({"ref": ref, "error": str(exc)})
+    return out
+
+
+def clear_cache() -> int:
+    """Delete cached remote systems and saved index; return count of cached versions removed."""
+    folder = cache_dir()
+    if not folder.is_dir():
+        return 0
+    count = len(list(folder.glob(f"*/*/*/{COMPLETE_MARKER}")))
+    import repo
+    repo.borrar_arbol(folder)
+    return count
+
+
+class SessionRejected(PermissionError):
+    """Raised when the user rejects the device code or it expires before approval."""
+
+
+def session_info() -> dict:
+    data = home_mod.leer_json(SESSION_FILE, {})
+    if not isinstance(data, dict) or not data.get("token"):
+        return {}
+    data.setdefault("tipo", "sesion" if str(data["token"]).startswith(SESSION_PREFIX) else "publicacion")
+    return data
+
+
+def auth_token() -> str | None:
+    if os.environ.get("UXYNGRAPHAR_TOKEN"):
+        return os.environ["UXYNGRAPHAR_TOKEN"]
+    data = session_info()
+    if not data:
+        return None
+    try:
+        current = server_url()
+    except NoServer:
+        current = None
+    if data.get("servidor") and current and data["servidor"] != current:
+        return None
+    return data.get("token")
+
+
+def _auth_headers() -> dict:
+    tok = auth_token()
+    return {"Authorization": f"Bearer {tok}"} if tok else {}
+
+
+def save_token(value: str) -> Path:
+    if not re.fullmatch(r"[A-Za-z0-9._~+/=-]{16,512}", value or ""):
+        raise ValueError("token de publicaci\u00f3n con formato inv\u00e1lido")
+    kind = "sesion" if value.startswith(SESSION_PREFIX) else "publicacion"
+    return home_mod.escribir_json(SESSION_FILE, {"tipo": kind, "token": value, "servidor": server_url()}, privado=True)
+
+
+def delete_token() -> bool:
+    path = home_mod.carpeta() / SESSION_FILE
+    if path.is_file():
+        path.unlink()
+        return True
+    return False
+
+
+def _request_json(path: str, body: dict | None = None, method: str = "POST", with_session: bool = False,
+                  timeout: float = NET_TIMEOUT) -> tuple[int, dict]:
+    """Like `_request`, returning (HTTP status, JSON dict) even on 4xx for device auth polling."""
+    headers = {"Content-Type": "application/json", **(_auth_headers() if with_session else {})}
+    payload = json.dumps(body or {}).encode() if method in ("POST", "PUT", "PATCH") else None
+    url = server_url()
+    if not url:
+        raise NoServer("sin red (UXYNGRAPHAR_SIN_RED)")
+    req = urllib.request.Request(  # noqa: S310 - configured https server
+        url + path, data=payload, method=method,
+        headers={"User-Agent": f"uxyngraphar/{spec.VERSION_MOTOR}", "Accept": "application/json", **headers},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - configured https server
+            text = resp.read().decode("utf-8")
+            return resp.status, (json.loads(text) if text.strip() else {})
+    except urllib.error.HTTPError as exc:
+        try:
+            return exc.code, json.loads(exc.read().decode("utf-8") or "{}")
+        except (ValueError, OSError):
+            return exc.code, {}
+        finally:
+            exc.close()
+    except (urllib.error.URLError, OSError) as exc:
+        raise NoServer(f"{url}: no responde ({getattr(exc, 'reason', exc)})") from None
+
+
+def _error_message(body: dict, default: str) -> str:
+    msg = body.get("message") or body.get("error") or default
+    return "; ".join(msg) if isinstance(msg, list) else str(msg)
+
+
+def device_name() -> str:
+    import platform
+    import socket
+    host = socket.gethostname().split(".")[0] or "equipo"
+    return f"{host} ({platform.system() or 'sistema'})"[:80]
+
+
+def request_device_code(device: str | None = None) -> dict:
+    """Step 1 of device login: request `{codigo_dispositivo, codigo_usuario, url, ...}`."""
+    code, body = _request_json("/dispositivo/codigo", {"equipo": device or device_name()})
+    if code not in {200, 201}:
+        raise NoServer(_error_message(body, f"no se pudo iniciar sesi\u00f3n (HTTP {code})"))
+    if not body.get("codigo_dispositivo") or not body.get("codigo_usuario"):
+        raise NoServer("el servidor devolvi\u00f3 una respuesta inesperada")
+    return body
+
+
+# 1.x compatibility aliases
+artefacto, casa, esp = artifact_mod, home_mod, spec
+SERVIDOR_POR_DEFECTO, CARPETA_CACHE, ARCHIVO_INDICE = DEFAULT_SERVER, CACHE_DIR_NAME, INDEX_FILE
+ARCHIVO_BIBLIOTECA, ARCHIVO_SESION, VIGENCIA_INDICE = LIBRARY_FILE, SESSION_FILE, INDEX_TTL
+SEGUNDOS_RED, SEGUNDOS_INDICE, PAUSA_TRAS_FALLO = NET_TIMEOUT, INDEX_TIMEOUT, FAIL_COOLDOWN
+MARCA_COMPLETO, REFERENCIA, PREFIJO_SESION = COMPLETE_MARKER, REF_RE, SESSION_PREFIX
+SinServidor, NoEncontrado, SesionRechazada = NoServer, NotFound, SessionRejected
+servidor, cache, _pedir, _json, indice, resolver = server_url, cache_dir, _request, _fetch_json, fetch_index, resolve_ref
+ficha, en_cache, traer = system_card, cached_path, fetch_system
+_biblioteca_guardada, _sistemas_biblioteca, _con_biblioteca = _saved_library, _library_systems, _with_library
+olvidar_biblioteca, limpiar_cache = forget_library, clear_cache
+sesion, token, _autorizacion, guardar_token, borrar_token = session_info, auth_token, _auth_headers, save_token, delete_token
+_mensaje, nombre_equipo = _error_message, device_name
 
 
 def biblioteca(refrescar: bool = True) -> dict:
-    """Pide `/me/biblioteca` con la sesión (304 si no cambió). Sin red devuelve la guardada; sin sesión, lanza
-    PermissionError. {"sistemas": [{editor, id, titulo, version, sha256, tamano, motor, origen, de_pago, privado}]}"""
-    guardada = _biblioteca_guardada()
-    if not refrescar and guardada:
-        return guardada
-    if not token():
-        raise PermissionError("sin sesión: uxyngraphar iniciar-sesion")
-    cabeceras = {**_autorizacion()}
-    if guardada.get("_etag") and guardada.get("_servidor") == servidor():
-        cabeceras["If-None-Match"] = guardada["_etag"]
-    try:
-        with _pedir("/me/biblioteca", cabeceras=cabeceras) as r:
-            if getattr(r, "code", 200) == 304:
-                datos = guardada
-            else:
-                datos = json.loads(r.read().decode("utf-8"))
-                if not isinstance(datos, dict) or not isinstance(datos.get("sistemas"), list):
-                    raise SinServidor("el servidor devolvió una biblioteca inválida")
-                datos["_etag"] = r.headers.get("ETag", "")
-    except SinServidor:
-        if guardada:
-            return guardada
-        raise
-    datos.update(_recibido=time.time(), _servidor=servidor(), _usuario=sesion().get("usuario"))
-    cache().mkdir(parents=True, exist_ok=True)
-    (cache() / ARCHIVO_BIBLIOTECA).write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
-    return datos
-
-
-def olvidar_biblioteca() -> bool:
-    ruta = cache() / ARCHIVO_BIBLIOTECA
-    if ruta.is_file():
-        ruta.unlink()
-        return True
-    return False
+    return fetch_library(refresh=refrescar)
 
 
 def sincronizar(avisar=None) -> dict:
-    """Trae a la caché todo lo de la biblioteca (comprobando cada sha256). Nunca toca los repos: las
-    actualizaciones se aplican por repo cuando la persona decide. {"total", "descargados", "al_dia", "omitidos", "fallidos"}"""
-    datos = biblioteca(refrescar=True)
-    salida = {"total": 0, "descargados": [], "al_dia": [], "omitidos": [], "fallidos": []}
-    for b in datos.get("sistemas", []):
-        if not isinstance(b, dict):
-            continue
-        ref = f"{b.get('editor')}/{b.get('id')}"
-        salida["total"] += 1
-        if not b.get("version") or not b.get("sha256"):
-            salida["omitidos"].append({"ref": ref, "motivo": "sin versión publicada"})
-            continue
-        if not esp.motor_compatible(b.get("motor") or ">=0.0"):
-            salida["omitidos"].append({"ref": ref, "motivo": f"requiere motor {b['motor']}"})
-            continue
-        if en_cache(b["editor"], b["id"], b["version"]):
-            salida["al_dia"].append(ref)
-            continue
-        try:
-            traer(f"{ref}@{b['version']}")
-            salida["descargados"].append(f"{ref}@{b['version']}")
-            if avisar:
-                avisar(f"{ref}@{b['version']}")
-        except (SinServidor, NoEncontrado, PermissionError, artefacto.ArtefactoInvalido, OSError, ValueError) as e:
-            salida["fallidos"].append({"ref": ref, "error": str(e)})
-    return salida
-
-
-def limpiar_cache() -> int:
-    """Borra los sistemas traídos y el índice guardado; devuelve cuántas versiones había."""
-    c = cache()
-    if not c.is_dir():
-        return 0
-    n = len(list(c.glob(f"*/*/*/{MARCA_COMPLETO}")))
-    import repo
-    repo.borrar_arbol(c)
-    return n
-
-
-class SesionRechazada(PermissionError):
-    """La persona rechazó el código o caducó antes de aprobarlo."""
-
-
-def sesion() -> dict:
-    datos = casa.leer_json(ARCHIVO_SESION, {})
-    if not isinstance(datos, dict) or not datos.get("token"):
-        return {}
-    datos.setdefault("tipo", "sesion" if str(datos["token"]).startswith(PREFIJO_SESION) else "publicacion")
-    return datos
-
-
-def token() -> str | None:
-    if os.environ.get("UXYNGRAPHAR_TOKEN"):
-        return os.environ["UXYNGRAPHAR_TOKEN"]
-    datos = sesion()
-    if not datos:
-        return None
-    try:
-        actual = servidor()
-    except SinServidor:
-        actual = None
-    # Una credencial guardada para otro servidor no se envía a este.
-    if datos.get("servidor") and actual and datos["servidor"] != actual:
-        return None
-    return datos.get("token")
-
-
-def _autorizacion() -> dict:
-    clave = token()
-    return {"Authorization": f"Bearer {clave}"} if clave else {}
-
-
-def guardar_token(valor: str) -> Path:
-    if not re.fullmatch(r"[A-Za-z0-9._~+/=-]{16,512}", valor or ""):
-        raise ValueError("token de publicación con formato inválido")
-    tipo = "sesion" if valor.startswith(PREFIJO_SESION) else "publicacion"
-    return casa.escribir_json(ARCHIVO_SESION, {"tipo": tipo, "token": valor, "servidor": servidor()}, privado=True)
-
-
-def borrar_token() -> bool:
-    ruta = casa.carpeta() / ARCHIVO_SESION
-    if ruta.is_file():
-        ruta.unlink()
-        return True
-    return False
+    return sync_library(notify=avisar)
 
 
 def _pedir_json(ruta: str, cuerpo: dict | None = None, metodo: str = "POST", con_sesion: bool = False,
-                segundos: float = SEGUNDOS_RED) -> tuple[int, dict]:
-    """Como `_pedir`, pero devuelve (código HTTP, JSON) también en 4xx: el flujo de dispositivo usa 428/403/410."""
-    cabeceras = {"Content-Type": "application/json", **(_autorizacion() if con_sesion else {})}
-    datos = json.dumps(cuerpo or {}).encode() if metodo in ("POST", "PUT", "PATCH") else None
-    url = servidor()
-    if not url:
-        raise SinServidor("sin red (UXYNGRAPHAR_SIN_RED)")
-    pedido = urllib.request.Request(url + ruta, data=datos, method=metodo,  # noqa: S310 - servidor https configurado
-                                    headers={"User-Agent": f"uxyngraphar/{esp.VERSION_MOTOR}", "Accept": "application/json", **cabeceras})
-    try:
-        with urllib.request.urlopen(pedido, timeout=segundos) as r:  # noqa: S310 - servidor https configurado
-            texto = r.read().decode("utf-8")
-            return r.status, (json.loads(texto) if texto.strip() else {})
-    except urllib.error.HTTPError as e:
-        try:
-            return e.code, json.loads(e.read().decode("utf-8") or "{}")
-        except (ValueError, OSError):
-            return e.code, {}
-        finally:
-            e.close()
-    except (urllib.error.URLError, OSError) as e:
-        raise SinServidor(f"{url}: no responde ({getattr(e, 'reason', e)})") from None
-
-
-def _mensaje(cuerpo: dict, por_defecto: str) -> str:
-    m = cuerpo.get("message") or cuerpo.get("error") or por_defecto
-    return "; ".join(m) if isinstance(m, list) else str(m)
-
-
-def nombre_equipo() -> str:
-    import platform
-    import socket
-    nombre = socket.gethostname().split(".")[0] or "equipo"
-    return f"{nombre} ({platform.system() or 'sistema'})"[:80]
+                segundos: float = NET_TIMEOUT) -> tuple[int, dict]:
+    return _request_json(ruta, body=cuerpo, method=metodo, with_session=con_sesion, timeout=segundos)
 
 
 def pedir_codigo(equipo: str | None = None) -> dict:
-    """Paso 1 del inicio de sesión: {codigo_dispositivo, codigo_usuario, url, url_completa, intervalo, caduca_en}."""
-    codigo, cuerpo = _pedir_json("/dispositivo/codigo", {"equipo": equipo or nombre_equipo()})
-    if codigo not in {200, 201}:
-        raise SinServidor(_mensaje(cuerpo, f"no se pudo iniciar sesión (HTTP {codigo})"))
-    if not cuerpo.get("codigo_dispositivo") or not cuerpo.get("codigo_usuario"):
-        raise SinServidor("el servidor devolvió una respuesta inesperada")
-    return cuerpo
-
-from .remote import PREFIJO_SESION  # noqa: E402
-
+    return request_device_code(device=equipo)

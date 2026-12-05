@@ -1,167 +1,193 @@
-"""Proyectos registrados en este equipo (`proyectos.json` en la carpeta de uxyngraphar),
-explorador de carpetas para elegirlos desde el panel y resumen de cada uno."""
-
+"""Registered local projects (`proyectos.json`), folder browser, and summary cards."""
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-import casa
-import fuentes
-import especificacion as esp
-import generar
+import casa as home_mod
+import especificacion as spec
+import fuentes as sources_mod
+import generar as generate
 import repo
 
-ARCHIVO = "proyectos.json"
-IGNORAR = {"node_modules", "vendor", "dist", "build", "target", "venv", ".venv", "__pycache__"}
-MAX_BUSQUEDA = 200
+FILE_NAME = "proyectos.json"
+IGNORED_DIRS = {"node_modules", "vendor", "dist", "build", "target", "venv", ".venv", "__pycache__"}
+MAX_RESULTS = 200
 
-base = esp.base
-
-
-def listar() -> list[str]:
-    datos = casa.leer_json(ARCHIVO, {})
-    rutas = datos.get("proyectos", []) if isinstance(datos, dict) else []
-    return [str(r) for r in rutas if isinstance(r, str)]
+base = spec.base
 
 
-def _guardar(rutas: list[str]) -> None:
-    casa.escribir_json(ARCHIVO, {"proyectos": sorted(dict.fromkeys(rutas), key=lambda r: Path(r).name.lower())})
+def list_projects() -> list[str]:
+    data = home_mod.leer_json(FILE_NAME, {})
+    paths = data.get("proyectos", []) if isinstance(data, dict) else []
+    return [str(p) for p in paths if isinstance(p, str)]
 
 
-def _normalizar(ruta: str) -> str:
-    destino = Path(str(ruta or "")).expanduser()
-    if not str(ruta or "").strip() or not destino.is_dir():
-        raise ValueError(f"no existe la carpeta «{ruta}»")
-    return str(destino.resolve())
+def _save_projects(paths: list[str]) -> None:
+    home_mod.escribir_json(FILE_NAME, {"proyectos": sorted(dict.fromkeys(paths), key=lambda p: Path(p).name.lower())})
+
+
+def _normalize_path(path: str) -> str:
+    target = Path(str(path or "")).expanduser()
+    if not str(path or "").strip() or not target.is_dir():
+        raise ValueError(f"no existe la carpeta \u00ab{path}\u00bb")
+    return str(target.resolve())
+
+
+def add_projects(paths: list[str], *, integration: bool | None = None) -> list[str]:
+    """Register project folders and optionally install CI/pre-commit integrity hooks."""
+    added = [_normalize_path(p) for p in paths]
+    _save_projects(list_projects() + added)
+    if integration is None:
+        integration = os.environ.get("UXYNGRAPHAR_SIN_INTEGRACION", "").strip() not in ("1", "true", "si", "s\u00ed")
+    if integration:
+        import integracion as integ
+
+        for path in added:
+            root = Path(path)
+            if not _is_git_repo(root):
+                continue
+            for kind in integ.TIPOS:
+                try:
+                    integ.agregar(root, kind)
+                except (ValueError, FileExistsError, OSError):
+                    pass
+    return added
+
+
+def same_folder(path_a: str, path_b: str) -> bool:
+    """Return True when two paths resolve to the same folder across symlinks/case."""
+    def canonical(raw: str) -> str:
+        return os.path.normcase(str(Path(raw).expanduser().resolve()))
+
+    return canonical(path_a) == canonical(path_b)
+
+
+def is_registered(path: str, registered: list[str] | None = None) -> bool:
+    return any(same_folder(r, path) for r in (list_projects() if registered is None else registered))
+
+
+def remove_project(path: str) -> None:
+    """Unregister a project from the panel list without modifying files on disk."""
+    _save_projects([r for r in list_projects() if not same_folder(r, path)])
+
+
+def _is_git_repo(folder: Path) -> bool:
+    return (folder / ".git").exists()
+
+
+def _has_uxyngraphar(folder: Path) -> bool:
+    base.migrar_carpeta_raiz(folder)
+    return (folder / base.CARPETA_RAIZ).is_dir()
+
+
+def list_folders(path: str | None = None) -> dict:
+    """List visible subfolders of `path` (default: user home) for the panel directory picker."""
+    current = Path(path).expanduser() if path else Path.home()
+    if not current.is_dir():
+        raise ValueError(f"no existe la carpeta \u00ab{path}\u00bb")
+    current = current.resolve()
+    children = []
+    try:
+        entries = sorted(os.scandir(current), key=lambda e: e.name.lower())
+    except PermissionError:
+        entries = []
+    for entry in entries:
+        if entry.name.startswith(".") or not entry.is_dir(follow_symlinks=False):
+            continue
+        folder = Path(entry.path)
+        try:
+            children.append({"nombre": entry.name, "ruta": str(folder), "repo": _is_git_repo(folder), "uxyngraphar": _has_uxyngraphar(folder)})
+        except PermissionError:
+            continue
+    parent = str(current.parent) if current.parent != current else None
+    return {"ruta": str(current), "padre": parent, "inicio": str(Path.home()), "repo": _is_git_repo(current), "carpetas": children}
+
+
+def search_repos(path: str, depth: int = 4) -> list[dict]:
+    """Find git repos under `path` up to `depth`, skipping hidden and dependency folders."""
+    root = Path(_normalize_path(path))
+    registered = list_projects()
+    found: list[dict] = []
+
+    def walk(folder: Path, level: int) -> None:
+        if len(found) >= MAX_RESULTS:
+            return
+        if _is_git_repo(folder):
+            found.append({
+                "ruta": str(folder), "nombre": folder.name,
+                "registrado": is_registered(str(folder), registered),
+                "uxyngraphar": _has_uxyngraphar(folder),
+            })
+            return
+        if level >= depth:
+            return
+        try:
+            subdirs = sorted(
+                e.path for e in os.scandir(folder)
+                if e.is_dir(follow_symlinks=False) and not e.name.startswith(".") and e.name not in IGNORED_DIRS
+            )
+        except PermissionError:
+            return
+        for subdir in subdirs:
+            walk(Path(subdir), level + 1)
+
+    walk(root, 0)
+    return found
+
+
+def project_summary(path: str, versions: dict[str, str] | None = None) -> dict:
+    """Return panel overview for one project: systems, updates, integrity, and flow mode."""
+    folder = Path(path)
+    data = {
+        "ruta": path, "nombre": folder.name, "grupo": folder.parent.name, "existe": folder.is_dir(),
+        "sistemas": [], "actualizables": 0, "alterados": 0, "modo": None,
+    }
+    if not data["existe"]:
+        return data
+    rows = repo.estado(folder, versiones=versions)
+    data["sistemas"] = [r["id"] for r in rows]
+    data["actualizables"] = sum(1 for r in rows if r["actualizable"])
+    data["alterados"] = sum(1 for r in rows if not r["integro"])
+    if generate.ruta_flujo(folder).is_file():
+        try:
+            data["modo"] = generate.leer_flujo(folder).get("modo")
+        except ValueError:
+            data["modo"] = None
+    return data
+
+
+def list_summaries() -> list[dict]:
+    """Return summary dict for every registered project, isolating per-project read errors."""
+    versions = sources_mod.versiones()
+    out = []
+    for path in list_projects():
+        try:
+            out.append(resumen(path, versions))
+        except Exception as exc:  # noqa: BLE001
+            out.append({
+                "ruta": path, "nombre": Path(path).name, "grupo": Path(path).parent.name, "existe": Path(path).is_dir(),
+                "sistemas": [], "actualizables": 0, "alterados": 0, "modo": None,
+                "error": f"{type(exc).__name__}: {exc}",
+            })
+    return out
+
+
+# 1.x compatibility aliases
+casa, fuentes, esp, generar = home_mod, sources_mod, spec, generate
+ARCHIVO, IGNORAR, MAX_BUSQUEDA = FILE_NAME, IGNORED_DIRS, MAX_RESULTS
+listar, _guardar, _normalizar = list_projects, _save_projects, _normalize_path
+misma_carpeta, registrado, quitar = same_folder, is_registered, remove_project
+_es_repo, _tiene_uxyngraphar, carpetas, resumenes = _is_git_repo, _has_uxyngraphar, list_folders, list_summaries
 
 
 def agregar(rutas: list[str], *, integracion: bool | None = None) -> list[str]:
-    """Registra proyectos. Por defecto añade workflow + pre-commit de integridad si el repo es git
-    (opt-out: `integracion=False` o env `UXYNGRAPHAR_SIN_INTEGRACION=1`)."""
-    nuevas = [_normalizar(r) for r in rutas]
-    _guardar(listar() + nuevas)
-    if integracion is None:
-        integracion = os.environ.get("UXYNGRAPHAR_SIN_INTEGRACION", "").strip() not in ("1", "true", "si", "sí")
-    if integracion:
-        import integracion as integ
-        for ruta in nuevas:
-            raiz = Path(ruta)
-            if not _es_repo(raiz):
-                continue
-            for tipo in integ.TIPOS:
-                try:
-                    integ.agregar(raiz, tipo)
-                except (ValueError, FileExistsError, OSError):
-                    pass
-    return nuevas
-
-
-def misma_carpeta(a: str, b: str) -> bool:
-    """Dos rutas a la misma carpeta, escritas o no igual (enlaces como /var → /private/var, nombres cortos de Windows,
-    mayúsculas en Windows)."""
-    def canonica(r: str) -> str:
-        return os.path.normcase(str(Path(r).expanduser().resolve()))
-    return canonica(a) == canonica(b)
-
-
-def registrado(ruta: str, registrados: list[str] | None = None) -> bool:
-    return any(misma_carpeta(r, ruta) for r in (listar() if registrados is None else registrados))
-
-
-def quitar(ruta: str) -> None:
-    """Lo saca de la lista del panel; no toca la carpeta del proyecto."""
-    _guardar([r for r in listar() if not misma_carpeta(r, ruta)])
-
-
-def _es_repo(carpeta: Path) -> bool:
-    return (carpeta / ".git").exists()
-
-
-def _tiene_uxyngraphar(carpeta: Path) -> bool:
-    base.migrar_carpeta_raiz(carpeta)
-    return (carpeta / base.CARPETA_RAIZ).is_dir()
-
-
-def carpetas(ruta: str | None = None) -> dict:
-    """Subcarpetas visibles de `ruta` (por defecto, la carpeta personal) para el explorador del panel."""
-    actual = Path(ruta).expanduser() if ruta else Path.home()
-    if not actual.is_dir():
-        raise ValueError(f"no existe la carpeta «{ruta}»")
-    actual = actual.resolve()
-    hijas = []
-    try:
-        entradas = sorted(os.scandir(actual), key=lambda e: e.name.lower())
-    except PermissionError:
-        entradas = []
-    for e in entradas:
-        if e.name.startswith(".") or not e.is_dir(follow_symlinks=False):
-            continue
-        c = Path(e.path)
-        try:
-            hijas.append({"nombre": e.name, "ruta": str(c), "repo": _es_repo(c), "uxyngraphar": _tiene_uxyngraphar(c)})
-        except PermissionError:
-            continue
-    padre = str(actual.parent) if actual.parent != actual else None
-    return {"ruta": str(actual), "padre": padre, "inicio": str(Path.home()), "repo": _es_repo(actual), "carpetas": hijas}
+    return add_projects(rutas, integration=integracion)
 
 
 def buscar(ruta: str, profundidad: int = 4) -> list[dict]:
-    """Repos git bajo `ruta` (sin entrar en carpetas ocultas ni de dependencias; no baja dentro de un repo)."""
-    raiz = Path(_normalizar(ruta))
-    registrados = listar()
-    hallados: list[dict] = []
-
-    def recorrer(carpeta: Path, nivel: int) -> None:
-        if len(hallados) >= MAX_BUSQUEDA:
-            return
-        if _es_repo(carpeta):
-            hallados.append({"ruta": str(carpeta), "nombre": carpeta.name, "registrado": registrado(str(carpeta), registrados),
-                             "uxyngraphar": _tiene_uxyngraphar(carpeta)})
-            return
-        if nivel >= profundidad:
-            return
-        try:
-            hijas = sorted(e.path for e in os.scandir(carpeta) if e.is_dir(follow_symlinks=False)
-                           and not e.name.startswith(".") and e.name not in IGNORAR)
-        except PermissionError:
-            return
-        for h in hijas:
-            recorrer(Path(h), nivel + 1)
-
-    recorrer(raiz, 0)
-    return hallados
+    return search_repos(ruta, depth=profundidad)
 
 
 def resumen(ruta: str, versiones: dict[str, str] | None = None) -> dict:
-    """Lo que el panel muestra de un proyecto sin abrirlo: sistemas, actualizaciones, integridad y flujo."""
-    carpeta = Path(ruta)
-    datos = {"ruta": ruta, "nombre": carpeta.name, "grupo": carpeta.parent.name, "existe": carpeta.is_dir(),
-             "sistemas": [], "actualizables": 0, "alterados": 0, "modo": None}
-    if not datos["existe"]:
-        return datos
-    filas = repo.estado(carpeta, versiones=versiones)
-    datos["sistemas"] = [f["id"] for f in filas]
-    datos["actualizables"] = sum(1 for f in filas if f["actualizable"])
-    datos["alterados"] = sum(1 for f in filas if not f["integro"])
-    if generar.ruta_flujo(carpeta).is_file():
-        try:
-            datos["modo"] = generar.leer_flujo(carpeta).get("modo")
-        except ValueError:
-            datos["modo"] = None
-    return datos
-
-
-def resumenes() -> list[dict]:
-    """Un resumen por proyecto registrado; si uno no se puede leer (permisos, manifiesto roto…) sale con su «error» y
-    los demás se muestran igual."""
-    versiones = fuentes.versiones()
-    salida = []
-    for r in listar():
-        try:
-            salida.append(resumen(r, versiones))
-        except Exception as e:  # noqa: BLE001 - un proyecto ilegible no deja la lista del panel en blanco
-            salida.append({"ruta": r, "nombre": Path(r).name, "grupo": Path(r).parent.name, "existe": Path(r).is_dir(),
-                           "sistemas": [], "actualizables": 0, "alterados": 0, "modo": None,
-                           "error": f"{type(e).__name__}: {e}"})
-    return salida
+    return project_summary(ruta, versions=versiones)

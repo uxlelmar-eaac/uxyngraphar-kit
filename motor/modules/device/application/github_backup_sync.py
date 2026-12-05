@@ -1,300 +1,317 @@
-"""Respaldo en GitHub de tus sistemas de gobernanza y tus flujos guardados (Conexiones › GitHub).
-
-Hay un respaldo **general** (todos tus sistemas del catálogo local en `sistemas/<id>/` y tus flujos en `flujos/<id>.json`)
-y, si quieres, uno **propio** para cualquier sistema: su repositorio y su token, solo para él (el sistema va en la raíz
-de ese repositorio y deja de ir en el general). Quitar el propio vuelve a usar el general.
-
-- El token se guarda en `github.json` de la carpeta de uxyngraphar, privado (0600 en una carpeta 0700), como la sesión del
-  kit. Nunca se devuelve: el panel y la CLI solo enseñan sus 4 últimos caracteres.
-- Cada respaldo es UN commit por la API de GitHub (sin git instalado). Solo sube lo que cambió; si nada cambió, no hay
-  commit. Los archivos que dejaron de existir se borran del repositorio, pero solo los que subió uxyngraphar (los
-  apunta en `.uxyngraphar-respaldo.json`); lo demás del repositorio no se toca.
-- Nunca sube secretos: se omiten `.env`, llaves y archivos con algo que parece un token o una clave privada.
-- Repositorios públicos y privados por igual. GitHub responde 404 cuando el token no ve un repositorio privado: entonces
-  se pregunta quién es el token para decir qué falta (marcar el repositorio, «Contents: Read and write», token clásico
-  sin «repo», organización o SSO). «Probar conexión» comprueba de verdad que el token escribe, sin dejar nada.
-- `url_token()`: la página de GitHub para crear el token con todo puesto salvo el repositorio (GitHub no lo permite).
-- Frecuencia: «cambio» (poco después de cada cambio), «diaria», «semanal» o «manual» (solo con «Respaldar ahora»).
-  Lo programado se hace mientras el panel está abierto y al usar la CLI (en segundo plano, sin hacerte esperar).
-"""
-
+"""GitHub API backup sync: connection test, file collection, fingerprinting, and single-commit upload."""
 from __future__ import annotations
 
 import base64
 import hashlib
 import json
-import os
-import re
-import subprocess
-import sys
-import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-import casa
+import casa as home_mod
 
-ARCHIVO = "github.json"           # configuración (privado: lleva tokens)
-ESTADO = "github-estado.json"     # último resultado de cada destino (sin secretos)
-CERROJO = "github.lock"
-MANIFIESTO = ".uxyngraphar-respaldo.json"
-LEEME = "LEEME-UXYNGRAPHAR.md"
-GENERAL = "general"
-FRECUENCIAS = {"cambio": "Tras cada cambio", "diaria": "Una vez al día", "semanal": "Una vez a la semana",
-               "manual": "Solo cuando pulse «Respaldar ahora»"}
-ESPERA_CAMBIO = 60            # segundos tras un cambio antes de respaldar (agrupa cambios seguidos)
-ESPERA_TRAS_ERROR = 15 * 60
-PERIODO = {"diaria": 24 * 3600, "semanal": 7 * 24 * 3600}
-URL_REPO = re.compile(r"^(?:https?://)?(?:www\.)?(?:git@)?github\.com[/:]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
-IGNORAR_NOMBRES = re.compile(r"^(\.env(\..*)?|.*\.(pem|key|p12|pfx|keystore)|id_(rsa|ed25519|ecdsa|dsa)(\.pub)?|"
-                             r"credenciales.*|credentials.*|secrets?\..*|\.npmrc|\.pypirc|sesion\.json)$", re.IGNORECASE)
-IGNORAR_CARPETAS = {"__pycache__", ".git", "node_modules", ".venv", "venv"}
-SECRETO = re.compile(r"(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|uxk_[A-Za-z0-9_-]{16,}|"
-                     r"uxp_[A-Za-z0-9_-]{16,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|"
-                     r"-----BEGIN [A-Z ]*PRIVATE KEY-----)")
-MAX_ARCHIVO = 5 * 1024 * 1024
-
-def _sin_acceso(c: _Cliente, codigo: int) -> ErrorGitHub:
-    """El repositorio dio 403/404: ¿token sin acceso (lo normal en uno privado), URL mal, token clásico sin «repo» o SSO?
-    GitHub responde 404 a propósito cuando el token no ve un repositorio privado, así que se pregunta quién es el token."""
-    if codigo == 403 and c.cabeceras.get("x-github-sso"):
-        return ErrorGitHub(_explicar(403, {}, c))
-    cu, yo = c.pedir("GET", "/user", permitir=(401, 403, 404))
-    if cu == 401:
-        return ErrorGitHub(_explicar(401, {}, c))
-    cuenta = str(yo.get("login") or "") if cu == 200 else ""
-    alcances = c.cabeceras.get("x-oauth-scopes")
-    if c.token.startswith("ghp_") or (alcances is not None and not c.token.startswith("github_pat_")):
-        lista = {a.strip() for a in (alcances or "").split(",") if a.strip()}
-        if "repo" not in lista:
-            return ErrorGitHub(f"es un token clásico sin el permiso «repo», así que no puede ver repositorios privados "
-                               f"como {_repo(c)}: crea uno nuevo con «Crear token en GitHub»")
-    pista = (f" Si {c.dueno} es una organización, el token tiene que crearse con «Resource owner» = {c.dueno} (y quizá lo "
-             "tenga que aprobar)." if cuenta and cuenta.lower() != c.dueno.lower() else "")
-    return ErrorGitHub(f"el token{f' (de {cuenta})' if cuenta else ''} no ve {_repo(c)}: si es privado, en GitHub edita el "
-                       f"token y en «Repository access» elige «Only select repositories» y marca {_repo(c)}; si no, revisa "
-                       f"la URL.{pista}")
+from .github_backup import (
+    CONFIG_FILE,
+    ERROR_COOLDOWN,
+    FREQUENCIES,
+    GENERAL,
+    GitHubError,
+    IGNORE_DIRS,
+    IGNORE_NAMES_RE,
+    LOCK_FILE,
+    MANIFEST_FILE,
+    MAX_FILE_BYTES,
+    PERIODS,
+    README_FILE,
+    REPO_URL_RE,
+    SECRET_RE,
+    STATE_FILE,
+    CHANGE_DELAY,
+    _GitHubClient,
+    _explain_error,
+    _no_write_msg,
+    _read_config,
+    _read_state,
+    _repo_label,
+    _save_state,
+    _require_config,
+    _target_key,
+    repo_from_url,
+)
 
 
-def _info_repo(c: _Cliente) -> dict:
-    codigo, info = c.pedir("GET", c.ruta, permitir=(403, 404))
-    if codigo in (403, 404):
-        raise _sin_acceso(c, codigo)
+def _no_access_error(client: _GitHubClient, code: int) -> GitHubError:
+    """Diagnose a 403/404 response (SSO, classic token missing `repo`, private repo access, or bad URL)."""
+    if code == 403 and client.cabeceras.get("x-github-sso"):
+        return GitHubError(_explain_error(403, {}, client))
+    status, me = client.request("GET", "/user", allow=(401, 403, 404))
+    if status == 401:
+        return GitHubError(_explain_error(401, {}, client))
+    account = str(me.get("login") or "") if status == 200 else ""
+    scopes = client.cabeceras.get("x-oauth-scopes")
+    if client.token.startswith("ghp_") or (scopes is not None and not client.token.startswith("github_pat_")):
+        scope_set = {s.strip() for s in (scopes or "").split(",") if s.strip()}
+        if "repo" not in scope_set:
+            return GitHubError(
+                f"es un token cl\u00e1sico sin el permiso \u00abrepo\u00bb, as\u00ed que no puede ver repositorios privados "
+                f"como {_repo_label(client)}: crea uno nuevo con \u00abCrear token en GitHub\u00bb"
+            )
+    org_hint = (
+        f" Si {client.dueno} es una organizaci\u00f3n, el token tiene que crearse con \u00abResource owner\u00bb = {client.dueno} "
+        "(y quiz\u00e1 lo tenga que aprobar)."
+        if account and account.lower() != client.dueno.lower() else ""
+    )
+    acct_part = f" (de {account})" if account else ""
+    repo_lbl = _repo_label(client)
+    return GitHubError(
+        f"el token{acct_part} no ve {repo_lbl}: si es privado, en GitHub edita el token y en "
+        f"\u00abRepository access\u00bb elige \u00abOnly select repositories\u00bb y marca {repo_lbl}; si no, revisa la URL.{org_hint}"
+    )
+
+
+def _repo_info(client: _GitHubClient) -> dict:
+    code, info = client.request("GET", client.ruta, allow=(403, 404))
+    if code in (403, 404):
+        raise _no_access_error(client, code)
     return info
 
 
-def _puede_escribir(c: _Cliente) -> tuple[bool | None, bool]:
-    """(¿puede escribir?, ¿repositorio vacío?) sin cambiar nada visible: crea un blob suelto (git lo descarta solo, no
-    queda en ninguna rama ni commit). En un repositorio vacío GitHub no admite blobs: se pide crear un archivo sin
-    contenido, que GitHub rechaza (422) si el token puede escribir o con 403/404 si no, y no se escribe nada."""
-    codigo, _ = c.pedir("POST", f"{c.ruta}/git/blobs", {"content": "uxyngraphar: prueba de escritura", "encoding": "utf-8"},
-                        permitir=(403, 404, 409, 422))
-    if codigo in (200, 201):
+def _can_write(client: _GitHubClient) -> tuple[bool | None, bool]:
+    """Return `(can_write, is_empty_repo)` without leaving visible changes in the repository."""
+    code, _ = client.request(
+        "POST", f"{client.ruta}/git/blobs",
+        {"content": "uxyngraphar: prueba de escritura", "encoding": "utf-8"},
+        allow=(403, 404, 409, 422),
+    )
+    if code in (200, 201):
         return True, False
-    if codigo in (403, 404):
+    if code in (403, 404):
         return False, False
-    if codigo != 409:
+    if code != 409:
         return None, False
-    codigo, _ = c.pedir("PUT", f"{c.ruta}/contents/{LEEME}", {"message": "uxyngraphar: prueba de escritura"},
-                        permitir=(400, 403, 404, 409, 422))
-    return (True if codigo == 422 else False if codigo in (403, 404) else None), True
+    code, _ = client.request(
+        "PUT", f"{client.ruta}/contents/{README_FILE}",
+        {"message": "uxyngraphar: prueba de escritura"},
+        allow=(400, 403, 404, 409, 422),
+    )
+    return (True if code == 422 else False if code in (403, 404) else None), True
 
 
-def probar(destino: str = GENERAL, repo: str | None = None, token: str | None = None) -> dict:
-    """Comprueba la URL y que el token puede leer Y escribir en el repositorio (público o privado) sin dejar nada en él."""
-    previo = {}
+def test_connection(target: str = GENERAL, repo: str | None = None, token: str | None = None) -> dict:
+    """Verify repository URL and token read+write access without modifying the repository."""
+    prev = {}
     try:
-        previo = _cfg(destino)
+        prev = _require_config(target)
     except ValueError:
         pass
-    dueno, nombre = repo_de_url(repo or previo.get("repo") or "")
-    token = str(token or "").strip() or previo.get("token")
+    owner, name = repo_from_url(repo or prev.get("repo") or "")
+    token = str(token or "").strip() or prev.get("token")
     if not token:
         raise ValueError("falta el token de GitHub")
-    cliente = _Cliente(token, dueno, nombre)
-    info = _info_repo(cliente)
-    escribe, vacio = _puede_escribir(cliente)
-    if escribe is False:
-        raise ErrorGitHub(_sin_escritura(cliente))
-    privado = bool(info.get("private"))
-    avisos = []
-    if not privado:
-        avisos.append("El repositorio es público: cualquiera podrá ver tus sistemas.")
-    if vacio:
-        avisos.append("Está vacío: el primer respaldo creará LEEME-UXYNGRAPHAR.md.")
-    if escribe is None:
-        avisos.append("No se pudo confirmar el permiso de escritura; se sabrá en el primer respaldo.")
-    return {"ok": True, "repo": info.get("full_name") or f"{dueno}/{nombre}", "privado": privado,
-            "rama": info.get("default_branch") or "main", "vacio": vacio, "escritura": escribe is True,
-            "aviso": " ".join(avisos)}
+    client = _GitHubClient(token, owner, name)
+    info = _repo_info(client)
+    writable, empty = _can_write(client)
+    if writable is False:
+        raise GitHubError(_no_write_msg(client))
+    is_private = bool(info.get("private"))
+    warnings = []
+    if not is_private:
+        warnings.append("El repositorio es p\u00fablico: cualquiera podr\u00e1 ver tus sistemas.")
+    if empty:
+        warnings.append("Est\u00e1 vac\u00edo: el primer respaldo crear\u00e1 LEEME-UXYNGRAPHAR.md.")
+    if writable is None:
+        warnings.append("No se pudo confirmar el permiso de escritura; se sabr\u00e1 en el primer respaldo.")
+    return {
+        "ok": True, "repo": info.get("full_name") or f"{owner}/{name}", "privado": is_private,
+        "rama": info.get("default_branch") or "main", "vacio": empty, "escritura": writable is True,
+        "aviso": " ".join(warnings),
+    }
 
 
-def _archivos_de(carpeta: Path, prefijo: str, omitidos: list[str]) -> dict[str, Path]:
-    salida: dict[str, Path] = {}
-    for ruta in sorted(carpeta.rglob("*")):
-        rel = ruta.relative_to(carpeta)
-        if any(p in IGNORAR_CARPETAS for p in rel.parts) or not ruta.is_file() or ruta.is_symlink():
+def _collect_dir(folder: Path, prefix: str, skipped: list[str]) -> dict[str, Path]:
+    out: dict[str, Path] = {}
+    for path in sorted(folder.rglob("*")):
+        rel = path.relative_to(folder)
+        if any(part in IGNORE_DIRS for part in rel.parts) or not path.is_file() or path.is_symlink():
             continue
-        destino = f"{prefijo}{rel.as_posix()}"
-        if IGNORAR_NOMBRES.match(ruta.name) or ruta.suffix in (".pyc", ".pyo"):
-            omitidos.append(destino)
+        dest = f"{prefix}{rel.as_posix()}"
+        if IGNORE_NAMES_RE.match(path.name) or path.suffix in (".pyc", ".pyo"):
+            skipped.append(dest)
             continue
-        salida[destino] = ruta
-    return salida
+        out[dest] = path
+    return out
 
 
-def _contenido(destino: str) -> tuple[dict[str, Path], list[str]]:
-    """{ruta en el repositorio: archivo local} y los omitidos por nombre."""
+def _collect_content(target: str) -> tuple[dict[str, Path], list[str]]:
+    """Return `({repo_path: local_path}, skipped_by_name)` for `target`."""
     import catalogo
     import flujos_guardados
-    omitidos: list[str] = []
-    if destino != GENERAL:
-        return _archivos_de(catalogo.carpeta(destino), "", omitidos), omitidos
-    propios = set(_leer()["sistemas"])
-    archivos: dict[str, Path] = {}
-    for pid, (carpeta, _) in catalogo._sistemas(None).items():
-        if pid not in propios:
-            archivos.update(_archivos_de(carpeta, f"sistemas/{pid}/", omitidos))
-    carpeta_flujos = flujos_guardados._carpeta()
-    for ruta in sorted(carpeta_flujos.glob("*.json")) if carpeta_flujos.is_dir() else []:
-        archivos[f"flujos/{ruta.name}"] = ruta
-    return archivos, omitidos
+
+    skipped: list[str] = []
+    if target != GENERAL:
+        return _collect_dir(catalogo.carpeta(target), "", skipped), skipped
+    dedicated = set(_read_config()["sistemas"])
+    files: dict[str, Path] = {}
+    for sid, (folder, _) in catalogo._sistemas(None).items():
+        if sid not in dedicated:
+            files.update(_collect_dir(folder, f"sistemas/{sid}/", skipped))
+    flows_dir = flujos_guardados._carpeta()
+    for path in sorted(flows_dir.glob("*.json")) if flows_dir.is_dir() else []:
+        files[f"flujos/{path.name}"] = path
+    return files, skipped
 
 
-def huella(destino: str) -> str:
-    """Cambia cuando cambia algo de lo que se respalda (rutas, tamaños y fechas): decide «tras cada cambio»."""
-    archivos, _ = _contenido(destino)
-    h = hashlib.sha256()
-    for rel, ruta in sorted(archivos.items()):
+def fingerprint(target: str) -> str:
+    """Compute a content-change fingerprint (paths, sizes, mtimes) for `cambio` scheduling."""
+    files, _ = _collect_content(target)
+    digest = hashlib.sha256()
+    for rel, path in sorted(files.items()):
         try:
-            st = ruta.stat()
+            st = path.stat()
         except OSError:
             continue
-        h.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
-    return h.hexdigest()
+        digest.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
+    return digest.hexdigest()
 
 
-def _sha_git(datos: bytes) -> str:
-    return hashlib.sha1(b"blob %d\0" % len(datos) + datos, usedforsecurity=False).hexdigest()
+def _git_blob_sha(data: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
 
 
-def _leeme(destino: str) -> bytes:
-    if destino == GENERAL:
-        texto = ("# Respaldo de uxyngraphar\n\nCopia automática de tus sistemas de gobernanza (`sistemas/`) y tus flujos "
-                 "guardados (`flujos/`), hecha por el kit de uxyngraphar.\n\nPara recuperar un sistema, copia su carpeta en "
-                 "tu catálogo local o impórtalo desde el panel («Mis sistemas › Importar»).\n")
+def _readme_bytes(target: str) -> bytes:
+    if target == GENERAL:
+        text = (
+            "# Respaldo de uxyngraphar\n\nCopia autom\u00e1tica de tus sistemas de gobernanza (`sistemas/`) y tus flujos "
+            "guardados (`flujos/`), hecha por el kit de uxyngraphar.\n\nPara recuperar un sistema, copia su carpeta en "
+            "tu cat\u00e1logo local o imp\u00f3rtalo desde el panel (\u00abMis sistemas \u203a Importar\u00bb).\n"
+        )
     else:
-        texto = (f"# Respaldo de uxyngraphar: {destino}\n\nCopia automática del sistema de gobernanza «{destino}», hecha por "
-                 "el kit de uxyngraphar. Para recuperarlo, impórtalo desde el panel («Mis sistemas › Importar»).\n")
-    return texto.encode()
+        text = (
+            f"# Respaldo de uxyngraphar: {target}\n\nCopia autom\u00e1tica del sistema de gobernanza \u00ab{target}\u00bb, "
+            "hecha por el kit de uxyngraphar. Para recuperarlo, imp\u00f3rtalo desde el panel (\u00abMis sistemas \u203a Importar\u00bb).\n"
+        )
+    return text.encode()
 
 
-def _ahora() -> str:
+def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def respaldar(destino: str = GENERAL, motivo: str = "manual") -> dict:
-    """Un commit con lo que cambió desde el último respaldo. Guarda el resultado (bien o mal) para enseñarlo."""
-    clave = _clave(destino)
-    hora = _ahora()
+def run_backup(target: str = GENERAL, reason: str = "manual") -> dict:
+    """Upload changed files as a single GitHub commit and persist the backup result."""
+    key = _target_key(target)
+    now = _now_iso()
     try:
-        cfg = _cfg(destino)
-        huella_actual = huella(destino)
-        r = _subir(destino, cfg, motivo)
-    except (ErrorGitHub, ValueError, FileNotFoundError, OSError) as e:
-        _guardar_estado(clave, {"intento": hora, "resultado": "error", "error": casa.mensaje_de_error(e)})
+        cfg = _require_config(target)
+        current_fp = fingerprint(target)
+        result = _upload(target, cfg, reason)
+    except (GitHubError, ValueError, FileNotFoundError, OSError) as exc:
+        _save_state(key, {"intento": now, "resultado": "error", "error": home_mod.mensaje_de_error(exc)})
         raise
-    _guardar_estado(clave, {"intento": hora, "ultimo_ok": hora, "resultado": "sin_cambios" if not r["commit"] else "ok",
-                            "error": "", "huella": huella_actual, "commit": r["commit"] or (_estado().get(clave) or {}).get("commit"),
-                            "url": r["url"] or (_estado().get(clave) or {}).get("url"), "archivos": r["archivos"],
-                            "omitidos": r["omitidos"]})
-    return r
+    prev_state = _read_state().get(key) or {}
+    _save_state(key, {
+        "intento": now, "ultimo_ok": now, "resultado": "sin_cambios" if not result["commit"] else "ok",
+        "error": "", "huella": current_fp, "commit": result["commit"] or prev_state.get("commit"),
+        "url": result["url"] or prev_state.get("url"), "archivos": result["archivos"], "omitidos": result["omitidos"],
+    })
+    return result
 
 
-def _subir(destino: str, cfg: dict, motivo: str) -> dict:
-    dueno, nombre = repo_de_url(cfg["repo"])
-    c = _Cliente(cfg["token"], dueno, nombre)
-    archivos, omitidos = _contenido(destino)
-    nuevos: dict[str, bytes] = {}
-    for rel, ruta in archivos.items():
-        datos = ruta.read_bytes()
-        if len(datos) > MAX_ARCHIVO:
-            omitidos.append(rel)
+def _upload(target: str, cfg: dict, reason: str) -> dict:
+    owner, name = repo_from_url(cfg["repo"])
+    client = _GitHubClient(cfg["token"], owner, name)
+    files, skipped = _collect_content(target)
+    payloads: dict[str, bytes] = {}
+    for rel, path in files.items():
+        data = path.read_bytes()
+        if len(data) > MAX_FILE_BYTES or SECRET_RE.search(data.decode("utf-8", errors="ignore")):
+            skipped.append(rel)
             continue
-        if SECRETO.search(datos.decode("utf-8", errors="ignore")):
-            omitidos.append(rel)
-            continue
-        nuevos[rel] = datos
-    nuevos[LEEME] = _leeme(destino)
-    manifiesto = sorted(nuevos)
-    nuevos[MANIFIESTO] = (json.dumps({"formato": 1, "origen": "uxyngraphar", "destino": destino, "archivos": manifiesto},
-                                     ensure_ascii=False, indent=2) + "\n").encode()
+        payloads[rel] = data
+    payloads[README_FILE] = _readme_bytes(target)
+    manifest = sorted(payloads)
+    payloads[MANIFEST_FILE] = (
+        json.dumps({"formato": 1, "origen": "uxyngraphar", "destino": target, "archivos": manifest}, ensure_ascii=False, indent=2) + "\n"
+    ).encode()
 
-    info = _info_repo(c)
-    rama_defecto = info.get("default_branch") or "main"
-    rama = cfg.get("rama") or rama_defecto
-    codigo, ref = c.pedir("GET", f"{c.ruta}/git/ref/heads/{urllib.parse.quote(rama)}", permitir=(404, 409))
-    if codigo == 409 or (codigo == 404 and rama == rama_defecto and _vacio(c, rama_defecto)):
-        _primer_commit(c, rama, destino)   # repositorio vacío: la API de git necesita un primer commit
-        codigo, ref = c.pedir("GET", f"{c.ruta}/git/ref/heads/{urllib.parse.quote(rama)}")
-    rama_nueva = codigo == 404
-    if rama_nueva:
-        _, ref = c.pedir("GET", f"{c.ruta}/git/ref/heads/{urllib.parse.quote(rama_defecto)}")
-    base = ref["object"]["sha"]
-    _, commit_base = c.pedir("GET", f"{c.ruta}/git/commits/{base}")
-    arbol_base = commit_base["tree"]["sha"]
-    _, arbol = c.pedir("GET", f"{c.ruta}/git/trees/{arbol_base}?recursive=1")
-    existentes = {e["path"]: e["sha"] for e in arbol.get("tree", []) if e.get("type") == "blob"}
-    previos = _manifiesto_previo(c, existentes.get(MANIFIESTO))
+    info = _repo_info(client)
+    default_branch = info.get("default_branch") or "main"
+    branch = cfg.get("rama") or default_branch
+    code, ref = client.request("GET", f"{client.ruta}/git/ref/heads/{urllib.parse.quote(branch)}", allow=(404, 409))
+    if code == 409 or (code == 404 and branch == default_branch and _is_empty_repo(client, default_branch)):
+        _initial_commit(client, branch, target)
+        code, ref = client.request("GET", f"{client.ruta}/git/ref/heads/{urllib.parse.quote(branch)}")
+    new_branch = code == 404
+    if new_branch:
+        _, ref = client.request("GET", f"{client.ruta}/git/ref/heads/{urllib.parse.quote(default_branch)}")
+    base_sha = ref["object"]["sha"]
+    _, base_commit = client.request("GET", f"{client.ruta}/git/commits/{base_sha}")
+    base_tree = base_commit["tree"]["sha"]
+    _, tree = client.request("GET", f"{client.ruta}/git/trees/{base_tree}?recursive=1")
+    existing = {e["path"]: e["sha"] for e in tree.get("tree", []) if e.get("type") == "blob"}
+    prev_manifest = _previous_manifest(client, existing.get(MANIFEST_FILE))
 
-    entradas: list[dict] = []
-    for rel, datos in sorted(nuevos.items()):
-        if existentes.get(rel) == _sha_git(datos):
+    entries: list[dict] = []
+    for rel, data in sorted(payloads.items()):
+        if existing.get(rel) == _git_blob_sha(data):
             continue
-        _, blob = c.pedir("POST", f"{c.ruta}/git/blobs", {"content": base64.b64encode(datos).decode(), "encoding": "base64"})
-        entradas.append({"path": rel, "mode": "100644", "type": "blob", "sha": blob["sha"]})
-    borrados = [rel for rel in previos if rel not in nuevos and rel in existentes]
-    entradas += [{"path": rel, "mode": "100644", "type": "blob", "sha": None} for rel in borrados]
-    resultado = {"commit": None, "url": None, "archivos": len(manifiesto), "cambiados": 0, "borrados": 0,
-                 "omitidos": sorted(set(omitidos)), "repo": f"{dueno}/{nombre}", "rama": rama}
-    if not entradas and not rama_nueva:
-        return resultado
-    _, nuevo_arbol = c.pedir("POST", f"{c.ruta}/git/trees", {"base_tree": arbol_base, "tree": entradas})
-    mensaje = (f"uxyngraphar: respaldo {'general' if destino == GENERAL else 'de ' + destino} ({motivo}) · "
-               f"{len(entradas) - len(borrados)} cambiado(s), {len(borrados)} borrado(s)")
-    _, commit = c.pedir("POST", f"{c.ruta}/git/commits", {"message": mensaje, "tree": nuevo_arbol["sha"], "parents": [base]})
-    if rama_nueva:
-        c.pedir("POST", f"{c.ruta}/git/refs", {"ref": f"refs/heads/{rama}", "sha": commit["sha"]})
+        _, blob = client.request(
+            "POST", f"{client.ruta}/git/blobs",
+            {"content": base64.b64encode(data).decode(), "encoding": "base64"},
+        )
+        entries.append({"path": rel, "mode": "100644", "type": "blob", "sha": blob["sha"]})
+    deleted = [rel for rel in prev_manifest if rel not in payloads and rel in existing]
+    entries += [{"path": rel, "mode": "100644", "type": "blob", "sha": None} for rel in deleted]
+    result = {
+        "commit": None, "url": None, "archivos": len(manifest), "cambiados": 0, "borrados": 0,
+        "omitidos": sorted(set(skipped)), "repo": f"{owner}/{name}", "rama": branch,
+    }
+    if not entries and not new_branch:
+        return result
+    _, new_tree = client.request("POST", f"{client.ruta}/git/trees", {"base_tree": base_tree, "tree": entries})
+    scope_lbl = "general" if target == GENERAL else f"de {target}"
+    message = (
+        f"uxyngraphar: respaldo {scope_lbl} ({reason}) \u00b7 "
+        f"{len(entries) - len(deleted)} cambiado(s), {len(deleted)} borrado(s)"
+    )
+    _, commit = client.request(
+        "POST", f"{client.ruta}/git/commits",
+        {"message": message, "tree": new_tree["sha"], "parents": [base_sha]},
+    )
+    if new_branch:
+        client.request("POST", f"{client.ruta}/git/refs", {"ref": f"refs/heads/{branch}", "sha": commit["sha"]})
     else:
-        c.pedir("PATCH", f"{c.ruta}/git/refs/heads/{urllib.parse.quote(rama)}", {"sha": commit["sha"], "force": False})
-    return {**resultado, "commit": commit["sha"], "url": f"https://github.com/{dueno}/{nombre}/commit/{commit['sha']}",
-            "cambiados": len(entradas) - len(borrados), "borrados": len(borrados)}
+        client.request("PATCH", f"{client.ruta}/git/refs/heads/{urllib.parse.quote(branch)}", {"sha": commit["sha"], "force": False})
+    return {
+        **result, "commit": commit["sha"], "url": f"https://github.com/{owner}/{name}/commit/{commit['sha']}",
+        "cambiados": len(entries) - len(deleted), "borrados": len(deleted),
+    }
 
 
-def _vacio(c: _Cliente, rama: str) -> bool:
-    codigo, _ = c.pedir("GET", f"{c.ruta}/commits?per_page=1", permitir=(409, 404))
-    return codigo == 409
+def _is_empty_repo(client: _GitHubClient, branch: str) -> bool:
+    code, _ = client.request("GET", f"{client.ruta}/commits?per_page=1", allow=(409, 404))
+    return code == 409
 
 
-def _primer_commit(c: _Cliente, rama: str, destino: str) -> None:
-    c.pedir("PUT", f"{c.ruta}/contents/{LEEME}", {"message": "uxyngraphar: inicia el respaldo", "branch": rama,
-                                                 "content": base64.b64encode(_leeme(destino)).decode()})
+def _initial_commit(client: _GitHubClient, branch: str, target: str) -> None:
+    client.request(
+        "PUT", f"{client.ruta}/contents/{README_FILE}",
+        {"message": "uxyngraphar: inicia el respaldo", "branch": branch, "content": base64.b64encode(_readme_bytes(target)).decode()},
+    )
 
 
-def _manifiesto_previo(c: _Cliente, sha: str | None) -> list[str]:
+def _previous_manifest(client: _GitHubClient, sha: str | None) -> list[str]:
     if not sha:
         return []
     try:
-        _, blob = c.pedir("GET", f"{c.ruta}/git/blobs/{sha}")
-        datos = json.loads(base64.b64decode(blob.get("content") or ""))
-        return [str(x) for x in datos.get("archivos", []) if isinstance(x, str)]
-    except (ValueError, ErrorGitHub):
+        _, blob = client.request("GET", f"{client.ruta}/git/blobs/{sha}")
+        data = json.loads(base64.b64decode(blob.get("content") or ""))
+        return [str(x) for x in data.get("archivos", []) if isinstance(x, str)]
+    except (ValueError, GitHubError):
         return []
 
 
-def _segundos(iso: str | None) -> float | None:
+def _iso_seconds(iso: str | None) -> float | None:
     if not iso:
         return None
     try:
@@ -302,17 +319,21 @@ def _segundos(iso: str | None) -> float | None:
     except ValueError:
         return None
 
-from .github_backup import (  # noqa: E402
-    ErrorGitHub,
-    _Cliente,
-    _cfg,
-    _clave,
-    _estado,
-    _explicar,
-    _guardar_estado,
-    _leer,
-    _repo,
-    _sin_escritura,
-    repo_de_url,
-)
 
+# 1.x compatibility aliases
+casa = home_mod
+ARCHIVO, ESTADO, CERROJO, MANIFIESTO, LEEME = CONFIG_FILE, STATE_FILE, LOCK_FILE, MANIFEST_FILE, README_FILE
+FRECUENCIAS, ESPERA_CAMBIO, ESPERA_TRAS_ERROR, PERIODO = FREQUENCIES, CHANGE_DELAY, ERROR_COOLDOWN, PERIODS
+URL_REPO, IGNORAR_NOMBRES, IGNORAR_CARPETAS, SECRETO, MAX_ARCHIVO = REPO_URL_RE, IGNORE_NAMES_RE, IGNORE_DIRS, SECRET_RE, MAX_FILE_BYTES
+ErrorGitHub, _Cliente = GitHubError, _GitHubClient
+_sin_acceso, _info_repo, _puede_escribir = _no_access_error, _repo_info, _can_write
+_archivos_de, _contenido, huella, _sha_git, _leeme, _ahora = _collect_dir, _collect_content, fingerprint, _git_blob_sha, _readme_bytes, _now_iso
+_subir, _vacio, _primer_commit, _manifiesto_previo, _segundos = _upload, _is_empty_repo, _initial_commit, _previous_manifest, _iso_seconds
+
+
+def probar(destino: str = GENERAL, repo: str | None = None, token: str | None = None) -> dict:
+    return test_connection(target=destino, repo=repo, token=token)
+
+
+def respaldar(destino: str = GENERAL, motivo: str = "manual") -> dict:
+    return run_backup(target=destino, reason=motivo)

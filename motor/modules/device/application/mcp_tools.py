@@ -1,13 +1,11 @@
-"""Catálogo de herramientas MCP de uxyngraphar (fuente única).
+"""MCP tools and prompts catalog (single source of truth).
 
-Capas: lectura · consulta_nucleo · escritura.
-La escritura nunca es autónoma: exige UXYNGRAPHAR_HUMANO=1 o confirmado_por_persona + frase_confirmacion.
+Layers: read, core_query, and human-confirmed write.
 """
-
 from __future__ import annotations
 
 from .mcp_tools_core import (
-    HERRAMIENTAS, MAX_BUSCAR, MAX_TEXTO, _POR_NOMBRE, _tool, herramientas_para_list, raiz_proyecto,
+    HERRAMIENTAS, MAX_BUSCAR, MAX_TEXTO, _POR_NOMBRE, _tool, herramientas_para_list, raiz_proyecto,  # noqa: F401
 )
 from .mcp_tools_read import (
     _alertas, _buscar_sistemas, _diagnostico, _estado_proyecto, _flujo, _guia_mcp, _leer_indice,
@@ -15,10 +13,9 @@ from .mcp_tools_read import (
     _sistemas_del_proyecto, _verificar_integridad,
 )
 from .mcp_tools_write import (
-    _actualizar_sistema, _cambiar_flujo, _instalar_sistema, _marcar_alertas_vistas, _quitar_sistema,
-    _regenerar_indice, _reparar_proyecto,
+    _change_flow, _install_system, _mark_alerts_seen, _regenerate_index, _remove_system,
+    _repair_project, _update_system,
 )
-
 
 _HANDLERS = {
     "buscar_sistemas": _buscar_sistemas,
@@ -35,27 +32,28 @@ _HANDLERS = {
     "memorias_vigentes": _memorias_vigentes,
     "diagnostico": _diagnostico,
     "guia_mcp": _guia_mcp,
-    "instalar_sistema": _instalar_sistema,
-    "actualizar_sistema": _actualizar_sistema,
-    "quitar_sistema": _quitar_sistema,
-    "reparar_proyecto": _reparar_proyecto,
-    "cambiar_flujo": _cambiar_flujo,
-    "regenerar_indice": _regenerar_indice,
-    "marcar_alertas_vistas": _marcar_alertas_vistas,
+    "instalar_sistema": _install_system,
+    "actualizar_sistema": _update_system,
+    "quitar_sistema": _remove_system,
+    "reparar_proyecto": _repair_project,
+    "cambiar_flujo": _change_flow,
+    "regenerar_indice": _regenerate_index,
+    "marcar_alertas_vistas": _mark_alerts_seen,
 }
 
 
-def llamar(nombre: str, argumentos: dict | None = None) -> str:
-    """Despacha una herramienta por nombre (EN canónico o alias ES). ValueError/OSError → isError en el transporte."""
+def call_tool(name: str, arguments: dict | None = None) -> str:
+    """Dispatch a tool by canonical English name or legacy Spanish alias."""
     import mcp_aliases
-    resolved = mcp_aliases.resolve_tool_name(nombre)
-    fn = _HANDLERS.get(resolved)
-    if not fn:
-        raise ValueError(f"Herramienta desconocida: {nombre}")
-    return fn(mcp_aliases.normalize_arguments(argumentos or {}))
+
+    resolved = mcp_aliases.resolve_tool_name(name)
+    handler = _HANDLERS.get(resolved)
+    if not handler:
+        raise ValueError(f"Herramienta desconocida: {name}")
+    return handler(mcp_aliases.normalize_arguments(arguments or {}))
 
 
-PROMPTS_MCP = [
+MCP_PROMPTS = [
     {
         "name": "connect_project",
         "description": "Steps to connect a local AI agent to uxyngraphar (CLI + MCP).",
@@ -88,22 +86,25 @@ _PROMPTS_LEGACY = [
 ]
 
 
-def prompts_para_list() -> list[dict]:
+def list_prompts() -> list[dict]:
     import env_aliases
+
     if env_aliases.env_bool("UXYNGRAPHAR_MCP_LEGACY_TOOLS"):
-        return [*PROMPTS_MCP, *_PROMPTS_LEGACY]
-    return list(PROMPTS_MCP)
+        return [*MCP_PROMPTS, *_PROMPTS_LEGACY]
+    return list(MCP_PROMPTS)
 
 
-def texto_prompt(nombre: str, argumentos: dict | None = None) -> str:
+def render_prompt(name: str, arguments: dict | None = None) -> str:
     import mcp_aliases
-    resolved = mcp_aliases.resolve_prompt_name(nombre)
-    argumentos = argumentos or {}
+
+    resolved = mcp_aliases.resolve_prompt_name(name)
+    arguments = arguments or {}
     if resolved == "conectar_proyecto":
         import conexiones
+
         return conexiones.texto_conectar(
-            str(argumentos.get("agent") or argumentos.get("agente") or "cursor"),
-            str(argumentos.get("project") or argumentos.get("proyecto") or ""),
+            str(arguments.get("agent") or arguments.get("agente") or "cursor"),
+            str(arguments.get("project") or arguments.get("proyecto") or ""),
         ).get("prompt") or ""
     if resolved == "revisar_integridad":
         return (
@@ -113,4 +114,8 @@ def texto_prompt(nombre: str, argumentos: dict | None = None) -> str:
             "3) Never edit systems manually; restore via repair_project after confirmation.\n"
             "4) Read flow and read_index before editing code.\n"
         )
-    raise ValueError(f"Prompt desconocido: {nombre}")
+    raise ValueError(f"Prompt desconocido: {name}")
+
+
+# 1.x compatibility aliases
+llamar, PROMPTS_MCP, prompts_para_list, texto_prompt = call_tool, MCP_PROMPTS, list_prompts, render_prompt

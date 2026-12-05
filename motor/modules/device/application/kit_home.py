@@ -1,10 +1,4 @@
-"""La carpeta de uxyngraphar en este equipo (`~/.uxyngraphar` o `UXYNGRAPHAR_HOME`) y sus archivos JSON.
-
-Los datos de la casa (`proyectos.json`, `flujos/`…) llevan un número de formato en `casa.json`. Cada versión declara el
-formato que entiende (FORMATO_CASA) y, al activarse, el instalador le pide adaptarlos (`uxyngraphar _casa migrar`) después
-de respaldarlos: hacia delante aplica MIGRACIONES; hacia atrás restaura el respaldo más reciente de su formato.
-"""
-
+"""Local uxyngraphar home directory (`~/.uxyngraphar` or `UXYNGRAPHAR_HOME`) and JSON migrations."""
 from __future__ import annotations
 
 import errno
@@ -13,211 +7,220 @@ import os
 import sys
 from pathlib import Path
 
-DISTRIBUCION = Path(__file__).resolve().parents[3] / "distribucion"
-if str(DISTRIBUCION) not in sys.path:
-    sys.path.insert(0, str(DISTRIBUCION))
+DIST_DIR = Path(__file__).resolve().parents[3] / "distribucion"
+if str(DIST_DIR) not in sys.path:
+    sys.path.insert(0, str(DIST_DIR))
 
 import arranque as ar  # noqa: E402
 
-ARCHIVO_FORMATO = "casa.json"
+FORMAT_FILE = "casa.json"
 FORMATO_CASA = 4
+HOME_FORMAT = FORMATO_CASA
 
 
-def carpeta() -> Path:
+def home_dir() -> Path:
     return Path(ar.carpeta_home())
 
 
-def leer_json(nombre: str, defecto):
+def read_json(name: str, default):
     try:
-        return json.loads((carpeta() / nombre).read_text(encoding="utf-8"))
+        return json.loads((home_dir() / name).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return defecto
+        return default
 
 
-def privada() -> Path:
-    """La carpeta de uxyngraphar, solo para su dueño (0700 en Linux y macOS; en Windows vale la ACL del perfil)."""
-    c = carpeta()
-    c.mkdir(parents=True, exist_ok=True)
+def private_dir() -> Path:
+    """Return home directory with owner-only permissions (0700 on POSIX)."""
+    folder = home_dir()
+    folder.mkdir(parents=True, exist_ok=True)
     if os.name != "nt":
-        os.chmod(c, 0o700)
-    return c
+        os.chmod(folder, 0o700)
+    return folder
 
 
-def escribir_json(nombre: str, datos, privado: bool = False) -> Path:
-    """Escritura atómica. `privado`: secretos como el token del panel (archivo 0600 en una carpeta 0700)."""
-    if privado:
-        privada()
-    ruta = carpeta() / nombre
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ruta.with_name(ruta.name + ".tmp")
-    if privado and os.name != "nt":
+def write_json(name: str, data, private: bool = False) -> Path:
+    """Atomically write JSON into home; `private=True` enforces 0600 file in 0700 dir."""
+    if private:
+        private_dir()
+    path = home_dir() / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    if private and os.name != "nt":
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         os.chmod(tmp, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(json.dumps(datos, ensure_ascii=False, indent=2) + "\n")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     else:
-        tmp.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, ruta)
-    return ruta
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return path
 
 
-def formato() -> int:
-    """Formato de los datos de la casa (0: sin casa.json, como en el legado)."""
-    datos = leer_json(ARCHIVO_FORMATO, {})
-    valor = datos.get("formato", 0) if isinstance(datos, dict) else 0
-    return valor if isinstance(valor, int) and valor >= 0 else 0
+def current_format() -> int:
+    """Return current home data format version (0 if `casa.json` is absent)."""
+    data = read_json(FORMAT_FILE, {})
+    val = data.get("formato", 0) if isinstance(data, dict) else 0
+    return val if isinstance(val, int) and val >= 0 else 0
 
 
-def _a_1() -> None:
-    """Formato 1: proyectos.json es {"proyectos": [rutas]} (el legado ya lo escribía así; se normaliza si no)."""
-    datos = leer_json("proyectos.json", None)
-    if datos is None:
+def _to_1() -> None:
+    """Format 1: normalize proyectos.json to {'proyectos': [paths]}."""
+    data = read_json("proyectos.json", None)
+    if data is None:
         return
-    rutas = datos.get("proyectos", []) if isinstance(datos, dict) else datos if isinstance(datos, list) else []
-    escribir_json("proyectos.json", {"proyectos": [r for r in rutas if isinstance(r, str)]})
+    paths = data.get("proyectos", []) if isinstance(data, dict) else data if isinstance(data, list) else []
+    write_json("proyectos.json", {"proyectos": [p for p in paths if isinstance(p, str)]})
 
 
-def _a_2() -> None:
-    """Formato 2 (herramienta 2.x): los flujos guardados llaman «sistemas» a lo que la 1.x llamaba «paquetes»."""
-    flujos = carpeta() / "flujos"
-    for ruta in sorted(flujos.glob("*.json")) if flujos.is_dir() else []:
-        datos = leer_json(f"flujos/{ruta.name}", None)
-        if isinstance(datos, dict) and "paquetes" in datos and "sistemas" not in datos:
-            datos["sistemas"] = datos.pop("paquetes")
-            escribir_json(f"flujos/{ruta.name}", datos)
+def _to_2() -> None:
+    """Format 2: rename 'paquetes' key to 'sistemas' in saved flows."""
+    flows_dir = home_dir() / "flujos"
+    for path in sorted(flows_dir.glob("*.json")) if flows_dir.is_dir() else []:
+        data = read_json(f"flujos/{path.name}", None)
+        if isinstance(data, dict) and "paquetes" in data and "sistemas" not in data:
+            data["sistemas"] = data.pop("paquetes")
+            write_json(f"flujos/{path.name}", data)
 
 
-def _a_3() -> None:
-    """Formato 3: el núcleo del catálogo y de los sistemas instalados pasa de `sistema.json`/`README.md`/…
-    a `sistema.uxyn.json`/`readme.uxyn.md`/… (sello .uxyn). Sin esto Mis sistemas no veía el catálogo local
-    (solo borradores web) y los proyectos con nombres viejos quedaban «sin sistemas» o alterados.
-    Los instalados en proyectos van en solo lectura: `migrar_nucleo` abre escritura un instante y aquí se
-    vuelve a dejar solo lectura."""
-    import especificacion as esp  # noqa: PLC0415 — solo al migrar; evita ciclo en import de casa
+def _migrate_tree(root: Path, *, restore_readonly: bool = False) -> None:
+    import especificacion as spec  # noqa: PLC0415
     import repo  # noqa: PLC0415
 
-    base = esp.base
-
-    def _migrar_en(raiz: Path, *, reponer_solo_lectura: bool = False) -> None:
-        if not raiz.is_dir():
-            return
-        for d in sorted(raiz.iterdir()):
-            if d.is_dir() and not d.name.startswith(("_", ".", "!")):
-                base.migrar_nucleo(d)
-                if reponer_solo_lectura:
-                    repo.solo_lectura(d)
-
-    _migrar_en(Path(ar.carpeta_catalogo_autor(str(carpeta()))))
-    papelera = carpeta() / "papelera"
-    if papelera.is_dir():
-        for entrada in sorted(papelera.iterdir()):
-            if entrada.is_dir():
-                _migrar_en(entrada)
-    datos = leer_json("proyectos.json", {})
-    rutas = datos.get("proyectos", []) if isinstance(datos, dict) else []
-    for ruta in rutas:
-        if isinstance(ruta, str):
-            _migrar_en(Path(ruta) / ".uxyngraphar" / "sistemas-de-gobernanza", reponer_solo_lectura=True)
+    if not root.is_dir():
+        return
+    for folder in sorted(root.iterdir()):
+        if folder.is_dir() and not folder.name.startswith(("_", ".", "!")):
+            spec.base.migrar_nucleo(folder)
+            if restore_readonly:
+                repo.solo_lectura(folder)
 
 
-def _a_4() -> None:
-    """Formato 4: sello uxyn completo — `scripts/comun` → `scripts/uxyn`, gobernanza del repo
-    (`INDICE.md`/`FLUJO.json`/`ajustes.json` → `indice.uxyn.md`/`flujo.uxyn.json`/`ajustes.uxyn.json`)
-    y reescritura de «verificaciones» en el manifiesto."""
-    import especificacion as esp  # noqa: PLC0415
-    import repo  # noqa: PLC0415
-
-    base = esp.base
-
-    def _migrar_en(raiz: Path, *, reponer_solo_lectura: bool = False) -> None:
-        if not raiz.is_dir():
-            return
-        for d in sorted(raiz.iterdir()):
-            if d.is_dir() and not d.name.startswith(("_", ".", "!")):
-                base.migrar_nucleo(d)
-                if reponer_solo_lectura:
-                    repo.solo_lectura(d)
-
-    _migrar_en(Path(ar.carpeta_catalogo_autor(str(carpeta()))))
-    papelera = carpeta() / "papelera"
-    if papelera.is_dir():
-        for entrada in sorted(papelera.iterdir()):
-            if entrada.is_dir():
-                _migrar_en(entrada)
-    datos = leer_json("proyectos.json", {})
-    rutas = datos.get("proyectos", []) if isinstance(datos, dict) else []
-    for ruta in rutas:
-        if isinstance(ruta, str):
-            proyecto = Path(ruta)
-            base.migrar_gobernanza(proyecto)
-            _migrar_en(proyecto / ".uxyngraphar" / "sistemas-de-gobernanza", reponer_solo_lectura=True)
+def _to_3() -> None:
+    """Format 3: migrate catalog, trash, and installed systems to `.uxyn.*` filenames."""
+    _migrate_tree(Path(ar.carpeta_catalogo_autor(str(home_dir()))))
+    trash = home_dir() / "papelera"
+    if trash.is_dir():
+        for entry in sorted(trash.iterdir()):
+            if entry.is_dir():
+                _migrate_tree(entry)
+    data = read_json("proyectos.json", {})
+    for path in data.get("proyectos", []) if isinstance(data, dict) else []:
+        if isinstance(path, str):
+            _migrate_tree(Path(path) / ".uxyngraphar" / "sistemas-de-gobernanza", restore_readonly=True)
 
 
-MIGRACIONES = {1: _a_1, 2: _a_2, 3: _a_3, 4: _a_4}   # formato de destino -> paso desde el anterior
+def _to_4() -> None:
+    """Format 4: full uxyn seal (`scripts/comun` -> `scripts/uxyn`, repo governance files)."""
+    import especificacion as spec  # noqa: PLC0415
+
+    _migrate_tree(Path(ar.carpeta_catalogo_autor(str(home_dir()))))
+    trash = home_dir() / "papelera"
+    if trash.is_dir():
+        for entry in sorted(trash.iterdir()):
+            if entry.is_dir():
+                _migrate_tree(entry)
+    data = read_json("proyectos.json", {})
+    for path in data.get("proyectos", []) if isinstance(data, dict) else []:
+        if isinstance(path, str):
+            project = Path(path)
+            spec.base.migrar_gobernanza(project)
+            _migrate_tree(project / ".uxyngraphar" / "sistemas-de-gobernanza", restore_readonly=True)
 
 
-def _respaldo_compatible() -> str:
-    """El respaldo más reciente de la casa cuyos datos están en FORMATO_CASA (o anterior)."""
-    raiz = carpeta() / "respaldos"
-    for d in sorted(raiz.glob("casa-*"), reverse=True) if raiz.is_dir() else []:
+# Literal name kept: release tests patch this mapping by source text (1.x contract).
+MIGRACIONES = {1: _to_1, 2: _to_2, 3: _to_3, 4: _to_4}
+MIGRATIONS = MIGRACIONES
+
+
+def _compatible_backup(target_format: int) -> str:
+    """Return most recent home backup whose format is <= target_format, or empty string."""
+    root = home_dir() / "respaldos"
+    for folder in sorted(root.glob("casa-*"), reverse=True) if root.is_dir() else []:
         try:
-            f = json.loads((d / ARCHIVO_FORMATO).read_text(encoding="utf-8")).get("formato", 0)
+            fmt = json.loads((folder / FORMAT_FILE).read_text(encoding="utf-8")).get("formato", 0)
         except (OSError, ValueError, AttributeError):
-            f = 0
-        if (d / ".completo").is_file() and isinstance(f, int) and f <= FORMATO_CASA:
-            return str(d)
+            fmt = 0
+        if (folder / ".completo").is_file() and isinstance(fmt, int) and fmt <= target_format:
+            return str(folder)
     return ""
 
 
-def migrar() -> tuple[int, str]:
-    """Deja los datos de la casa en FORMATO_CASA. (0, mensaje) si quedaron listos; (3, motivo) si son de una versión
-    más nueva y no hay respaldo compatible."""
-    actual = formato()
-    if actual > FORMATO_CASA:
-        respaldo = _respaldo_compatible()
-        if not respaldo:
-            return ar.DATOS_INCOMPATIBLES, (f"los datos de {carpeta()} tienen formato {actual} y esta versión entiende hasta el "
-                                            f"{FORMATO_CASA}; no hay respaldo compatible en respaldos/")
-        ar.restaurar_casa(str(carpeta()), respaldo)
-        actual = formato()
-        if actual > FORMATO_CASA:
-            return ar.DATOS_INCOMPATIBLES, f"el respaldo {respaldo} no es compatible"
-        mensaje = f"datos restaurados desde {respaldo} (formato {actual})"
+def migrate() -> tuple[int, str]:
+    """Bring home data to FORMATO_CASA (migrating forward or restoring backup on downgrade)."""
+    target_fmt = FORMATO_CASA
+    current = current_format()
+    if current > target_fmt:
+        backup = _compatible_backup(target_fmt)
+        if not backup:
+            return ar.DATOS_INCOMPATIBLES, (
+                f"los datos de {home_dir()} tienen formato {current} y esta versi\u00f3n entiende hasta el "
+                f"{target_fmt}; no hay respaldo compatible en respaldos/"
+            )
+        ar.restaurar_casa(str(home_dir()), backup)
+        current = current_format()
+        if current > target_fmt:
+            return ar.DATOS_INCOMPATIBLES, f"el respaldo {backup} no es compatible"
+        message = f"datos restaurados desde {backup} (formato {current})"
     else:
-        mensaje = f"datos en formato {actual}"
-    for destino in range(actual + 1, FORMATO_CASA + 1):
-        MIGRACIONES[destino]()
-        mensaje = f"datos migrados al formato {destino}"
-    ajustes = leer_json(ARCHIVO_FORMATO, {})   # «catalogo_local», «servidor»…: son de la persona y se conservan
-    escribir_json(ARCHIVO_FORMATO, {**(ajustes if isinstance(ajustes, dict) else {}), "formato": FORMATO_CASA})
-    hechos, fallos = ar.rescatar_catalogo(str(carpeta()))
-    if hechos or fallos:
-        mensaje += "; " + "; ".join(hechos + fallos)
-    return 0, mensaje
+        message = f"datos en formato {current}"
+    for dest in range(current + 1, target_fmt + 1):
+        MIGRATIONS[dest]()
+        message = f"datos migrados al formato {dest}"
+    settings = read_json(FORMAT_FILE, {})
+    write_json(FORMAT_FILE, {**(settings if isinstance(settings, dict) else {}), "formato": target_fmt})
+    done, failures = ar.rescatar_catalogo(str(home_dir()))
+    if done or failures:
+        message += "; " + "; ".join(done + failures)
+    return 0, message
 
 
-ERRNO_ES = {errno.ENOENT: "no existe", errno.EACCES: "sin permiso", errno.EPERM: "operación no permitida",
-            errno.EEXIST: "ya existe", errno.ENOTDIR: "no es una carpeta", errno.EISDIR: "es una carpeta, no un archivo",
-            errno.ENOSPC: "no queda espacio en el disco", errno.EROFS: "el disco es de solo lectura",
-            errno.ENOTEMPTY: "la carpeta no está vacía", errno.EBUSY: "está en uso", errno.ENAMETOOLONG: "el nombre es demasiado largo",
-            errno.ELOOP: "hay un bucle de enlaces simbólicos", errno.EXDEV: "no se puede mover entre discos"}
-JSON_ES = {"Expecting value": "se esperaba un valor", "Expecting property name enclosed in double quotes":
-           "se esperaba el nombre de una clave entre comillas dobles", "Expecting ',' delimiter": "falta una coma",
-           "Expecting ':' delimiter": "faltan los dos puntos", "Extra data": "sobra texto después del JSON",
-           "Unterminated string starting at": "hay un texto sin cerrar", "Invalid control character at": "hay un carácter de control no válido",
-           "Invalid \\escape": "hay un escape \\ no válido", "Illegal trailing comma before end of object": "sobra una coma al final del objeto",
-           "Illegal trailing comma before end of array": "sobra una coma al final de la lista"}
+ERRNO_ES = {
+    errno.ENOENT: "no existe", errno.EACCES: "sin permiso", errno.EPERM: "operaci\u00f3n no permitida",
+    errno.EEXIST: "ya existe", errno.ENOTDIR: "no es una carpeta", errno.EISDIR: "es una carpeta, no un archivo",
+    errno.ENOSPC: "no queda espacio en el disco", errno.EROFS: "el disco es de solo lectura",
+    errno.ENOTEMPTY: "la carpeta no est\u00e1 vac\u00eda", errno.EBUSY: "est\u00e1 en uso",
+    errno.ENAMETOOLONG: "el nombre es demasiado largo", errno.ELOOP: "hay un bucle de enlaces simb\u00f3licos",
+    errno.EXDEV: "no se puede mover entre discos",
+}
+JSON_ES = {
+    "Expecting value": "se esperaba un valor",
+    "Expecting property name enclosed in double quotes": "se esperaba el nombre de una clave entre comillas dobles",
+    "Expecting ',' delimiter": "falta una coma",
+    "Expecting ':' delimiter": "faltan los dos puntos",
+    "Extra data": "sobra texto despu\u00e9s del JSON",
+    "Unterminated string starting at": "hay un texto sin cerrar",
+    "Invalid control character at": "hay un car\u00e1cter de control no v\u00e1lido",
+    "Invalid \\escape": "hay un escape \\ no v\u00e1lido",
+    "Illegal trailing comma before end of object": "sobra una coma al final del objeto",
+    "Illegal trailing comma before end of array": "sobra una coma al final de la lista",
+}
 
 
-def mensaje_de_error(e: BaseException) -> str:
-    """Localized user-friendly error message for JSONDecodeError, UnicodeDecodeError and OSError."""
+def error_message(exc: BaseException) -> str:
+    """Localized user-friendly error message for JSONDecodeError, UnicodeDecodeError, and OSError."""
     import i18n
-    if isinstance(e, json.JSONDecodeError):
-        motivo = i18n.json_error_message(e.msg)
-        return i18n.t("error.json_invalid_detail", domain="errors", reason=motivo, lineno=e.lineno, colno=e.colno)
-    if isinstance(e, UnicodeDecodeError):
+
+    if isinstance(exc, json.JSONDecodeError):
+        reason = i18n.json_error_message(exc.msg)
+        return i18n.t("error.json_invalid_detail", domain="errors", reason=reason, lineno=exc.lineno, colno=exc.colno)
+    if isinstance(exc, UnicodeDecodeError):
         return i18n.t("error.utf8_invalid", domain="errors")
-    if isinstance(e, OSError) and e.errno is not None:
-        texto = i18n.errno_message(e.errno) or e.strerror or str(e)
-        return f"{texto}: {e.filename}" if e.filename else texto
-    return str(e).strip("'\"")
+    if isinstance(exc, OSError) and exc.errno is not None:
+        text = i18n.errno_message(exc.errno) or exc.strerror or str(exc)
+        return f"{text}: {exc.filename}" if exc.filename else text
+    return str(exc).strip("'\"")
+
+
+# 1.x compatibility aliases
+DISTRIBUCION, ARCHIVO_FORMATO, FORMATO_CASA = DIST_DIR, FORMAT_FILE, HOME_FORMAT
+carpeta, leer_json, privada, formato = home_dir, read_json, private_dir, current_format
+_a_1, _a_2, _a_3, _a_4 = _to_1, _to_2, _to_3, _to_4
+migrar, mensaje_de_error = migrate, error_message
+
+
+def escribir_json(nombre: str, datos, privado: bool = False) -> Path:
+    return write_json(nombre, datos, private=privado)
+
+
+def _respaldo_compatible() -> str:
+    return _compatible_backup(FORMATO_CASA)
