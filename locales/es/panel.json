@@ -1225,5 +1225,20 @@
   "review.side_aria": "Notas y resaltados",
   "review.no_files": "Este sistema no tiene archivos.",
   "review.missing_id": "Falta el sistema que revisar.",
-  "review.opening": "Abriendo en Editor…"
+  "review.opening": "Abriendo en Editor…",
+  "ec.aria_default": "Contenido del archivo",
+  "ec.search_aria": "Buscar en el archivo",
+  "ec.replace_placeholder": "Reemplazar por",
+  "ec.case_aria": "Distinguir mayúsculas",
+  "ec.prev": "Anterior (Mayús+Enter)",
+  "ec.next": "Siguiente (Enter)",
+  "ec.replace_dots": "Reemplazar…",
+  "ec.close_tip": "Cerrar (Esc)",
+  "ec.replace": "Reemplazar",
+  "ec.replace_all": "Reemplazar todo",
+  "ec.of": "de",
+  "ec.count_none": "sin resultados",
+  "ec.replaced": "{count} reemplazado(s)",
+  "ec.diff_aria": "Diferencias",
+  "ec.drag_tip": "Arrastra para cambiar el ancho"
 }

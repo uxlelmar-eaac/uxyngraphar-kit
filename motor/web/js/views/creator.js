@@ -1,5 +1,5 @@
-// Creador local (ADR 0013): chat de uxyn en «Creador de sistemas» y sincronización con borradores web.
-// Nada se escribe sin que la persona lo acepte. Las sugerencias viven en «Por revisar», no perdidas en el chat.
+// Local Creator (ADR 0013): uxyn chat in "System creator" and web draft sync.
+// Nothing is written without the person accepting it. Suggestions live in "To review", not lost in the chat.
 
 export {
   diferenciasLineas,

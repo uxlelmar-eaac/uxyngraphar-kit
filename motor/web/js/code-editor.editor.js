@@ -1,8 +1,9 @@
-import { resaltar } from "./code-editor.js";
-import { h, icono } from "./ui.js";
+import { highlight } from "./code-editor.js";
+import { h, icon } from "./ui.js";
+import { t } from "./i18n/index.js";
 
 
-export function crearEditor({ alCambiar = () => {}, alGuardar = () => {}, alCursor = () => {}, etiqueta = "Contenido del archivo" } = {}) {
+export function createEditor({ alCambiar = () => {}, alGuardar = () => {}, alCursor = () => {}, etiqueta = t("ec.aria_default") } = {}) {
   const area = h("textarea", {
     class: "ec-texto", spellcheck: "false", autocapitalize: "off", autocomplete: "off",
     "aria-label": etiqueta, wrap: "soft", rows: "1", cols: "1",
@@ -10,224 +11,224 @@ export function crearEditor({ alCambiar = () => {}, alGuardar = () => {}, alCurs
   area.style.whiteSpace = "pre-wrap";
   area.style.overflowWrap = "anywhere";
   area.style.wordBreak = "break-word";
-  const capa = h("pre", { class: "ec-capa", "aria-hidden": "true" });
-  const numeros = h("div", { class: "ec-numeros", "aria-hidden": "true" });
-  const zonaTexto = h("div", { class: "ec-zona" }, capa, area);
+  const layer = h("pre", { class: "ec-capa", "aria-hidden": "true" });
+  const numbers = h("div", { class: "ec-numeros", "aria-hidden": "true" });
+  const textZone = h("div", { class: "ec-zona" }, layer, area);
   let lenguaje = "texto";
   let marcas = new Map();
-  let pendiente = 0;
-  let lineasPintadas = -1;
-  let escapado = false;
-  let medidor = null;
+  let pending = 0;
+  let paintedLines = -1;
+  let escaped = false;
+  let measurer = null;
 
-  function anchoTexto() {
+  function textWidth() {
     const cs = getComputedStyle(area);
     return Math.max(40, area.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
   }
-  function asegurarMedidor() {
-    if (medidor?.isConnected) return medidor;
-    medidor = document.createElement("div");
-    medidor.className = "ec-medidor";
-    medidor.setAttribute("aria-hidden", "true");
-    document.body.append(medidor);
-    return medidor;
+  function ensureMeasurer() {
+    if (measurer?.isConnected) return measurer;
+    measurer = document.createElement("div");
+    measurer.className = "ec-medidor";
+    measurer.setAttribute("aria-hidden", "true");
+    document.body.append(measurer);
+    return measurer;
   }
-  function altosDeLinea(lineas) {
+  function lineHeights(lineas) {
     const cs = getComputedStyle(area);
-    const m = asegurarMedidor();
+    const m = ensureMeasurer();
     m.style.font = cs.font;
     m.style.lineHeight = cs.lineHeight;
     m.style.letterSpacing = cs.letterSpacing;
     m.style.tabSize = cs.tabSize;
-    m.style.width = `${anchoTexto()}px`;
+    m.style.width = `${textWidth()}px`;
     const base = parseFloat(cs.lineHeight) || 20;
     return lineas.map((l) => {
       m.textContent = l.length ? l : " ";
       return Math.max(base, m.offsetHeight || base);
     });
   }
-  function pintarNumeros() {
+  function paintNumbers() {
     const lineas = area.value.split("\n");
     const n = lineas.length;
-    const altos = altosDeLinea(lineas);
-    lineasPintadas = n;
+    const heights = lineHeights(lineas);
+    paintedLines = n;
     const frag = document.createDocumentFragment();
     for (let i = 1; i <= n; i++) {
       const msg = marcas.get(i);
-      const nodo = h("div", msg ? { class: "error", title: msg } : {}, String(i));
-      nodo.style.height = `${altos[i - 1]}px`;
-      frag.append(nodo);
+      const node = h("div", msg ? { class: "error", title: msg } : {}, String(i));
+      node.style.height = `${heights[i - 1]}px`;
+      frag.append(node);
     }
-    numeros.replaceChildren(frag);
+    numbers.replaceChildren(frag);
   }
-  function pintar() {
-    pendiente = 0;
-    capa.replaceChildren(resaltar(area.value, lenguaje));
-    pintarNumeros();
-    // Dos frames: el scrollbar ya cambió el ancho útil y hay que realinear envolturas.
-    sincronizar();
+  function paint() {
+    pending = 0;
+    layer.replaceChildren(highlight(area.value, lenguaje));
+    paintNumbers();
+    // Two frames: the scrollbar already changed the usable width and wraps must be re-aligned.
+    sync();
     requestAnimationFrame(() => {
-      pintarNumeros();
-      sincronizar();
+      paintNumbers();
+      sync();
     });
   }
-  const programar = () => { if (!pendiente) pendiente = requestAnimationFrame(pintar); };
-  function sincronizar() {
+  const schedule = () => { if (!pending) pending = requestAnimationFrame(paint); };
+  function sync() {
     const top = area.scrollTop;
-    capa.scrollTop = top;
-    numeros.scrollTop = top;
-    capa.scrollLeft = 0;
+    layer.scrollTop = top;
+    numbers.scrollTop = top;
+    layer.scrollLeft = 0;
     area.scrollLeft = 0;
   }
-  function posicion() {
-    const antes = area.value.slice(0, area.selectionStart);
-    const linea = antes.split("\n").length;
-    return { linea, columna: area.selectionStart - antes.lastIndexOf("\n"), lineas: area.value.split("\n").length };
+  function position() {
+    const before = area.value.slice(0, area.selectionStart);
+    const linea = before.split("\n").length;
+    return { linea, columna: area.selectionStart - before.lastIndexOf("\n"), lineas: area.value.split("\n").length };
   }
-  area.addEventListener("input", () => { programar(); alCambiar(area.value); alCursor(posicion()); });
-  area.addEventListener("scroll", sincronizar);
-  for (const ev of ["keyup", "click", "select"]) area.addEventListener(ev, () => alCursor(posicion()));
+  area.addEventListener("input", () => { schedule(); alCambiar(area.value); alCursor(position()); });
+  area.addEventListener("scroll", sync);
+  for (const ev of ["keyup", "click", "select"]) area.addEventListener(ev, () => alCursor(position()));
   area.addEventListener("keydown", (e) => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); alGuardar(); return; }
-    if (mod && (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "h")) { e.preventDefault(); abrirBuscar(e.key.toLowerCase() === "h"); return; }
-    if (e.key === "Escape") { escapado = true; cerrarBuscar(); return; }
-    if (e.key === "Tab" && !escapado && !e.altKey && !mod) {
-      // Tab sangra (dos espacios); Esc y luego Tab sale del editor (accesible con teclado).
+    if (mod && (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "h")) { e.preventDefault(); openFind(e.key.toLowerCase() === "h"); return; }
+    if (e.key === "Escape") { escaped = true; closeFind(); return; }
+    if (e.key === "Tab" && !escaped && !e.altKey && !mod) {
+      // Tab indents (two spaces); Esc and then Tab leaves the editor (keyboard accessible).
       e.preventDefault();
       const { selectionStart: a, selectionEnd: b, value: v } = area;
-      const inicio = v.lastIndexOf("\n", a - 1) + 1;
+      const start = v.lastIndexOf("\n", a - 1) + 1;
       if (a !== b && v.slice(a, b).includes("\n") || e.shiftKey) {
-        const fin = b;
-        const bloque = v.slice(inicio, fin);
-        const nuevo = e.shiftKey ? bloque.replace(/^ {1,2}/gm, "") : bloque.replace(/^/gm, "  ");
-        area.setRangeText(nuevo, inicio, fin, "select");
+        const end = b;
+        const block = v.slice(start, end);
+        const nuevo = e.shiftKey ? block.replace(/^ {1,2}/gm, "") : block.replace(/^/gm, "  ");
+        area.setRangeText(nuevo, start, end, "select");
       } else {
         area.setRangeText("  ", a, b, "end");
       }
       area.dispatchEvent(new Event("input"));
       return;
     }
-    escapado = false;
+    escaped = false;
     if (e.key === "Enter" && !mod && !e.shiftKey && !e.altKey) {
-      // Mantiene la sangría (y la viñeta de las listas de Markdown).
+      // Keeps the indentation (and the Markdown list bullet).
       const { selectionStart: a, value: v } = area;
       const linea = v.slice(v.lastIndexOf("\n", a - 1) + 1, a);
-      const sangria = /^\s*/.exec(linea)[0];
-      const vineta = lenguaje === "md" ? /^\s*([-*+]\s(?:\[[ xX]\]\s)?)/.exec(linea) : null;
-      if (vineta && linea.trim() === vineta[1].trim()) return;   // viñeta vacía: Enter normal (termina la lista)
-      if (sangria || vineta) {
+      const indent = /^\s*/.exec(linea)[0];
+      const bullet = lenguaje === "md" ? /^\s*([-*+]\s(?:\[[ xX]\]\s)?)/.exec(linea) : null;
+      if (bullet && linea.trim() === bullet[1].trim()) return;   // empty bullet: plain Enter (ends the list)
+      if (indent || bullet) {
         e.preventDefault();
-        area.setRangeText(`\n${sangria}${vineta ? vineta[1].replace(/\[[xX]\]/, "[ ]").trimStart() : ""}`, a, area.selectionEnd, "end");
+        area.setRangeText(`\n${indent}${bullet ? bullet[1].replace(/\[[xX]\]/, "[ ]").trimStart() : ""}`, a, area.selectionEnd, "end");
         area.dispatchEvent(new Event("input"));
       }
     }
   });
 
-  // Buscar y reemplazar ------------------------------------------------------------------------------------------
-  const qBuscar = h("input", { type: "search", placeholder: "Buscar", "aria-label": "Buscar en el archivo" });
-  const qReemplazar = h("input", { type: "text", placeholder: "Reemplazar por", "aria-label": "Reemplazar por" });
-  const mayus = h("input", { type: "checkbox", "aria-label": "Distinguir mayúsculas" });
-  const contador = h("span", { class: "tenue ec-contador", "aria-live": "polite" });
-  const filaReemplazar = h("div", { class: "fila ec-fila-reemplazar", hidden: true });
-  const mini = (texto, accion, titulo) => {
-    const b = h("button", { type: "button", class: "boton pequeno fantasma", title: titulo || texto, texto });
-    b.addEventListener("click", accion);
+  // Find and replace -----------------------------------------------------------------------------------------------
+  const qFind = h("input", { type: "search", placeholder: t("fe.search"), "aria-label": t("ec.search_aria") });
+  const qReplace = h("input", { type: "text", placeholder: t("ec.replace_placeholder"), "aria-label": t("ec.replace_placeholder") });
+  const matchCase = h("input", { type: "checkbox", "aria-label": t("ec.case_aria") });
+  const counter = h("span", { class: "tenue ec-contador", "aria-live": "polite" });
+  const replaceRow = h("div", { class: "fila ec-fila-reemplazar", hidden: true });
+  const mini = (text, action, title) => {
+    const b = h("button", { type: "button", class: "boton pequeno fantasma", title: title || text, text });
+    b.addEventListener("click", action);
     return b;
   };
-  const barra = h("div", { class: "ec-buscar", hidden: true, role: "search" },
-    h("div", { class: "fila" }, qBuscar, h("label", { class: "fila tenue", title: "Distinguir mayúsculas" }, mayus, "Aa"), contador,
-      mini("↑", () => saltar(-1), "Anterior (Mayús+Enter)"), mini("↓", () => saltar(1), "Siguiente (Enter)"),
-      mini("Reemplazar…", () => { filaReemplazar.hidden = !filaReemplazar.hidden; if (!filaReemplazar.hidden) qReemplazar.focus(); }),
-      mini("×", () => { cerrarBuscar(); area.focus(); }, "Cerrar (Esc)")),
-    filaReemplazar);
-  filaReemplazar.append(qReemplazar, mini("Reemplazar", () => reemplazar(false)), mini("Reemplazar todo", () => reemplazar(true)));
-  const normal = (t) => (mayus.checked ? t : t.toLowerCase());
-  function coincidencias() {
-    const q = qBuscar.value;
+  const bar = h("div", { class: "ec-buscar", hidden: true, role: "search" },
+    h("div", { class: "fila" }, qFind, h("label", { class: "fila tenue", title: t("ec.case_aria") }, matchCase, "Aa"), counter,
+      mini("\u2191", () => jump(-1), t("ec.prev")), mini("\u2193", () => jump(1), t("ec.next")),
+      mini(t("ec.replace_dots"), () => { replaceRow.hidden = !replaceRow.hidden; if (!replaceRow.hidden) qReplace.focus(); }),
+      mini("\u00D7", () => { closeFind(); area.focus(); }, t("ec.close_tip"))),
+    replaceRow);
+  replaceRow.append(qReplace, mini(t("ec.replace"), () => replaceOne(false)), mini(t("ec.replace_all"), () => replaceOne(true)));
+  const normalize = (t) => (matchCase.checked ? t : t.toLowerCase());
+  function matches() {
+    const q = qFind.value;
     if (!q) return [];
-    const texto = normal(area.value);
-    const aguja = normal(q);
-    const salida = [];
-    for (let i = texto.indexOf(aguja); i >= 0; i = texto.indexOf(aguja, i + Math.max(1, aguja.length))) salida.push(i);
-    return salida;
+    const text = normalize(area.value);
+    const needle = normalize(q);
+    const out = [];
+    for (let i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + Math.max(1, needle.length))) out.push(i);
+    return out;
   }
-  function contar(actual = -1) {
-    const n = coincidencias().length;
-    contador.textContent = qBuscar.value ? (n ? `${actual >= 0 ? `${actual + 1} de ` : ""}${n}` : "sin resultados") : "";
+  function report(current = -1) {
+    const n = matches().length;
+    counter.textContent = qFind.value ? (n ? `${current >= 0 ? `${current + 1} ` + t("ec.of") + " " : ""}${n}` : t("ec.count_none")) : "";
   }
-  function seleccionar(inicio, fin) {
+  function select(start, end) {
     area.focus({ preventScroll: true });
-    area.setSelectionRange(inicio, fin);
-    const linea = area.value.slice(0, inicio).split("\n").length;
-    const fila = numeros.children[linea - 1];
-    if (fila) {
-      const tope = fila.offsetTop;
-      area.scrollTop = Math.max(0, tope - area.clientHeight / 2);
+    area.setSelectionRange(start, end);
+    const linea = area.value.slice(0, start).split("\n").length;
+    const row = numbers.children[linea - 1];
+    if (row) {
+      const top = row.offsetTop;
+      area.scrollTop = Math.max(0, top - area.clientHeight / 2);
     }
-    sincronizar();
+    sync();
   }
-  function saltar(dir) {
-    const lista = coincidencias();
-    if (!lista.length) return contar();
-    const desde = dir > 0 ? area.selectionEnd : area.selectionStart - 1;
-    let k = dir > 0 ? lista.findIndex((i) => i >= desde) : lista.findLastIndex((i) => i <= desde - 0);
-    if (k < 0) k = dir > 0 ? 0 : lista.length - 1;
-    seleccionar(lista[k], lista[k] + qBuscar.value.length);
-    contar(k);
-    qBuscar.focus();
+  function jump(dir) {
+    const list = matches();
+    if (!list.length) return report();
+    const from = dir > 0 ? area.selectionEnd : area.selectionStart - 1;
+    let k = dir > 0 ? list.findIndex((i) => i >= from) : list.findLastIndex((i) => i <= from - 0);
+    if (k < 0) k = dir > 0 ? 0 : list.length - 1;
+    select(list[k], list[k] + qFind.value.length);
+    report(k);
+    qFind.focus();
   }
-  function reemplazar(todo) {
-    const q = qBuscar.value;
+  function replaceOne(all) {
+    const q = qFind.value;
     if (!q) return;
-    if (todo) {
-      const lista = coincidencias();
-      if (!lista.length) return contar();
-      for (const i of [...lista].reverse()) area.setRangeText(qReemplazar.value, i, i + q.length, "preserve");
+    if (all) {
+      const list = matches();
+      if (!list.length) return report();
+      for (const i of [...list].reverse()) area.setRangeText(qReplace.value, i, i + q.length, "preserve");
       area.dispatchEvent(new Event("input"));
-      contador.textContent = `${lista.length} reemplazado(s)`;
+      counter.textContent = t("ec.replaced", { count: list.length });
       return;
     }
     const sel = area.value.slice(area.selectionStart, area.selectionEnd);
-    if (normal(sel) === normal(q)) {
-      area.setRangeText(qReemplazar.value, area.selectionStart, area.selectionEnd, "end");
+    if (normalize(sel) === normalize(q)) {
+      area.setRangeText(qReplace.value, area.selectionStart, area.selectionEnd, "end");
       area.dispatchEvent(new Event("input"));
     }
-    saltar(1);
+    jump(1);
   }
-  qBuscar.addEventListener("input", () => contar());
-  mayus.addEventListener("change", () => contar());
-  qBuscar.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); saltar(e.shiftKey ? -1 : 1); }
-    if (e.key === "Escape") { e.preventDefault(); cerrarBuscar(); area.focus(); }
+  qFind.addEventListener("input", () => report());
+  matchCase.addEventListener("change", () => report());
+  qFind.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); jump(e.shiftKey ? -1 : 1); }
+    if (e.key === "Escape") { e.preventDefault(); closeFind(); area.focus(); }
   });
-  qReemplazar.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); reemplazar(false); }
-    if (e.key === "Escape") { e.preventDefault(); cerrarBuscar(); area.focus(); }
+  qReplace.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); replaceOne(false); }
+    if (e.key === "Escape") { e.preventDefault(); closeFind(); area.focus(); }
   });
-  function abrirBuscar(conReemplazo = false) {
-    barra.hidden = false;
-    filaReemplazar.hidden = !conReemplazo && filaReemplazar.hidden;
+  function openFind(withReplace = false) {
+    bar.hidden = false;
+    replaceRow.hidden = !withReplace && replaceRow.hidden;
     const sel = area.value.slice(area.selectionStart, area.selectionEnd);
-    if (sel && !sel.includes("\n")) qBuscar.value = sel;
-    qBuscar.focus();
-    qBuscar.select();
-    contar();
+    if (sel && !sel.includes("\n")) qFind.value = sel;
+    qFind.focus();
+    qFind.select();
+    report();
   }
-  function cerrarBuscar() { barra.hidden = true; }
+  function closeFind() { bar.hidden = true; }
 
-  const nodo = h("div", { class: "ec" }, barra, h("div", { class: "ec-cuerpo" }, numeros, zonaTexto));
-  let anchoVisto = 0;
+  const nodo = h("div", { class: "ec" }, bar, h("div", { class: "ec-cuerpo" }, numbers, textZone));
+  let seenWidth = 0;
   const ro = typeof ResizeObserver === "function"
     ? new ResizeObserver(() => {
       const w = area.clientWidth;
-      if (Math.abs(w - anchoVisto) < 2) return;
-      anchoVisto = w;
-      lineasPintadas = -1;
-      programar();
+      if (Math.abs(w - seenWidth) < 2) return;
+      seenWidth = w;
+      paintedLines = -1;
+      schedule();
     })
     : null;
-  ro?.observe(zonaTexto);
+  ro?.observe(textZone);
 
   return {
     nodo,
@@ -238,72 +239,71 @@ export function crearEditor({ alCambiar = () => {}, alGuardar = () => {}, alCurs
       area.value = texto ?? "";
       area.scrollTop = 0;
       area.scrollLeft = 0;
-      lineasPintadas = -1;
-      pintar();
+      paintedLines = -1;
+      paint();
     },
-    repintar: pintar,
+    repintar: paint,
     valor: () => area.value,
     lenguaje: () => lenguaje,
     irALinea(n, columna = 1) {
       const lineas = area.value.split("\n");
       const k = Math.min(Math.max(1, n), lineas.length);
-      const inicio = lineas.slice(0, k - 1).reduce((s, l) => s + l.length + 1, 0) + Math.max(0, columna - 1);
-      seleccionar(inicio, inicio + Math.max(0, (lineas[k - 1] || "").length - Math.max(0, columna - 1)));
+      const start = lineas.slice(0, k - 1).reduce((s, l) => s + l.length + 1, 0) + Math.max(0, columna - 1);
+      select(start, start + Math.max(0, (lineas[k - 1] || "").length - Math.max(0, columna - 1)));
     },
-    marcar(mapa) { marcas = new Map(Object.entries(mapa || {}).map(([k, v]) => [Number(k), v])); lineasPintadas = -1; pintarNumeros(); },
-    buscar: abrirBuscar,
+    marcar(mapa) { marcas = new Map(Object.entries(mapa || {}).map(([k, v]) => [Number(k), v])); paintedLines = -1; paintNumbers(); },
+    buscar: openFind,
     enfocar: () => area.focus(),
     estado: () => ({ seleccion: [area.selectionStart, area.selectionEnd], scroll: [area.scrollTop, area.scrollLeft] }),
     restaurar(e) {
       if (!e) return;
       area.setSelectionRange(...e.seleccion);
       [area.scrollTop, area.scrollLeft] = e.scroll;
-      sincronizar();
+      sync();
     },
-    posicion,
+    posicion: position,
   };
 }
 
-export function vistaDiferenciasCodigo(lineas) {
+export function codeDiffView(lineas) {
   let a = 0;
   let b = 0;
-  return h("div", { class: "ec-diff", role: "table", "aria-label": "Diferencias" },
+  return h("div", { class: "ec-diff", role: "table", "aria-label": t("ec.diff_aria") },
     lineas.map((l) => {
       if (l.tipo !== "nueva") a++;
       if (l.tipo !== "quitada") b++;
       return h("div", { class: `ec-diff-fila dif-${l.tipo}`, role: "row" },
-        h("span", { class: "ec-diff-n", texto: l.tipo === "nueva" ? "" : String(a) }),
-        h("span", { class: "ec-diff-n", texto: l.tipo === "quitada" ? "" : String(b) }),
-        h("span", { class: "ec-diff-signo", texto: l.tipo === "nueva" ? "+" : l.tipo === "quitada" ? "−" : " " }),
-        h("span", { class: "ec-diff-texto", texto: l.texto || " " }));
+        h("span", { class: "ec-diff-n", text: l.tipo === "nueva" ? "" : String(a) }),
+        h("span", { class: "ec-diff-n", text: l.tipo === "quitada" ? "" : String(b) }),
+        h("span", { class: "ec-diff-signo", text: l.tipo === "nueva" ? "+" : l.tipo === "quitada" ? "\u2212" : " " }),
+        h("span", { class: "ec-diff-texto", text: l.texto || " " }));
     }));
 }
 
-export function divisor(contenedor, variable, clave, { minimo = 140, maximo = 640, inicial = 240, invertir = false } = {}) {
-  const asa = h("div", { class: "ec-divisor", role: "separator", tabindex: "0", "aria-orientation": "vertical", title: "Arrastra para cambiar el ancho" }, icono("asa"));
+export function splitter(contenedor, variable, clave, { minimo = 140, maximo = 640, inicial = 240, invertir = false } = {}) {
+  const handle = h("div", { class: "ec-divisor", role: "separator", tabindex: "0", "aria-orientation": "vertical", title: t("ec.drag_tip") }, icon("asa"));
   let ancho = inicial;
   try { ancho = Number(localStorage.getItem(clave)) || inicial; } catch { /* */ }
-  const aplicar = (px) => {
+  const apply = (px) => {
     ancho = Math.round(Math.min(maximo, Math.max(minimo, px)));
     contenedor.style.setProperty(variable, `${ancho}px`);
-    asa.setAttribute("aria-valuenow", String(ancho));
+    handle.setAttribute("aria-valuenow", String(ancho));
     try { localStorage.setItem(clave, String(ancho)); } catch { /* */ }
   };
-  aplicar(ancho);
-  asa.addEventListener("pointerdown", (e) => {
+  apply(ancho);
+  handle.addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    asa.setPointerCapture(e.pointerId);
+    handle.setPointerCapture(e.pointerId);
     const x0 = e.clientX;
-    const a0 = ancho;
-    const mover = (ev) => aplicar(a0 + (invertir ? x0 - ev.clientX : ev.clientX - x0));
-    const soltar = () => { asa.removeEventListener("pointermove", mover); asa.removeEventListener("pointerup", soltar); };
-    asa.addEventListener("pointermove", mover);
-    asa.addEventListener("pointerup", soltar);
+    const w0 = ancho;
+    const move = (ev) => apply(w0 + (invertir ? x0 - ev.clientX : ev.clientX - x0));
+    const up = () => { handle.removeEventListener("pointermove", move); handle.removeEventListener("pointerup", up); };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
   });
-  asa.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") { e.preventDefault(); aplicar(ancho + (invertir ? 20 : -20)); }
-    if (e.key === "ArrowRight") { e.preventDefault(); aplicar(ancho + (invertir ? -20 : 20)); }
+  handle.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") { e.preventDefault(); apply(ancho + (invertir ? 20 : -20)); }
+    if (e.key === "ArrowRight") { e.preventDefault(); apply(ancho + (invertir ? -20 : 20)); }
   });
-  return asa;
+  return handle;
 }
-

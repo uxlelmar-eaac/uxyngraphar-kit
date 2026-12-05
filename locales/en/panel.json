@@ -1225,5 +1225,20 @@
   "review.side_aria": "Notes and highlights",
   "review.no_files": "This system has no files.",
   "review.missing_id": "Missing the system to review.",
-  "review.opening": "Opening in Editor…"
+  "review.opening": "Opening in Editor…",
+  "ec.aria_default": "File content",
+  "ec.search_aria": "Search in the file",
+  "ec.replace_placeholder": "Replace with",
+  "ec.case_aria": "Match case",
+  "ec.prev": "Previous (Shift+Enter)",
+  "ec.next": "Next (Enter)",
+  "ec.replace_dots": "Replace…",
+  "ec.close_tip": "Close (Esc)",
+  "ec.replace": "Replace",
+  "ec.replace_all": "Replace all",
+  "ec.of": "of",
+  "ec.count_none": "no results",
+  "ec.replaced": "{count} replaced",
+  "ec.diff_aria": "Differences",
+  "ec.drag_tip": "Drag to change the width"
 }
