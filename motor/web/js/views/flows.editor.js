@@ -1,288 +1,289 @@
-// Editor en línea de un flujo (panel derecho).
+// Inline editor of a flow (right panel).
 
-import { enviar } from "../api.js";
-import { h, vaciar, boton, avisar, icono } from "../ui.js";
-import { iconoFlujo, MODOS, FLUJO_VACIO } from "../flow.js";
-import { FAMILIAS, estado, sistemasTexto } from "./flows.preferences.js";
+import { post } from "../api.js";
+import { h, clear, button, notify, icon } from "../ui.js";
+import { flowIcon, MODOS, EMPTY_FLOW } from "../flow.js";
+import { FAMILIAS, estado as viewState, sistemasTexto as systemsText } from "./flows.preferences.js";
+import { t } from "../i18n/index.js";
 
 export function pintarEditorEnLinea(ctx, g, modoInicial) {
-  const { derechaNodo, titulos, metaSistema, guardados, cancelarEdicion, recargar } = ctx;
-  const datos = g ? structuredClone(g) : { nombre: "", descripcion: "", sistemas: [], flujo: { ...FLUJO_VACIO, ...(modoInicial ? { modo: modoInicial } : {}) } };
-  const nombre = h("input", { type: "text", value: datos.nombre, placeholder: "Ej.: Frontend con accesibilidad", "aria-label": "Nombre del flujo" });
-  const descripcion = h("textarea", {
+  const { derechaNodo: rightNode, titulos: titles, metaSistema: systemMeta, guardados: saved, cancelarEdicion: cancelEditing, recargar: reload } = ctx;
+  const data = g ? structuredClone(g) : { nombre: "", descripcion: "", sistemas: [], flujo: { ...EMPTY_FLOW, ...(modoInicial ? { modo: modoInicial } : {}) } };
+  const name = h("input", { type: "text", value: data.nombre, placeholder: t("flows_editor.name_placeholder"), "aria-label": t("flows.from.name_aria") });
+  const description = h("textarea", {
     rows: 2,
     class: "flujos-desc-area",
-    placeholder: "Descripción breve (opcional)",
-    "aria-label": "Descripción",
+    placeholder: t("flows_editor.desc_placeholder"),
+    "aria-label": t("flows.from.desc_aria"),
   });
-  descripcion.value = datos.descripcion || "";
-  if (!g && modoInicial) nombre.value = `Mi flujo · ${MODOS[modoInicial].titulo.toLowerCase()}`;
+  description.value = data.descripcion || "";
+  if (!g && modoInicial) name.value = t("flows_editor.new_name", { mode: MODOS[modoInicial].titulo.toLowerCase() });
 
-  const flujo = { ...FLUJO_VACIO, ...(datos.flujo || {}) };
-  flujo.secuencia = [...(flujo.secuencia || [])];
-  flujo.leer_por_defecto = [...(flujo.leer_por_defecto || [])];
-  const elegidos = new Set(datos.sistemas || []);
-  if (flujo.trabajar_con) elegidos.add(flujo.trabajar_con);
-  flujo.secuencia.forEach((id) => elegidos.add(id));
-  flujo.leer_por_defecto.forEach((id) => elegidos.add(id));
+  const flow = { ...EMPTY_FLOW, ...(data.flujo || {}) };
+  flow.secuencia = [...(flow.secuencia || [])];
+  flow.leer_por_defecto = [...(flow.leer_por_defecto || [])];
+  const picked = new Set(data.sistemas || []);
+  if (flow.trabajar_con) picked.add(flow.trabajar_con);
+  flow.secuencia.forEach((id) => picked.add(id));
+  flow.leer_por_defecto.forEach((id) => picked.add(id));
 
-  const selectorModo = h("div", { class: "flujos-modos-fila", role: "radiogroup", "aria-label": "Forma de trabajar" });
-  const zonaRecorrido = h("div", { class: "flujos-builder-recorrido" });
-  const cuentaRecorrido = h("span", { class: "insignia acento" });
+  const modeSelector = h("div", { class: "flujos-modos-fila", role: "radiogroup", "aria-label": t("flows_editor.way_aria") });
+  const journeyZone = h("div", { class: "flujos-builder-recorrido" });
+  const journeyCount = h("span", { class: "insignia acento" });
 
-  const familias = [...new Set(titulos.map((t) => t.familia).filter(Boolean))].sort();
-  let familia = "";
-  const filtro = h("input", { type: "search", class: "flujos-cat-buscar", placeholder: "Buscar sistema para añadir…", "aria-label": "Buscar sistemas" });
-  const chipsFamilia = h("div", { class: "proyectos-pildoras" });
-  const listaCatalogo = h("div", { class: "flujos-catalogo-lista", role: "list" });
+  const families = [...new Set(titles.map((x) => x.familia).filter(Boolean))].sort();
+  let family = "";
+  const filter = h("input", { type: "search", class: "flujos-cat-buscar", placeholder: t("flows_editor.search"), "aria-label": t("flows_editor.search_aria") });
+  const familyChips = h("div", { class: "proyectos-pildoras" });
+  const catalogList = h("div", { class: "flujos-catalogo-lista", role: "list" });
 
-  function sincronizarFlujoAlCambiarModo(nuevoModo) {
-    flujo.modo = nuevoModo;
-    const todos = [...elegidos];
-    if (nuevoModo === "secuencia") {
-      flujo.secuencia = [...flujo.secuencia.filter((id) => elegidos.has(id)), ...todos.filter((id) => !flujo.secuencia.includes(id))];
-    } else if (nuevoModo === "trabajar_con") {
-      if (!flujo.trabajar_con || !elegidos.has(flujo.trabajar_con)) {
-        flujo.trabajar_con = todos[0] || null;
+  function syncFlowOnModeChange(newMode) {
+    flow.modo = newMode;
+    const all = [...picked];
+    if (newMode === "secuencia") {
+      flow.secuencia = [...flow.secuencia.filter((id) => picked.has(id)), ...all.filter((id) => !flow.secuencia.includes(id))];
+    } else if (newMode === "trabajar_con") {
+      if (!flow.trabajar_con || !picked.has(flow.trabajar_con)) {
+        flow.trabajar_con = all[0] || null;
       }
-      flujo.leer_por_defecto = todos.filter((id) => id !== flujo.trabajar_con);
-    } else if (nuevoModo === "leer_por_defecto") {
-      flujo.leer_por_defecto = [...todos];
+      flow.leer_por_defecto = all.filter((id) => id !== flow.trabajar_con);
+    } else if (newMode === "leer_por_defecto") {
+      flow.leer_por_defecto = [...all];
     }
   }
 
-  function anadirSistema(id) {
-    elegidos.add(id);
-    if (flujo.modo === "secuencia") {
-      if (!flujo.secuencia.includes(id)) flujo.secuencia.push(id);
-    } else if (flujo.modo === "trabajar_con") {
-      if (!flujo.trabajar_con) flujo.trabajar_con = id;
-      else if (flujo.trabajar_con !== id && !flujo.leer_por_defecto.includes(id)) flujo.leer_por_defecto.push(id);
-    } else if (flujo.modo === "leer_por_defecto") {
-      if (!flujo.leer_por_defecto.includes(id)) flujo.leer_por_defecto.push(id);
+  function addSystem(id) {
+    picked.add(id);
+    if (flow.modo === "secuencia") {
+      if (!flow.secuencia.includes(id)) flow.secuencia.push(id);
+    } else if (flow.modo === "trabajar_con") {
+      if (!flow.trabajar_con) flow.trabajar_con = id;
+      else if (flow.trabajar_con !== id && !flow.leer_por_defecto.includes(id)) flow.leer_por_defecto.push(id);
+    } else if (flow.modo === "leer_por_defecto") {
+      if (!flow.leer_por_defecto.includes(id)) flow.leer_por_defecto.push(id);
     }
-    pintarCatalogo();
-    pintarRecorrido();
+    renderCatalog();
+    renderJourney();
   }
 
-  function quitarSistema(id) {
-    elegidos.delete(id);
-    flujo.secuencia = flujo.secuencia.filter((x) => x !== id);
-    flujo.leer_por_defecto = flujo.leer_por_defecto.filter((x) => x !== id);
-    if (flujo.trabajar_con === id) {
-      flujo.trabajar_con = flujo.leer_por_defecto.shift() || [...elegidos][0] || null;
+  function removeSystem(id) {
+    picked.delete(id);
+    flow.secuencia = flow.secuencia.filter((x) => x !== id);
+    flow.leer_por_defecto = flow.leer_por_defecto.filter((x) => x !== id);
+    if (flow.trabajar_con === id) {
+      flow.trabajar_con = flow.leer_por_defecto.shift() || [...picked][0] || null;
     }
-    pintarCatalogo();
-    pintarRecorrido();
+    renderCatalog();
+    renderJourney();
   }
 
-  function hacerBase(id) {
-    const anterior = flujo.trabajar_con;
-    flujo.trabajar_con = id;
-    flujo.leer_por_defecto = flujo.leer_por_defecto.filter((x) => x !== id);
-    if (anterior && anterior !== id && elegidos.has(anterior) && !flujo.leer_por_defecto.includes(anterior)) {
-      flujo.leer_por_defecto.unshift(anterior);
+  function makeBase(id) {
+    const previous = flow.trabajar_con;
+    flow.trabajar_con = id;
+    flow.leer_por_defecto = flow.leer_por_defecto.filter((x) => x !== id);
+    if (previous && previous !== id && picked.has(previous) && !flow.leer_por_defecto.includes(previous)) {
+      flow.leer_por_defecto.unshift(previous);
     }
-    pintarRecorrido();
+    renderJourney();
   }
 
-  function pintarSelectorModo() {
-    vaciar(selectorModo,
+  function renderModeSelector() {
+    clear(modeSelector,
       ...Object.entries(MODOS).map(([id, m]) => h("button", {
         type: "button",
         role: "radio",
         class: `flujo-modo-opcion tono-${m.tono}`,
-        "aria-checked": String(flujo.modo === id),
+        "aria-checked": String(flow.modo === id),
         title: m.texto,
         onclick: () => {
-          sincronizarFlujoAlCambiarModo(id);
-          pintarSelectorModo();
-          pintarRecorrido();
+          syncFlowOnModeChange(id);
+          renderModeSelector();
+          renderJourney();
         },
       },
-        h("span", { class: "flujo-modo-op-ico" }, iconoFlujo(m.icono)),
+        h("span", { class: "flujo-modo-op-ico" }, flowIcon(m.icono)),
         h("span", { class: "flujo-modo-op-txt" },
-          h("b", { texto: m.titulo }),
-          h("small", { texto: m.ejemplo || m.texto })))));
+          h("b", { text: m.titulo }),
+          h("small", { text: m.ejemplo || m.texto })))));
   }
 
-  function pintarChipsFam() {
-    vaciar(chipsFamilia,
-      [["", "Todos"], ...familias.map((f) => [f, FAMILIAS[f] || f])].map(([id, texto]) => h("button", {
+  function renderFamilyChips() {
+    clear(familyChips,
+      [["", t("projects.filter.all")], ...families.map((f) => [f, t(FAMILIAS[f]) || f])].map(([id, label]) => h("button", {
         type: "button",
         class: "proyecto-pildora",
-        "aria-pressed": String(familia === id),
-        onclick: () => { familia = id; pintarChipsFam(); pintarCatalogo(); },
-      }, texto)));
+        "aria-pressed": String(family === id),
+        onclick: () => { family = id; renderFamilyChips(); renderCatalog(); },
+      }, label)));
   }
 
-  function pintarCatalogo() {
-    const t = filtro.value.trim().toLowerCase();
-    const visibles = titulos.filter((p) => (!familia || p.familia === familia)
-      && (!t || `${p.titulo} ${p.id} ${p.descripcion}`.toLowerCase().includes(t)));
-    vaciar(listaCatalogo, visibles.length ? visibles.map((p) => {
-      const enFlujo = elegidos.has(p.id);
+  function renderCatalog() {
+    const q = filter.value.trim().toLowerCase();
+    const visible = titles.filter((p) => (!family || p.familia === family)
+      && (!q || `${p.titulo} ${p.id} ${p.descripcion}`.toLowerCase().includes(q)));
+    clear(catalogList, visible.length ? visible.map((p) => {
+      const inFlow = picked.has(p.id);
       return h("button", {
         type: "button",
-        class: `flujo-cat-item${enFlujo ? " incluido" : ""}`,
+        class: `flujo-cat-item${inFlow ? " incluido" : ""}`,
         role: "listitem",
-        onclick: () => (enFlujo ? quitarSistema(p.id) : anadirSistema(p.id)),
+        onclick: () => (inFlow ? removeSystem(p.id) : addSystem(p.id)),
       },
-        h("span", { class: "flujo-cat-marca", "aria-hidden": "true" }, enFlujo ? iconoFlujo("resultado") : iconoFlujo("mas")),
+        h("span", { class: "flujo-cat-marca", "aria-hidden": "true" }, inFlow ? flowIcon("resultado") : flowIcon("mas")),
         h("div", { class: "flujo-cat-info" },
-          h("strong", { texto: p.titulo }),
-          p.familia ? h("span", { class: "flujo-paso-fam", texto: FAMILIAS[p.familia] || p.familia }) : null));
-    }) : h("p", { class: "tenue", style: "padding:12px;margin:0", texto: "No hay sistemas que coincidan." }));
+          h("strong", { text: p.titulo }),
+          p.familia ? h("span", { class: "flujo-paso-fam", text: t(FAMILIAS[p.familia]) || p.familia }) : null));
+    }) : h("p", { class: "tenue", style: "padding:12px;margin:0", text: t("flows_editor.no_match") }));
   }
 
-  let arrastradoIdx = null;
-  function pintarRecorrido() {
-    const modo = MODOS[flujo.modo] || MODOS.manual;
-    cuentaRecorrido.textContent = sistemasTexto(elegidos.size);
-    zonaRecorrido.className = `flujos-builder-recorrido tono-${modo.tono}`;
+  let draggedIdx = null;
+  function renderJourney() {
+    const mode = MODOS[flow.modo] || MODOS.manual;
+    journeyCount.textContent = systemsText(picked.size);
+    journeyZone.className = `flujos-builder-recorrido tono-${mode.tono}`;
 
     let items = [];
-    if (flujo.modo === "secuencia") {
-      const lista = [...flujo.secuencia.filter((id) => elegidos.has(id)), ...[...elegidos].filter((id) => !flujo.secuencia.includes(id))];
-      flujo.secuencia = lista;
-      items = lista.map((id, i) => {
-        const m = metaSistema(id);
-        const mover = (d) => {
+    if (flow.modo === "secuencia") {
+      const list = [...flow.secuencia.filter((id) => picked.has(id)), ...[...picked].filter((id) => !flow.secuencia.includes(id))];
+      flow.secuencia = list;
+      items = list.map((id, i) => {
+        const m = systemMeta(id);
+        const moveBy = (d) => {
           const j = i + d;
-          [flujo.secuencia[i], flujo.secuencia[j]] = [flujo.secuencia[j], flujo.secuencia[i]];
-          pintarRecorrido();
+          [flow.secuencia[i], flow.secuencia[j]] = [flow.secuencia[j], flow.secuencia[i]];
+          renderJourney();
         };
         const row = h("div", { class: "flujo-paso-item editable", draggable: true },
-          h("span", { class: "asa", title: "Arrastra para reordenar", "aria-hidden": "true" }, icono("asa")),
-          h("span", { class: "flujo-paso-marca numerado", texto: String(i + 1) }),
+          h("span", { class: "asa", title: t("flow.editor.drag_hint"), "aria-hidden": "true" }, icon("asa")),
+          h("span", { class: "flujo-paso-marca numerado", text: String(i + 1) }),
           h("div", { class: "flujo-paso-info" },
             h("div", { class: "flujo-paso-cabeza" },
-              h("strong", { class: "flujo-paso-titulo", texto: m.titulo || id }),
-              m.familia ? h("span", { class: "flujo-paso-fam", texto: FAMILIAS[m.familia] || m.familia }) : null)),
+              h("strong", { class: "flujo-paso-titulo", text: m.titulo || id }),
+              m.familia ? h("span", { class: "flujo-paso-fam", text: t(FAMILIAS[m.familia]) || m.familia }) : null)),
           h("div", { class: "flujo-paso-controles" },
-            h("button", { type: "button", class: "boton fantasma pequeno solo-icono", disabled: i === 0, title: "Subir", "aria-label": "Subir paso", onclick: () => mover(-1) }, "↑"),
-            h("button", { type: "button", class: "boton fantasma pequeno solo-icono", disabled: i === lista.length - 1, title: "Bajar", "aria-label": "Bajar paso", onclick: () => mover(1) }, "↓"),
-            h("button", { type: "button", class: "boton fantasma pequeno solo-icono", title: "Quitar del flujo", "aria-label": "Quitar", onclick: () => quitarSistema(id) }, icono("cerrar"))));
-        row.addEventListener("dragstart", () => { arrastradoIdx = i; row.classList.add("arrastrando"); });
-        row.addEventListener("dragend", () => { arrastradoIdx = null; row.classList.remove("arrastrando"); });
+            h("button", { type: "button", class: "boton fantasma pequeno solo-icono", disabled: i === 0, title: t("flow.editor.move_up_title"), "aria-label": t("flow.editor.move_up_aria"), onclick: () => moveBy(-1) }, "\u2191"),
+            h("button", { type: "button", class: "boton fantasma pequeno solo-icono", disabled: i === list.length - 1, title: t("flow.editor.move_down_title"), "aria-label": t("flow.editor.move_down_aria"), onclick: () => moveBy(1) }, "\u2193"),
+            h("button", { type: "button", class: "boton fantasma pequeno solo-icono", title: t("flows_editor.remove_from_flow"), "aria-label": t("flow.editor.remove_title"), onclick: () => removeSystem(id) }, icon("cerrar"))));
+        row.addEventListener("dragstart", () => { draggedIdx = i; row.classList.add("arrastrando"); });
+        row.addEventListener("dragend", () => { draggedIdx = null; row.classList.remove("arrastrando"); });
         row.addEventListener("dragover", (e) => { e.preventDefault(); row.classList.add("destino"); });
         row.addEventListener("dragleave", () => row.classList.remove("destino"));
         row.addEventListener("drop", (e) => {
           e.preventDefault();
           row.classList.remove("destino");
-          if (arrastradoIdx === null || arrastradoIdx === i) return;
-          const [mov] = flujo.secuencia.splice(arrastradoIdx, 1);
-          flujo.secuencia.splice(i, 0, mov);
-          pintarRecorrido();
+          if (draggedIdx === null || draggedIdx === i) return;
+          const [moved] = flow.secuencia.splice(draggedIdx, 1);
+          flow.secuencia.splice(i, 0, moved);
+          renderJourney();
         });
         return row;
       });
-    } else if (flujo.modo === "trabajar_con") {
-      const ordenados = [];
-      if (flujo.trabajar_con && elegidos.has(flujo.trabajar_con)) ordenados.push(flujo.trabajar_con);
-      for (const id of elegidos) if (!ordenados.includes(id)) ordenados.push(id);
-      items = ordenados.map((id) => {
-        const esBase = flujo.trabajar_con === id;
-        const m = metaSistema(id);
-        return h("div", { class: `flujo-paso-item editable${esBase ? " destacado" : ""}` },
-          h("span", { class: "flujo-paso-marca" }, iconoFlujo(esBase ? "ancla" : "ojo")),
+    } else if (flow.modo === "trabajar_con") {
+      const ordered = [];
+      if (flow.trabajar_con && picked.has(flow.trabajar_con)) ordered.push(flow.trabajar_con);
+      for (const id of picked) if (!ordered.includes(id)) ordered.push(id);
+      items = ordered.map((id) => {
+        const isBase = flow.trabajar_con === id;
+        const m = systemMeta(id);
+        return h("div", { class: `flujo-paso-item editable${isBase ? " destacado" : ""}` },
+          h("span", { class: "flujo-paso-marca" }, flowIcon(isBase ? "ancla" : "ojo")),
           h("div", { class: "flujo-paso-info" },
             h("div", { class: "flujo-paso-cabeza" },
-              h("strong", { class: "flujo-paso-titulo", texto: m.titulo || id }),
-              h("span", { class: `flujo-paso-rol${esBase ? " principal" : ""}`, texto: esBase ? "Sistema base" : "Contexto" }))),
+              h("strong", { class: "flujo-paso-titulo", text: m.titulo || id }),
+              h("span", { class: `flujo-paso-rol${isBase ? " principal" : ""}`, text: isBase ? t("flow.editor.base_aria") : t("flows_detail.context") }))),
           h("div", { class: "flujo-paso-controles" },
-            !esBase ? h("button", { type: "button", class: "boton fantasma pequeno", title: "Establecer como sistema base", onclick: () => hacerBase(id) }, "Hacer base") : null,
-            h("button", { type: "button", class: "boton fantasma pequeno solo-icono", title: "Quitar del flujo", "aria-label": "Quitar", onclick: () => quitarSistema(id) }, icono("cerrar"))));
+            !isBase ? h("button", { type: "button", class: "boton fantasma pequeno", title: t("flows_editor.make_base_title"), onclick: () => makeBase(id) }, t("flows_editor.make_base")) : null,
+            h("button", { type: "button", class: "boton fantasma pequeno solo-icono", title: t("flows_editor.remove_from_flow"), "aria-label": t("flow.editor.remove_title"), onclick: () => removeSystem(id) }, icon("cerrar"))));
       });
     } else {
-      const etiqueta = flujo.modo === "leer_por_defecto" ? "Presente" : "Bajo demanda";
-      const ic = flujo.modo === "leer_por_defecto" ? "ojo" : "";
-      items = [...elegidos].map((id) => {
-        const m = metaSistema(id);
+      const label = flow.modo === "leer_por_defecto" ? t("flows_detail.present") : t("flows_detail.on_demand");
+      const ic = flow.modo === "leer_por_defecto" ? "ojo" : "";
+      items = [...picked].map((id) => {
+        const m = systemMeta(id);
         return h("div", { class: "flujo-paso-item editable" },
-          h("span", { class: "flujo-paso-marca" }, ic ? iconoFlujo(ic) : icono("carpeta")),
+          h("span", { class: "flujo-paso-marca" }, ic ? flowIcon(ic) : icon("carpeta")),
           h("div", { class: "flujo-paso-info" },
             h("div", { class: "flujo-paso-cabeza" },
-              h("strong", { class: "flujo-paso-titulo", texto: m.titulo || id }),
-              h("span", { class: "flujo-paso-rol", texto: etiqueta }))),
+              h("strong", { class: "flujo-paso-titulo", text: m.titulo || id }),
+              h("span", { class: "flujo-paso-rol", text: label }))),
           h("div", { class: "flujo-paso-controles" },
-            h("button", { type: "button", class: "boton fantasma pequeno solo-icono", title: "Quitar del flujo", "aria-label": "Quitar", onclick: () => quitarSistema(id) }, icono("cerrar"))));
+            h("button", { type: "button", class: "boton fantasma pequeno solo-icono", title: t("flows_editor.remove_from_flow"), "aria-label": t("flow.editor.remove_title"), onclick: () => removeSystem(id) }, icon("cerrar"))));
       });
     }
 
-    vaciar(zonaRecorrido,
+    clear(journeyZone,
       h("div", { class: "flujo-timeline" },
         h("div", { class: "flujo-extremo inicio" },
-          h("span", { class: "flujo-extremo-icono" }, iconoFlujo("pedido")),
+          h("span", { class: "flujo-extremo-icono" }, flowIcon("pedido")),
           h("div", { class: "flujo-extremo-texto" },
-            h("b", { texto: "Tu pedido" }),
-            h("span", { class: "tenue", texto: modo.texto }))),
+            h("b", { text: t("flow.diagram.you") }),
+            h("span", { class: "tenue", text: mode.texto }))),
         items.length
           ? h("div", { class: "flujo-timeline-pasos" }, ...items)
-          : h("div", { class: "flujo-timeline-vacio tenue", texto: "Haz clic en cualquier sistema de la izquierda para añadirlo al flujo." }),
+          : h("div", { class: "flujo-timeline-vacio tenue", text: t("flows_editor.empty_hint") }),
         h("div", { class: "flujo-extremo fin" },
-          h("span", { class: "flujo-extremo-icono" }, iconoFlujo("resultado")),
+          h("span", { class: "flujo-extremo-icono" }, flowIcon("resultado")),
           h("div", { class: "flujo-extremo-texto" },
-            h("b", { texto: "Resultado" })))));
+            h("b", { text: t("flow.diagram.result") })))));
   }
 
-  filtro.addEventListener("input", pintarCatalogo);
-  pintarSelectorModo();
-  pintarChipsFam();
-  pintarCatalogo();
-  pintarRecorrido();
+  filter.addEventListener("input", renderCatalog);
+  renderModeSelector();
+  renderFamilyChips();
+  renderCatalog();
+  renderJourney();
 
-  const guardar = async () => {
-    if (!nombre.value.trim()) { avisar("Ponle un nombre al flujo", "mal"); nombre.focus(); return; }
-    const sistemasFinal = [...elegidos];
-    const flujoFinal = {
-      ...FLUJO_VACIO,
-      ...flujo,
-      secuencia: flujo.modo === "secuencia" ? flujo.secuencia.filter((id) => elegidos.has(id)) : [],
-      trabajar_con: flujo.modo === "trabajar_con" && elegidos.has(flujo.trabajar_con) ? flujo.trabajar_con : null,
-      leer_por_defecto: (flujo.modo === "leer_por_defecto" || flujo.modo === "trabajar_con")
-        ? sistemasFinal.filter((id) => id !== flujo.trabajar_con)
+  const save = async () => {
+    if (!name.value.trim()) { notify(t("flows.from.need_name"), "mal"); name.focus(); return; }
+    const finalSystems = [...picked];
+    const finalFlow = {
+      ...EMPTY_FLOW,
+      ...flow,
+      secuencia: flow.modo === "secuencia" ? flow.secuencia.filter((id) => picked.has(id)) : [],
+      trabajar_con: flow.modo === "trabajar_con" && picked.has(flow.trabajar_con) ? flow.trabajar_con : null,
+      leer_por_defecto: (flow.modo === "leer_por_defecto" || flow.modo === "trabajar_con")
+        ? finalSystems.filter((id) => id !== flow.trabajar_con)
         : [],
     };
-    const id = await enviar("/api/flows/save", {
+    const id = await post("/api/flows/save", {
       flujo: {
         id: g?.id,
-        nombre: nombre.value.trim(),
-        descripcion: descripcion.value.trim(),
-        sistemas: sistemasFinal,
-        flujo: flujoFinal,
+        nombre: name.value.trim(),
+        descripcion: description.value.trim(),
+        sistemas: finalSystems,
+        flujo: finalFlow,
       },
     });
-    if (id) estado.seleccionado = id;
-    avisar(g ? "Flujo actualizado" : "Flujo creado");
-    recargar();
+    if (id) viewState.seleccionado = id;
+    notify(g ? t("flows_editor.updated") : t("flows.from.created"));
+    reload();
   };
 
-  vaciar(derechaNodo,
+  clear(rightNode,
     h("div", { class: "flujos-detalle-scroll flujos-editor-una-pantalla" },
       h("div", { class: "flujos-detalle-cabeza" },
         h("div", { class: "flujos-detalle-fila1" },
-          h("h2", { texto: g ? `Editar «${g.nombre}»` : "Nuevo flujo" }),
+          h("h2", { text: g ? t("flows_editor.edit_title", { name: g.nombre }) : t("flows_editor.new_title") }),
           h("div", { class: "fila flujos-detalle-acciones" },
-            boton("Cancelar", cancelarEdicion, { clase: "fantasma pequeno" }),
-            boton("Guardar flujo", guardar, { clase: "primario pequeno", icono: "check" })))),
+            button(t("common.cancel"), cancelEditing, { class: "fantasma pequeno" }),
+            button(t("flows_editor.save_flow"), save, { class: "primario pequeno", icono: "check" })))),
       h("div", { class: "flujos-editor-campos" },
-        h("label", { class: "campo" }, "Nombre", nombre),
-        h("label", { class: "campo" }, "Descripción (opcional)", descripcion)),
+        h("label", { class: "campo" }, t("flow_tab.name"), name),
+        h("label", { class: "campo" }, t("flow_tab.description"), description)),
       h("div", { class: "flujos-bloque" },
-        h("h3", { class: "flujos-bloque-titulo", texto: "Forma de trabajar" }),
-        selectorModo),
+        h("h3", { class: "flujos-bloque-titulo", text: t("flows_editor.way_title") }),
+        modeSelector),
       h("div", { class: "flujos-builder" },
         h("div", { class: "flujos-builder-col" },
           h("div", { class: "fila separada" },
-            h("h3", { class: "flujos-bloque-titulo", texto: `Catálogo (${titulos.length})` })),
-          filtro,
-          chipsFamilia,
-          listaCatalogo),
+            h("h3", { class: "flujos-bloque-titulo", text: t("flows_editor.catalog", { count: titles.length }) })),
+          filter,
+          familyChips,
+          catalogList),
         h("div", { class: "flujos-builder-col" },
           h("div", { class: "fila separada" },
-            h("h3", { class: "flujos-bloque-titulo", texto: flujo.modo === "secuencia" ? "Recorrido (arrastra o usa ↑ ↓)" : "Recorrido del flujo" }),
-            cuentaRecorrido),
-          zonaRecorrido))));
-  nombre.focus();
+            h("h3", { class: "flujos-bloque-titulo", text: flow.modo === "secuencia" ? t("flows_editor.journey_drag") : t("flows_editor.journey") }),
+            journeyCount),
+          journeyZone))));
+  name.focus();
 }
