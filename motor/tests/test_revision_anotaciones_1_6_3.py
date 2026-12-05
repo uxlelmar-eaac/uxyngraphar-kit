@@ -95,7 +95,7 @@ class TestPantalla(unittest.TestCase):
             self.assertIn(texto, panel_es)
         taller = (WEB / "js" / "views" / "creator-systems.js").read_text(encoding="utf-8")
         # 1.7.0: el chat de uxyn ya no monta «pedir notas» en el kit; el enlace abre la web.
-        self.assertIn("uxyn está en la web", taller)
+        self.assertIn('t("csw.uxyn_on_web")', taller)
         self.assertIn("app.uxyngraphar.com", taller)
 
 

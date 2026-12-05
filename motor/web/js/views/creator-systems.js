@@ -1,15 +1,13 @@
-import { catalogo, obtener, enviar } from "../api.js";
-import { h, vaciar, boton, insignia, icono, avisar, avisarConAccion, dialogo, menu } from "../ui.js";
-import { eliminarSistemas } from "./my-systems.js";
-import { visorBorradorWeb } from "./file-editor.js";
-import { anotar } from "../log.js";
-import {
-  editorSistema, crearSistema,
-  descargarZipSistema, instalarEnProyecto, publicarEnMercado,
-} from "./creator-editor.js";
-import { chatAgente, sincronizarBorrador, panelSugerencias, filtrarPropuestasPendientes } from "./creator.js";
-import { inicioConAgente } from "./creator-home.js";
-import { describirMarcador, leerOrigen, guardarOrigen, moverOrigen, desdePendientes } from "./creator-state.js";
+// Workshop facade: shared state `s` + installed family modules (path, list, agent).
+
+import { catalogo, obtener } from "../api.js";
+import { h, clear, notify, icon } from "../ui.js";
+import { record } from "../log.js";
+import { t } from "../i18n/index.js";
+import { PASO, leerZonas } from "./creator-systems.steps.js";
+import { instalar_ruta } from "./creator-systems.path.js";
+import { instalar_lista } from "./creator-systems.list.js";
+import { instalar_agente } from "./creator-systems.agent.js";
 
 export {
   ZONAS,
@@ -20,30 +18,24 @@ export {
   PASO,
   pasoDeArchivo,
   archivoDeError,
-  resolverPasos
+  resolverPasos,
 } from "./creator-systems.steps.js";
-
-import * as _pre from "./creator-systems.steps.js";
-import { instalar_ruta } from "./creator-systems.path.js";
-import { instalar_lista } from "./creator-systems.list.js";
-import { instalar_agente } from "./creator-systems.agent.js";
-import { ZONAS, leerZonas, guardarZonas, ROL_ARCHIVO, PASOS, PASO, pasoDeArchivo, archivoDeError, resolverPasos } from "./creator-systems.steps.js";
 
 export async function vista(...__args) {
   const s = {};
   s.params = __args[0];
   Object.assign(s, __args[1] || {});
-  // Sistemas locales se editan en Agentes; el taller solo crea o mira borradores solo-web.
+  // Local systems are edited in Agents; the workshop only creates or views web-only drafts.
   if (s.params.id) {
     const locales = await catalogo(true).catch(() => []);
     if (locales.some((m) => m.id === s.params.id)) {
       s.ir("editor", { sistema: s.params.id });
-      return h("p", { class: "tenue", texto: "Abriendo el sistema en Agentes…" });
+      return h("p", { class: "tenue", text: t("csw.opening_in_agents") });
     }
   }
   s.idAbierto = s.params.id || "";
   s.zonas = leerZonas();
-  s.zonas.agente = false; // 1.7.0: uxyn ya no vive en el kit
+  s.zonas.agente = false; // 1.7.0: uxyn no longer lives in the kit
   s.abierto = null;
   s.propuestasPendientes = 0;
   s.proponiendo = false;
@@ -58,24 +50,24 @@ export async function vista(...__args) {
   s.editorVisibleEnProposito = false;
   s.cache = { cat: null, borradores: null, proyectos: null, sesion: null, mios: null };
   s.zonaSalidaDetalle = h("div", { class: "taller-salida-detalle" });
-  s.zonaLista = h("section", { class: "taller-mis-sistemas", "aria-label": "Tus sistemas" });
+  s.zonaLista = h("section", { class: "taller-mis-sistemas", "aria-label": t("csw.your_systems") });
   s.zonaCabecera = h("div", { class: "taller-cabecera-sistema" });
-  s.zonaRuta = h("nav", { class: "taller-ruta", "aria-label": "Pasos del sistema", hidden: true });
+  s.zonaRuta = h("nav", { class: "taller-ruta", "aria-label": t("csw.system_steps"), hidden: true });
   s.zonaAhora = h("div", { class: "taller-ahora", role: "status" });
   s.zonaGuia = h("div", { class: "taller-guia-hueco" });
   s.zonaTrabajo = h("div", { class: "taller-trabajo" });
-  s.zonaSistema = h("section", { class: "zona-sistema", "aria-label": "Sistema" });
-  s.zonaAgente = h("aside", { class: "zona zona-agente", "aria-label": "Agente", id: "zona-agente", hidden: true });
+  s.zonaSistema = h("section", { class: "zona-sistema", "aria-label": t("csw.zone_system") });
+  s.zonaAgente = h("aside", { class: "zona zona-agente", "aria-label": t("csw.zone.agent"), id: "zona-agente", hidden: true });
   s.huecoSugerencias = h("div", { class: "taller-por-revisar" });
   s.cuerpo = h("div", { class: "taller", "data-modo": s.idAbierto ? "editar" : "crear" });
   s.vivo = () => Boolean(s.pagina && s.pagina.isConnected);
   s.interruptorAgente = h("button", {
       type: "button", class: "boton pequeno",
-      title: "uxyn está en la web",
-    }, icono("chat"), "uxyn en la web");
+      title: t("csw.uxyn_on_web"),
+    }, icon("chat"), t("csw.uxyn_on_web_short"));
   s.interruptorAgente.addEventListener("click", () => {
       try { window.open("https://app.uxyngraphar.com", "_blank", "noopener,noreferrer"); } catch { /* */ }
-      avisar("uxyn está en la web (app.uxyngraphar.com). Aquí conecta tu agente local en Agentes.");
+      notify(t("csw.uxyn_on_web_notice"));
     });
   instalar_ruta(s);
   instalar_lista(s);
@@ -86,14 +78,14 @@ export async function vista(...__args) {
   s.aplicar();
   s.cuerpo.append(s.zonaSistema);
   s.sigueCargando = (zona) => zona.childElementCount === 1 && zona.firstElementChild?.dataset.cargando === "1";
-  vaciar(s.zonaLista, h("p", { class: "tenue", "data-cargando": "1", texto: "Cargando sistemas…" }));
-  vaciar(s.zonaSistema, h("p", { class: "tenue", "data-cargando": "1", texto: s.idAbierto ? "Cargando sistema…" : "Preparando…" }));
+  clear(s.zonaLista, h("p", { class: "tenue", "data-cargando": "1", text: t("csw.loading_systems") }));
+  clear(s.zonaSistema, h("p", { class: "tenue", "data-cargando": "1", text: s.idAbierto ? t("csw.loading_system") : t("csw.preparing") }));
   s.pagina = h("div", { class: "taller-pagina" },
       s.idAbierto ? h("div", { class: "taller-arriba" }, s.zonaCabecera, s.zonaRuta) : null,
       s.cuerpo);
-  anotar({
+  record({
       nivel: "info", origen: "creador",
-      titulo: s.idAbierto ? `Sistema abierto: ${s.idAbierto}` : "Crear sistema",
+      titulo: s.idAbierto ? t("csw.log.opened", { id: s.idAbierto }) : t("csw.log.create"),
       datos: { id: s.idAbierto || null },
     });
   void (async () => {
@@ -103,18 +95,18 @@ export async function vista(...__args) {
         if (!s.idAbierto) s.pintarInicio();
         await Promise.all([s.pintarLista(), s.idAbierto ? s.pintarSistema() : null]);
         if (!s.vivo()) return;
-        // Sin chat de uxyn en el kit: solo sugerencias locales si aplica.
+        // No uxyn chat in the kit: only local suggestions if they apply.
         if (s.idAbierto && s.montarSugerencias) await s.montarSugerencias();
       } catch (e) {
         if (!s.vivo()) return;
         const mensaje = e.message || String(e);
-        avisar(mensaje, "mal");
-        // Ninguna zona se queda en «Cargando…» para siempre: si la carga falló, lo dice y deja reintentar.
+        notify(mensaje, "mal");
+        // No zone stays in "Loading..." forever: if the load failed, it says so and lets you retry.
         for (const zona of [s.zonaLista, s.zonaSistema]) {
           if (!s.sigueCargando(zona)) continue;
-          vaciar(zona, h("div", { class: "banda mal", role: "alert" },
-            h("span", { texto: `No se pudo cargar: ${mensaje} ` }),
-            h("button", { type: "button", class: "secundario", texto: "Reintentar", onclick: () => s.recargar?.() })));
+          clear(zona, h("div", { class: "banda mal", role: "alert" },
+            h("span", { text: t("csw.load_failed", { error: mensaje }) }),
+            h("button", { type: "button", class: "secundario", text: t("common.retry"), onclick: () => s.recargar?.() })));
         }
       }
     })();

@@ -1,23 +1,15 @@
-import { catalogo, obtener, enviar } from "../api.js";
-import { h, vaciar, boton, insignia, icono, avisar, avisarConAccion, dialogo, menu } from "../ui.js";
-import { eliminarSistemas } from "./my-systems.js";
-import { visorBorradorWeb } from "./file-editor.js";
-import { anotar } from "../log.js";
-import {
-  editorSistema, crearSistema,
-  descargarZipSistema, instalarEnProyecto, publicarEnMercado,
-} from "./creator-editor.js";
-import { chatAgente, sincronizarBorrador, panelSugerencias, filtrarPropuestasPendientes } from "./creator.js";
-import { inicioConAgente } from "./creator-home.js";
-import { describirMarcador, leerOrigen, guardarOrigen, moverOrigen, desdePendientes } from "./creator-state.js";
+import { h, badge } from "../ui.js";
+import { describirMarcador, desdePendientes } from "./creator-state.js";
+import { t } from "../i18n/index.js";
 
+// Zonas/paso ids are data (localStorage contract and URLs); only the labels translate.
 export const CLAVE = "uxyn-taller-zonas-v2";
 
 export const CLAVE_ARCHIVADOS = "uxyn-taller-mostrar-archivados";
 
 export const ZONAS = [
-  ["sistema", "Sistema"],
-  ["agente", "uxyn"],
+  ["sistema", "csw.zone.system"],
+  ["agente", "csw.zone.agent"],
 ];
 
 export function leerZonas() {
@@ -31,57 +23,49 @@ export function leerZonas() {
 }
 
 export function guardarZonas(zonas) {
-  try { localStorage.setItem(CLAVE, JSON.stringify(zonas)); } catch { /* sin almacenamiento */ }
+  try { localStorage.setItem(CLAVE, JSON.stringify(zonas)); } catch { /* no storage */ }
 }
 
 export const ARCHIVOS_PROPOSITO = ["sistema.uxyn.json", "readme.uxyn.md"];
 
 export const ARCHIVOS_REGLAS = ["sistema.uxyn.md", "limites.uxyn.md", "permisos.uxyn.md", "memorias.uxyn.md"];
 
-export const REGLA_PERMISOS = "En sistema.uxyn.json, permisos.acciones.agente y solo_persona son listas de «scripts/….py [subcomando]» (o []); sin texto libre.";
+export const REGLA_PERMISOS = () => t("csw.rules_permissions");
 
+// File roles resolve through t() on every read (getters) so a language switch repaints without reloading.
 export const ROL_ARCHIVO = {
-  "sistema.uxyn.json": "El manifiesto: título, qué resuelve, alcance, permisos y palabras que lo activan.",
-  "readme.uxyn.md": "La presentación para quien lo instala: qué hace y cómo se usa.",
-  "sistema.uxyn.md": "Qué garantiza, cuándo se usa, qué necesita y qué deja.",
-  "limites.uxyn.md": "Las reglas duras, comprobables, y cuándo el agente debe parar y preguntar.",
-  "permisos.uxyn.md": "Qué hace el agente solo y qué queda siempre para la persona.",
-  "memorias.uxyn.md": "Qué debe recordar entre conversaciones y qué no hace falta guardar.",
+  get "sistema.uxyn.json"() { return t("csw.role.manifest"); },
+  get "readme.uxyn.md"() { return t("csw.role.readme"); },
+  get "sistema.uxyn.md"() { return t("csw.role.system"); },
+  get "limites.uxyn.md"() { return t("csw.role.limits"); },
+  get "permisos.uxyn.md"() { return t("csw.role.permissions"); },
+  get "memorias.uxyn.md"() { return t("csw.role.memories"); },
 };
 
 export const PASOS = [
   {
-    id: "proposito", titulo: "Propósito", lema: "Qué resuelve y qué deja fuera",
-    guia: "Todo sistema de gobernanza empieza por su razón de ser: el problema concreto que resuelve, lo que queda fuera "
-      + "y cuándo debe activarse. Rellénalo en el formulario; el resto del sistema se apoya en esto.",
-    pedido: "Completa el propósito del sistema: en sistema.uxyn.json, título, descripción, alcance.problemas, fuera_de_alcance y "
-      + "activación; y el readme.uxyn.md. Sustituye los marcadores {{…}} de esos archivos y déjalo en «Por revisar».",
+    id: "proposito", get titulo() { return t("csw.step.proposito"); }, get lema() { return t("csw.step.proposito_lema"); },
+    get guia() { return t("csw.step.proposito_guia"); },
+    get pedido() { return t("csw.step.proposito_pedido"); },
   },
   {
-    id: "reglas", titulo: "Reglas", lema: "Límites, permisos y memoria",
-    guia: "El corazón del sistema: lo que el agente nunca hace, lo que solo decide la persona y lo que hay que recordar. "
-      + "Escribe reglas concretas y comprobables («no aprueba un PR sin pruebas»), no buenas intenciones.",
-    pedido: "Completa las reglas del sistema (sistema.uxyn.md, limites.uxyn.md, permisos.uxyn.md y memorias.uxyn.md): reglas duras y "
-      + `comprobables, cuándo parar y preguntar, y qué queda solo para la persona. Sustituye los marcadores {{…}}. ${REGLA_PERMISOS} `
-      + "Déjalo en «Por revisar».",
+    id: "reglas", get titulo() { return t("csw.step.reglas"); }, get lema() { return t("csw.step.reglas_lema"); },
+    get guia() { return t("csw.step.reglas_guia"); },
+    get pedido() { return t("csw.step.reglas_pedido", { permisos: REGLA_PERMISOS() }); },
   },
   {
-    id: "piezas", titulo: "Flujo y piezas", lema: "Proceso, prompts, skills y plantillas",
-    guia: "Cómo trabaja el agente con estas reglas: las fases del proceso, los prompts, las skills y las plantillas. "
-      + "Activa solo las piezas que necesitas y rellena sus huecos.",
-    pedido: "Completa el flujo y las piezas del sistema (proceso/, prompts/, skills/, plantillas, referencia, ejemplos y "
-      + "pruebas) de forma coherente con sistema.uxyn.md y limites.uxyn.md. Sustituye los marcadores {{…}} y déjalo en «Por revisar».",
+    id: "piezas", get titulo() { return t("csw.step.piezas"); }, get lema() { return t("csw.step.piezas_lema"); },
+    get guia() { return t("csw.step.piezas_guia"); },
+    get pedido() { return t("csw.step.piezas_pedido"); },
   },
   {
-    id: "probar", titulo: "Probar", lema: "Valida y ponlo a prueba",
-    guia: "Antes de usarlo de verdad: el validador comprueba que no falte nada y el simulador actúa como el agente que "
-      + "seguirá el sistema. Pídele algo que debería rechazar y mira si lo rechaza.",
-    pedido: "Revisa el sistema completo y dime, en lenguaje sencillo, qué le falta o qué mejorarías.",
+    id: "probar", get titulo() { return t("csw.step.probar"); }, get lema() { return t("csw.step.probar_lema"); },
+    get guia() { return t("csw.step.probar_guia"); },
+    get pedido() { return t("cai.review_prompt"); },
   },
   {
-    id: "entregar", titulo: "Entregar", lema: "Instálalo, guárdalo o publícalo",
-    guia: "Lleva el sistema a donde trabajan tus agentes: instálalo en un proyecto, guárdalo en la web, descárgalo o "
-      + "publícalo en el Mercado. Cada vez que lo mejores, sube su versión.",
+    id: "entregar", get titulo() { return t("csw.step.entregar"); }, get lema() { return t("csw.step.entregar_lema"); },
+    get guia() { return t("csw.step.entregar_guia"); },
     pedido: null,
   },
 ];
@@ -98,6 +82,7 @@ export function archivoDeError(texto) {
   const t = String(texto).replace(/^nomenclatura:\s*/, "");
   const ruta = (t.match(/^([\w./<>-]+\.(?:json|md|py)):/) || [])[1];
   if (ruta) return ruta;
+  // Matches the validator's own Spanish error words (activación, título...) — a server-message contract.
   if (/^(activaci[oó]n|t[ií]tulo|id\b|alcance|familia|permisos|descripci[oó]n|versi[oó]n|editor)/i.test(t)) return "sistema.uxyn.json";
   return null;
 }
@@ -115,7 +100,7 @@ export function resolverPasos({ pendientes = null, propuestas = 0, enProyecto = 
   }
   for (const e of p.errores) {
     const texto = String(e);
-    if (/marcadores sin rellenar/.test(texto)) continue;   // ya contados como huecos
+    if (/marcadores sin rellenar/.test(texto)) continue;   // already counted as gaps
     const rel = archivoDeError(texto);
     const destino = rel ? porPaso[pasoDeArchivo(rel)] : porPaso.probar;
     destino.problemas.push({ rel: rel || null, texto });
@@ -131,18 +116,18 @@ export function resolverPasos({ pendientes = null, propuestas = 0, enProyecto = 
 }
 
 export function textoEstadoPaso(id, e) {
-  if (e.hecho) return id === "entregar" ? "Entregado" : "Listo";
-  if (id === "probar") return e.problemas.length ? `${e.problemas.length} por corregir` : "Por validar";
-  if (id === "entregar") return "Cuando quieras";
+  if (e.hecho) return id === "entregar" ? t("csw.state.delivered") : t("cs.labels.listo");
+  if (id === "probar") return e.problemas.length ? t("csw.state.to_fix", { count: e.problemas.length }) : t("csw.state.to_validate");
+  if (id === "entregar") return t("csw.state.whenever");
   const n = e.huecos + e.problemas.length;
-  return n === 1 ? "1 hueco" : `${n} huecos`;
+  return n === 1 ? t("csw.state.one_gap") : t("csw.state.gaps", { count: n });
 }
 
 export function insigniasDonde({ enEquipo, enProyecto, publicado, enWeb }) {
   const nodos = [];
-  if (enEquipo) nodos.push(insignia("en este equipo", "bien"));
-  if (enWeb) nodos.push(insignia("en la web", "acento"));
-  if ((enProyecto || []).length) nodos.push(insignia(`instalado en ${enProyecto.length === 1 ? enProyecto[0] : `${enProyecto.length} proyectos`}`, "bien"));
-  if (publicado) nodos.push(insignia("en el Mercado", "acento"));
+  if (enEquipo) nodos.push(badge(t("ai.on_device"), "bien"));
+  if (enWeb) nodos.push(badge(t("csw.on_web"), "acento"));
+  if ((enProyecto || []).length) nodos.push(badge(t("my_systems.card.installed_in", { count: enProyecto.length === 1 ? enProyecto[0] : enProyecto.length }), "bien"));
+  if (publicado) nodos.push(badge(t("home.badge.market"), "acento"));
   return nodos.length ? h("span", { class: "fila insignias-donde" }, nodos) : null;
 }
