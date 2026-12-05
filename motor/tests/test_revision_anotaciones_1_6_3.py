@@ -88,8 +88,11 @@ class TestPantalla(unittest.TestCase):
         self.assertIn('import * as review from "./views/review.js"', app)
         js = (WEB / "js" / "views" / "review.js").read_text(encoding="utf-8")
         # 1.7.x: revisión embebida en Editor; «Mejorar» / pedir-a-uxyn salieron del kit (van a la web).
-        for texto in ('"Añadir nota"', '"Resaltar"', '"Copiar para agente"', "montarRevision"):
+        for texto in ('t("review.add_note")', 't("review.highlight")', 't("review.copy_agent")', "montarRevision"):
             self.assertIn(texto, js)
+        panel_es = (WEB.parents[1] / "locales" / "es" / "panel.json").read_text(encoding="utf-8")
+        for texto in ("Añadir nota", "Resaltar", "Copiar para agente"):
+            self.assertIn(texto, panel_es)
         taller = (WEB / "js" / "views" / "creator-systems.js").read_text(encoding="utf-8")
         # 1.7.0: el chat de uxyn ya no monta «pedir notas» en el kit; el enlace abre la web.
         self.assertIn("uxyn está en la web", taller)

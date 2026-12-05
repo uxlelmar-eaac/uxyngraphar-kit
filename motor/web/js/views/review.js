@@ -1,289 +1,288 @@
-// Revisión de archivos integrada en Editor: árbol coloreado por capas (Núcleo, Estándar, Común, Propio),
-// lector anotable (Añadir nota / Resaltar) y panel de Notas y resaltados con copia de prompt para agentes locales.
+// File review embedded in Editor: layer-colored tree (Core, Standard, Common, Own), annotable reader
+// (Add note / Highlight) and the Notes and highlights panel with prompt copy for local agents.
 
 import { obtener, enviar } from "../api.js";
 import { t } from "../i18n/index.js";
-import { h, vaciar, boton, avisar, icono } from "../ui.js";
+import { h, clear, button, notify, icon } from "../ui.js";
 import { arbolDeRutas } from "./file-editor.js";
-import { CAPAS, QUE_ES, capaDe, contarCapas } from "./system-structure.js";
+import { CAPAS, WHAT_IS, capaDe, contarCapas } from "./system-structure.js";
 import { tramos, ubicar, pedidoParaAgente } from "./text-annotations.js";
 
 const ES_TEXTO = /\.(md|json|py|txt|ya?ml|toml|csv|sh)$/i;
-const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
-function posicionEn(doc, nodo, desplazamiento) {
-  const recorrido = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT);
+function posicionEn(doc, node, offset) {
+  const walk = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT);
   let total = 0;
-  for (let t = recorrido.nextNode(); t; t = recorrido.nextNode()) {
-    if (t === nodo) return total + desplazamiento;
-    total += t.textContent.length;
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n === node) return total + offset;
+    total += n.textContent.length;
   }
   const r = document.createRange();
   r.selectNodeContents(doc);
-  r.setEnd(nodo, desplazamiento);
+  r.setEnd(node, offset);
   return r.toString().length;
 }
 
-/** Monta el workspace de Revisión embebido dentro de Editor. Devuelve { nodo, parar }. */
+// `montarRevision`: legacy Spanish name still imported by editor.js until its next touch-up.
 export async function montarRevision({ sistemaId, archivo }) {
   const id = String(sistemaId || "");
-  if (!id) throw new Error("Elige un sistema para revisarlo.");
-  let rutas = await obtener("/api/catalog/files", { id });
-  let anotaciones = await obtener("/api/annotations", { id }).catch(() => []);
-  const plegadas = new Set();
-  let actual = archivo && rutas.includes(archivo) ? archivo
-    : (["readme.uxyn.md", "sistema.uxyn.md", "sistema.uxyn.json"].find((r) => rutas.includes(r)) || rutas[0] || null);
-  let texto = "";
-  let filtro = "abiertas";
+  if (!id) throw new Error(t("review.choose_system"));
+  let paths = await obtener("/api/catalog/files", { id });
+  let annotations = await obtener("/api/annotations", { id }).catch(() => []);
+  const collapsed = new Set();
+  let current = archivo && paths.includes(archivo) ? archivo
+    : (["readme.uxyn.md", "sistema.uxyn.md", "sistema.uxyn.json"].find((r) => paths.includes(r)) || paths[0] || null);
+  let text = "";
+  let filter = "abiertas";
 
-  const arbol = h("ul", { class: "estructura-arbol", "aria-label": "Carpetas y archivos del sistema" });
-  const cabezaDoc = h("div", { class: "revision-doc-cabeza" });
-  const doc = h("div", { class: "revision-doc", "aria-label": "Contenido del archivo", tabindex: "0" });
-  const lado = h("div", { class: "revision-notas-lista" });
-  const pestanas = h("div", { class: "segmentado", role: "group", "aria-label": "Qué anotaciones ver" });
-  const contador = h("span", { class: "insignia" });
-  const menuSel = h("div", { class: "revision-menu", role: "toolbar", "aria-label": "Herramientas para el texto elegido", hidden: true });
-  const panelFlotante = h("div", { class: "revision-flotante", hidden: true });
+  const tree = h("ul", { class: "estructura-arbol", "aria-label": t("review.tree_aria") });
+  const docHead = h("div", { class: "revision-doc-cabeza" });
+  const doc = h("div", { class: "revision-doc", "aria-label": t("review.doc_aria"), tabindex: "0" });
+  const side = h("div", { class: "revision-notas-lista" });
+  const tabs = h("div", { class: "segmentado", role: "group", "aria-label": t("review.filter_aria") });
+  const counter = h("span", { class: "insignia" });
+  const menuSel = h("div", { class: "revision-menu", role: "toolbar", "aria-label": t("review.tools_aria"), hidden: true });
+  const floatPanel = h("div", { class: "revision-flotante", hidden: true });
 
-  const botonCopiar = boton("Copiar para agente", copiarPrompt, {
-    clase: "primario pequeno",
+  const copyBtn = button(t("review.copy_agent"), copyPrompt, {
+    class: "primario pequeno",
     icono: "copiar",
-    titulo: "Copia un prompt con tus notas y resaltados abiertos para pegarlo en tu agente local",
+    titulo: t("review.copy_tip"),
   });
 
-  async function copiarPrompt() {
-    const prompt = pedidoParaAgente(id, anotaciones);
-    if (!prompt) { avisar("No tienes notas ni resaltados abiertos.", "mal"); return; }
+  async function copyPrompt() {
+    const prompt = pedidoParaAgente(id, annotations);
+    if (!prompt) { notify(t("review.no_annotations"), "mal"); return; }
     try {
       await navigator.clipboard.writeText(prompt);
-      avisar("Prompt con tus notas copiado para tu agente");
+      notify(t("review.copied"));
     } catch {
-      avisar("No se pudo acceder al portapapeles.", "mal");
+      notify(t("review.clipboard_fail"), "mal");
     }
   }
 
-  const titulo = (rel) => `${CAPAS[capaDe(rel)].nombre} · ${QUE_ES[rel] || rel}`;
-  function leyenda() {
-    const n = contarCapas(rutas);
-    return h("ul", { class: "capas-leyenda", "aria-label": "Capas del sistema" },
+  const titleOf = (rel) => `${CAPAS[capaDe(rel)].nombre} \u00B7 ${WHAT_IS[rel] || rel}`;
+  function legend() {
+    const n = contarCapas(paths);
+    return h("ul", { class: "capas-leyenda", "aria-label": t("review.layers_aria") },
       ...Object.entries(CAPAS).filter(([c]) => n[c]).map(([c, { nombre, que }]) =>
         h("li", { class: `capa-${c}`, title: que }, h("span", { class: "capa-punto", "aria-hidden": "true" }),
-          h("span", { texto: nombre }), h("span", { class: "tenue", texto: String(n[c]) }))));
+          h("span", { text: nombre }), h("span", { class: "tenue", text: String(n[c]) }))));
   }
 
-  function pintarArbol() {
+  function renderTree() {
     const items = [];
     const total = (n) => n.archivos.length + [...n.carpetas.values()].reduce((s, c) => s + total(c), 0);
-    const notasDe = (rel) => anotaciones.filter((a) => a.estado === "abierta" && (a.archivo === rel || a.archivo.startsWith(`${rel}/`))).length;
-    const recorrer = (nodo, prefijo, nivel) => {
-      for (const rel of [...nodo.archivos].sort((a, b) => a.localeCompare(b))) {
-        const n = notasDe(rel);
+    const notesOf = (rel) => annotations.filter((a) => a.estado === "abierta" && (a.archivo === rel || a.archivo.startsWith(`${rel}/`))).length;
+    const walk = (node, prefix, level) => {
+      for (const rel of [...node.archivos].sort((a, b) => a.localeCompare(b))) {
+        const n = notesOf(rel);
         items.push(h("li", {}, h("button", {
-          type: "button", class: `estructura-nodo es-archivo capa-${capaDe(rel)}${rel === actual ? " activo" : ""}`, style: `--nivel:${nivel}`,
-          "aria-current": rel === actual ? "true" : null, title: titulo(rel), onclick: () => abrir(rel),
-        }, h("span", { class: "estructura-flecha" }), icono("lista"), h("span", { class: "estructura-nombre", texto: rel.split("/").pop() }),
-        n ? h("span", { class: "contador contador-notas", texto: String(n), title: plural(n, "anotación abierta", "anotaciones abiertas") }) : null)));
+          type: "button", class: `estructura-nodo es-archivo capa-${capaDe(rel)}${rel === current ? " activo" : ""}`, style: `--nivel:${level}`,
+          "aria-current": rel === current ? "true" : null, title: titleOf(rel), onclick: () => open(rel),
+        }, h("span", { class: "estructura-flecha" }), icon("lista"), h("span", { class: "estructura-nombre", text: rel.split("/").pop() }),
+        n ? h("span", { class: "contador contador-notas", text: String(n), title: t("review.open_annot", { count: n }) }) : null)));
       }
-      for (const nombre of [...nodo.carpetas.keys()].sort((a, b) => a.localeCompare(b))) {
-        const rel = prefijo ? `${prefijo}/${nombre}` : nombre;
-        const hijo = nodo.carpetas.get(nombre);
-        const plegada = plegadas.has(rel);
+      for (const name of [...node.carpetas.keys()].sort((a, b) => a.localeCompare(b))) {
+        const rel = prefix ? `${prefix}/${name}` : name;
+        const child = node.carpetas.get(name);
+        const collapsedNow = collapsed.has(rel);
         items.push(h("li", {}, h("button", {
-          type: "button", class: `estructura-nodo es-carpeta capa-${capaDe(rel)}`, style: `--nivel:${nivel}`, "aria-expanded": String(!plegada),
-          title: titulo(rel), onclick: () => { if (plegada) plegadas.delete(rel); else plegadas.add(rel); pintarArbol(); },
-        }, h("span", { class: "estructura-flecha", texto: plegada ? "▸" : "▾" }), icono("carpeta"),
-        h("span", { class: "estructura-nombre", texto: `${nombre}/` }), h("span", { class: "contador", texto: String(total(hijo)) }))));
-        if (!plegada) recorrer(hijo, rel, nivel + 1);
+          type: "button", class: `estructura-nodo es-carpeta capa-${capaDe(rel)}`, style: `--nivel:${level}`, "aria-expanded": String(!collapsedNow),
+          title: titleOf(rel), onclick: () => { if (collapsedNow) collapsed.delete(rel); else collapsed.add(rel); renderTree(); },
+        }, h("span", { class: "estructura-flecha", text: collapsedNow ? "\u25B8" : "\u25BE" }), icon("carpeta"),
+        h("span", { class: "estructura-nombre", text: `${name}/` }), h("span", { class: "contador", text: String(total(child)) }))));
+        if (!collapsedNow) walk(child, rel, level + 1);
       }
     };
-    recorrer(arbolDeRutas(rutas), "", 0);
-    vaciar(arbol, items);
+    walk(arbolDeRutas(paths), "", 0);
+    clear(tree, items);
   }
 
-  async function abrir(rel) {
-    actual = rel;
-    cerrarMenus();
-    pintarArbol();
-    const capa = capaDe(rel);
-    vaciar(cabezaDoc, h("span", { class: `capa-insignia capa-${capa}`, title: CAPAS[capa].que, texto: CAPAS[capa].nombre }),
-      h("code", { texto: rel }), QUE_ES[rel] ? h("span", { class: "tenue", texto: QUE_ES[rel] }) : null);
+  async function open(rel) {
+    current = rel;
+    closeMenus();
+    renderTree();
+    const layer = capaDe(rel);
+    clear(docHead, h("span", { class: `capa-insignia capa-${layer}`, title: CAPAS[layer].que, text: CAPAS[layer].nombre }),
+      h("code", { text: rel }), WHAT_IS[rel] ? h("span", { class: "tenue", text: WHAT_IS[rel] }) : null);
     if (!ES_TEXTO.test(rel)) {
-      texto = "";
-      vaciar(doc, h("p", { class: "tenue", texto: "Este archivo no es de texto: cambia a Editar para verlo." }));
+      text = "";
+      clear(doc, h("p", { class: "tenue", text: t("review.not_text") }));
       return;
     }
-    vaciar(doc, h("p", { class: "tenue", texto: "Cargando…" }));
-    texto = String((await obtener("/api/catalog/file", { id, rel }))?.contenido ?? "");
-    pintarDoc();
+    clear(doc, h("p", { class: "tenue", text: t("common.loading") }));
+    text = String((await obtener("/api/catalog/file", { id, rel }))?.contenido ?? "");
+    renderDoc();
     doc.scrollTop = 0;
   }
 
-  function pintarDoc() {
-    const delArchivo = anotaciones.filter((a) => a.archivo === actual && a.estado === "abierta");
-    vaciar(doc, texto ? tramos(texto, delArchivo).map((t) => (t.anotacion
-      ? h("mark", { class: `marca marca-${t.anotacion.tipo}`, "data-anotacion": t.anotacion.id,
-        title: t.anotacion.tipo === "nota" ? `Nota: ${t.anotacion.nota}` : "Resaltado",
-        onclick: () => enfocarNota(t.anotacion.id) }, t.texto)
-      : document.createTextNode(t.texto)))
-      : h("p", { class: "tenue", texto: "Archivo vacío." }));
+  function renderDoc() {
+    const ofFile = annotations.filter((a) => a.archivo === current && a.estado === "abierta");
+    clear(doc, text ? tramos(text, ofFile).map((seg) => (seg.anotacion
+      ? h("mark", { class: `marca marca-${seg.anotacion.tipo}`, "data-anotacion": seg.anotacion.id,
+        title: seg.anotacion.tipo === "nota" ? t("review.note_title", { note: seg.anotacion.nota }) : t("review.highlight_title"),
+        onclick: () => focusNote(seg.anotacion.id) }, seg.texto)
+      : document.createTextNode(seg.texto)))
+      : h("p", { class: "tenue", text: t("review.empty_file") }));
   }
 
-  let eleccion = null;
-  function cerrarMenus() {
+  let choice = null;
+  function closeMenus() {
     menuSel.hidden = true;
-    panelFlotante.hidden = true;
-    eleccion = null;
+    floatPanel.hidden = true;
+    choice = null;
   }
-  function colocar(nodo, rect) {
-    const caja = pagina.getBoundingClientRect();
-    nodo.style.top = `${Math.max(rect.top - caja.top - 46, 4)}px`;
-    nodo.style.left = `${Math.min(Math.max(rect.left - caja.left, 4), Math.max(4, caja.width - 360))}px`;
+  function place(node, rect) {
+    const box = page.getBoundingClientRect();
+    node.style.top = `${Math.max(rect.top - box.top - 46, 4)}px`;
+    node.style.left = `${Math.min(Math.max(rect.left - box.left, 4), Math.max(4, box.width - 360))}px`;
   }
-  function alSoltar() {
+  function onSelection() {
     const s = window.getSelection();
-    if (!s || s.isCollapsed || !s.rangeCount || !texto) { if (panelFlotante.hidden) menuSel.hidden = true; return; }
+    if (!s || s.isCollapsed || !s.rangeCount || !text) { if (floatPanel.hidden) menuSel.hidden = true; return; }
     const r = s.getRangeAt(0);
     if (!doc.contains(r.startContainer) || !doc.contains(r.endContainer)) return;
-    const inicio = posicionEn(doc, r.startContainer, r.startOffset);
-    const fin = posicionEn(doc, r.endContainer, r.endOffset);
-    const cita = texto.slice(inicio, fin);
+    const start = posicionEn(doc, r.startContainer, r.startOffset);
+    const end = posicionEn(doc, r.endContainer, r.endOffset);
+    const cita = text.slice(start, end);
     if (!cita.trim()) return;
-    eleccion = { inicio, fin, cita };
-    panelFlotante.hidden = true;
+    choice = { inicio: start, fin: end, cita };
+    floatPanel.hidden = true;
     menuSel.hidden = false;
-    colocar(menuSel, r.getBoundingClientRect());
+    place(menuSel, r.getBoundingClientRect());
     menuSel.querySelector("button")?.focus({ preventScroll: true });
   }
-  doc.addEventListener("mouseup", () => setTimeout(alSoltar, 0));
-  doc.addEventListener("keyup", (e) => { if (e.shiftKey) alSoltar(); });
-  const onEsc = (e) => { if (e.key === "Escape" && pagina.isConnected) cerrarMenus(); };
+  doc.addEventListener("mouseup", () => setTimeout(onSelection, 0));
+  doc.addEventListener("keyup", (e) => { if (e.shiftKey) onSelection(); });
+  const onEsc = (e) => { if (e.key === "Escape" && page.isConnected) closeMenus(); };
   document.addEventListener("keydown", onEsc);
 
-  async function crearAnotacion(tipo, nota = "") {
-    if (!eleccion) return;
-    const a = await enviar("/api/annotations/create", { id, archivo: actual, tipo, cita: eleccion.cita, inicio: eleccion.inicio, fin: eleccion.fin, nota });
-    anotaciones.push(a);
+  async function createAnnotation(tipo, nota = "") {
+    if (!choice) return;
+    const a = await enviar("/api/annotations/create", { id, archivo: current, tipo, cita: choice.cita, inicio: choice.inicio, fin: choice.fin, nota });
+    annotations.push(a);
     window.getSelection()?.removeAllRanges();
-    cerrarMenus();
-    pintarTodo();
-    avisar(tipo === "nota" ? "Nota guardada" : "Resaltado guardado");
+    closeMenus();
+    renderAll();
+    notify(tipo === "nota" ? t("review.note_saved") : t("review.highlight_saved"));
   }
 
-  function abrirFlotante(...hijos) {
+  function openFloat(...children) {
     const rect = menuSel.getBoundingClientRect();
     menuSel.hidden = true;
-    vaciar(panelFlotante, h("div", { class: "revision-flotante-cita", texto: `«${eleccion.cita.length > 180 ? `${eleccion.cita.slice(0, 177)}…` : eleccion.cita}»` }), ...hijos);
-    panelFlotante.hidden = false;
-    colocar(panelFlotante, { top: rect.top + 46, left: rect.left });
-    panelFlotante.querySelector("textarea, input")?.focus();
+    clear(floatPanel, h("div", { class: "revision-flotante-cita", text: `\u00AB${choice.cita.length > 180 ? `${choice.cita.slice(0, 177)}...` : choice.cita}\u00BB` }), ...children);
+    floatPanel.hidden = false;
+    place(floatPanel, { top: rect.top + 46, left: rect.left });
+    floatPanel.querySelector("textarea, input")?.focus();
   }
 
-  function herramientaNota() {
-    const area = h("textarea", { rows: 3, class: "breve", "aria-label": "Tu nota", placeholder: "Qué quieres que cambie o qué falta aquí…" });
-    abrirFlotante(area, h("div", { class: "fila" },
-      boton("Guardar nota", async () => {
-        if (!area.value.trim()) { avisar("Escribe la nota primero", "mal"); return; }
-        await crearAnotacion("nota", area.value);
-      }, { clase: "primario pequeno" }),
-      boton("Cancelar", cerrarMenus, { clase: "fantasma pequeno" })));
+  function noteTool() {
+    const area = h("textarea", { rows: 3, class: "breve", "aria-label": t("review.your_note"), placeholder: t("review.note_placeholder") });
+    openFloat(area, h("div", { class: "fila" },
+      button(t("review.save_note"), async () => {
+        if (!area.value.trim()) { notify(t("review.need_note"), "mal"); return; }
+        await createAnnotation("nota", area.value);
+      }, { class: "primario pequeno" }),
+      button(t("common.cancel"), closeMenus, { class: "fantasma pequeno" })));
   }
 
-  vaciar(menuSel,
-    boton("Añadir nota", herramientaNota, { clase: "pequeno", icono: "editar", titulo: "Deja una nota sobre este fragmento" }),
-    boton("Resaltar", () => crearAnotacion("resaltado"), { clase: "pequeno", icono: "etiqueta", titulo: "Marca este fragmento para revisarlo" }));
+  clear(menuSel,
+    button(t("review.add_note"), noteTool, { class: "pequeno", icono: "editar", titulo: t("review.note_tool_tip") }),
+    button(t("review.highlight"), () => createAnnotation("resaltado"), { class: "pequeno", icono: "etiqueta", titulo: t("review.highlight_tip") }));
 
-  function enfocarNota(aid) {
-    const el = lado.querySelector(`[data-anotacion="${aid}"]`);
+  function focusNote(aid) {
+    const el = side.querySelector(`[data-anotacion="${aid}"]`);
     if (!el) return;
     el.scrollIntoView({ block: "nearest", behavior: "smooth" });
     el.classList.add("destacada");
     setTimeout(() => el.classList.remove("destacada"), 1200);
   }
-  async function irA(a) {
-    if (a.archivo !== actual) await abrir(a.archivo);
-    const marca = doc.querySelector(`[data-anotacion="${a.id}"]`);
-    if (marca) {
-      marca.scrollIntoView({ block: "center", behavior: "smooth" });
-      marca.classList.add("destacada");
-      setTimeout(() => marca.classList.remove("destacada"), 1200);
-    } else avisar("Ese fragmento ya no está en el archivo (cambió después de anotarlo).", "mal");
+  async function goTo(a) {
+    if (a.archivo !== current) await open(a.archivo);
+    const mark = doc.querySelector(`[data-anotacion="${a.id}"]`);
+    if (mark) {
+      mark.scrollIntoView({ block: "center", behavior: "smooth" });
+      mark.classList.add("destacada");
+      setTimeout(() => mark.classList.remove("destacada"), 1200);
+    } else notify(t("review.gone"), "mal");
   }
-  async function cambiarEstado(a, estado) {
+  async function setStatus(a, estado) {
     Object.assign(a, await enviar("/api/annotations/update", { id, anotacion: a.id, estado }));
-    pintarTodo();
+    renderAll();
   }
-  async function borrarNota(a) {
+  async function removeNote(a) {
     await enviar("/api/annotations/delete", { id, anotacion: a.id });
-    anotaciones = anotaciones.filter((x) => x.id !== a.id);
-    pintarTodo();
+    annotations = annotations.filter((x) => x.id !== a.id);
+    renderAll();
   }
-  function pintarLado() {
-    const abiertas = anotaciones.filter((a) => a.estado === "abierta");
-    const lista = anotaciones.filter((a) => (filtro === "abiertas" ? a.estado === "abierta" : a.estado === "resuelta"));
-    contador.textContent = plural(abiertas.length, "abierta", "abiertas");
-    botonCopiar.disabled = !abiertas.length;
-    vaciar(pestanas, [["abiertas", `Abiertas (${abiertas.length})`], ["resueltas", `Resueltas (${anotaciones.length - abiertas.length})`]].map(([v, t]) =>
-      h("button", { type: "button", class: "segmento", "aria-pressed": String(filtro === v), onclick: () => { filtro = v; pintarLado(); } }, t)));
-    if (!lista.length) {
-      vaciar(lado, h("p", { class: "tenue revision-vacio", texto: filtro === "abiertas"
-        ? "Selecciona texto del archivo para añadir una nota o resaltarlo. Luego cópialo como prompt para tu agente local."
-        : "Aún no has resuelto ninguna." }));
+  function renderSide() {
+    const open = annotations.filter((a) => a.estado === "abierta");
+    const list = annotations.filter((a) => (filter === "abiertas" ? a.estado === "abierta" : a.estado === "resuelta"));
+    counter.textContent = t("review.count_open", { count: open.length });
+    copyBtn.disabled = !open.length;
+    clear(tabs, [["abiertas", t("review.tab.open", { count: open.length })], ["resueltas", t("review.tab.resolved", { count: annotations.length - open.length })]].map(([v, label]) =>
+      h("button", { type: "button", class: "segmento", "aria-pressed": String(filter === v), onclick: () => { filter = v; renderSide(); } }, label)));
+    if (!list.length) {
+      clear(side, h("p", { class: "tenue revision-vacio", text: filter === "abiertas"
+        ? t("review.side_hint")
+        : t("review.none_resolved") }));
       return;
     }
-    vaciar(lado, lista.map((a) => {
-      const perdida = a.archivo === actual && texto && !ubicar(texto, a);
+    clear(side, list.map((a) => {
+      const lost = a.archivo === current && text && !ubicar(text, a);
       return h("article", { class: `revision-nota revision-nota-${a.tipo}`, "data-anotacion": a.id },
         h("div", { class: "fila separada" },
-          h("span", { class: "revision-nota-tipo" }, icono(a.tipo === "nota" ? "editar" : "etiqueta"), a.tipo === "nota" ? "Nota" : "Resaltado"),
-          h("button", { type: "button", class: "enlace revision-nota-archivo", texto: a.archivo, onclick: () => irA(a) })),
-        h("button", { type: "button", class: "revision-nota-cita", onclick: () => irA(a), texto: `«${a.cita.length > 160 ? `${a.cita.slice(0, 157)}…` : a.cita}»` }),
-        a.nota ? h("p", { class: "revision-nota-texto", texto: a.nota }) : null,
-        perdida ? h("p", { class: "aviso-linea", texto: "El texto cambió: ya no se encuentra en el archivo." }) : null,
+          h("span", { class: "revision-nota-tipo" }, icon(a.tipo === "nota" ? "editar" : "etiqueta"), a.tipo === "nota" ? t("review.type.nota") : t("review.type.resaltado")),
+          h("button", { type: "button", class: "enlace revision-nota-archivo", text: a.archivo, onclick: () => goTo(a) })),
+        h("button", { type: "button", class: "revision-nota-cita", onclick: () => goTo(a), text: `\u00AB${a.cita.length > 160 ? `${a.cita.slice(0, 157)}...` : a.cita}\u00BB` }),
+        a.nota ? h("p", { class: "revision-nota-texto", text: a.nota }) : null,
+        lost ? h("p", { class: "aviso-linea", text: t("review.text_changed") }) : null,
         h("div", { class: "fila" },
           a.estado === "abierta"
-            ? boton("Resolver", () => cambiarEstado(a, "resuelta"), { clase: "pequeno", icono: "check" })
-            : boton("Reabrir", () => cambiarEstado(a, "abierta"), { clase: "pequeno", icono: "deshacer" }),
-          boton("Borrar", () => borrarNota(a), { clase: "fantasma pequeno", icono: "basura" })));
+            ? button(t("review.resolve"), () => setStatus(a, "resuelta"), { class: "pequeno", icono: "check" })
+            : button(t("review.reopen"), () => setStatus(a, "abierta"), { class: "pequeno", icono: "deshacer" }),
+          button(t("flows_list.delete_yes"), () => removeNote(a), { class: "fantasma pequeno", icono: "basura" })));
     }));
   }
 
-  function pintarTodo() {
-    pintarArbol();
-    pintarDoc();
-    pintarLado();
+  function renderAll() {
+    renderTree();
+    renderDoc();
+    renderSide();
   }
 
-  const pagina = h("div", { class: "revision revision-embebida" },
+  const page = h("div", { class: "revision revision-embebida" },
     h("div", { class: "revision-cuerpo" },
-      h("nav", { class: "revision-arbol", "aria-label": "Archivos" }, leyenda(), arbol),
-      h("section", { class: "revision-centro", "aria-label": "Archivo" }, cabezaDoc, doc,
-        h("p", { class: "tenue revision-pista", texto: "Selecciona texto para Añadir nota o Resaltar." })),
-      h("aside", { class: "revision-notas", "aria-label": "Notas y resaltados" },
-        h("div", { class: "fila separada" }, h("h2", { texto: t("review.notes_title") }), contador),
-        botonCopiar,
-        pestanas, lado)),
-    menuSel, panelFlotante);
+      h("nav", { class: "revision-arbol", "aria-label": t("review.files_aria") }, legend(), tree),
+      h("section", { class: "revision-centro", "aria-label": t("review.center_aria") }, docHead, doc,
+        h("p", { class: "tenue revision-pista", text: t("review.select_hint") })),
+      h("aside", { class: "revision-notas", "aria-label": t("review.side_aria") },
+        h("div", { class: "fila separada" }, h("h2", { text: t("review.notes_title") }), counter),
+        copyBtn,
+        tabs, side)),
+    menuSel, floatPanel);
 
-  pagina.addEventListener("mousedown", (e) => {
-    if (!menuSel.contains(e.target) && !panelFlotante.contains(e.target) && !doc.contains(e.target)) cerrarMenus();
+  page.addEventListener("mousedown", (e) => {
+    if (!menuSel.contains(e.target) && !floatPanel.contains(e.target) && !doc.contains(e.target)) closeMenus();
   });
 
-  pintarLado();
-  if (actual) await abrir(actual);
-  else vaciar(doc, h("p", { class: "tenue", texto: "Este sistema no tiene archivos." }));
+  renderSide();
+  if (current) await open(current);
+  else clear(doc, h("p", { class: "tenue", text: t("review.no_files") }));
 
   return {
-    nodo: pagina,
+    nodo: page,
     parar: () => document.removeEventListener("keydown", onEsc),
   };
 }
 
-/** Compatibilidad: #/revision?id=... redirige a Editor en modo Revisar. */
-export async function vista(params, { ir }) {
+/** Compat: #/revision?id=... redirects to Editor in Review mode. */
+export async function vista(params, { ir: go }) {
   const id = String(params.id || "");
-  if (!id) throw new Error("Falta el sistema que revisar.");
-  const destino = { sistema: id, vista: "revisar" };
-  if (params.archivo) destino.archivo = params.archivo;
-  setTimeout(() => ir("editor", destino), 0);
-  return h("p", { class: "tenue", texto: "Abriendo en Editor…" });
+  if (!id) throw new Error(t("review.missing_id"));
+  const target = { sistema: id, vista: "revisar" };
+  if (params.archivo) target.archivo = params.archivo;
+  setTimeout(() => go("editor", target), 0);
+  return h("p", { class: "tenue", text: t("review.opening") });
 }
