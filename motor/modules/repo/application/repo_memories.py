@@ -1,62 +1,90 @@
-"""Memorias del proyecto vistas desde el motor (panel y CLI): por sistema instalado, las de
-`.uxyngraphar/trabajo/<id>/memorias/`. Quien llama ya es una persona (el panel la acredita con su sesión), así que puede
-crear memorias vigentes, aprobar las propuestas del agente y archivarlas."""
+"""Project memories viewed from the engine (panel and CLI) under `.uxyngraphar/trabajo/<id>/memorias/`.
+
+Callers are authenticated humans, so they may create active memories, approve agent proposals, and archive them.
+"""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import especificacion as esp
-import generar
+import generate
 import repo
-import uxyn_memorias as memorias
+import specification as spec
+import uxyn_memorias as memories_mod
 
-base = esp.base
-
-
-def _sistema(raiz_app: Path, pid: str) -> Path:
-    carpeta = repo.carpeta_instalada(Path(raiz_app), pid)
-    if not (carpeta / base.MANIFIESTO).is_file():
-        raise FileNotFoundError(f"«{pid}» no está instalado")
-    return carpeta
+base = spec.base
 
 
-def _datos(m: memorias.Memoria, trabajo: Path) -> dict:
-    return {"id": m.id, "status": m.status, "autor": m.autor, "fecha": m.fecha, "valida_hasta": m.valida_hasta,
-            "titulo": m.titulo, "caducada": memorias.caducada(m), "ruta": m.ruta.resolve().relative_to(trabajo.resolve()).as_posix(),
-            "contenido": m.ruta.read_text(encoding="utf-8")}
+def _system_dir(app_root: Path, system_id: str) -> Path:
+    folder = repo.carpeta_instalada(Path(app_root), system_id)
+    if not (folder / base.MANIFIESTO).is_file():
+        raise FileNotFoundError(f"«{system_id}» no está instalado")
+    return folder
 
 
-def listar(raiz_app: Path) -> list[dict]:
-    """Por sistema instalado: sus memorias y cuántas propuestas esperan a la persona."""
-    raiz_app = Path(raiz_app)
-    salida = []
-    for man in generar.instalados(raiz_app):
-        sistema = repo.carpeta_instalada(raiz_app, man["id"])
-        trabajo = raiz_app / base.CARPETA_TRABAJO
-        lista = [_datos(m, trabajo) for m in memorias.listar(sistema)]
-        salida.append({"id": man["id"], "titulo": man.get("titulo", man["id"]), "memorias": lista,
-                       "propuestas": sum(1 for m in lista if m["status"] == "propuesta")})
-    return salida
+def _memory_payload(memory: memories_mod.Memoria, work_dir: Path) -> dict:
+    return {
+        "id": memory.id, "status": memory.status, "autor": memory.autor, "fecha": memory.fecha,
+        "valida_hasta": memory.valida_hasta, "titulo": memory.titulo, "caducada": memories_mod.caducada(memory),
+        "ruta": memory.ruta.resolve().relative_to(work_dir.resolve()).as_posix(),
+        "contenido": memory.ruta.read_text(encoding="utf-8"),
+    }
 
 
-def propuestas(raiz_app: Path) -> int:
-    """Memorias propuestas por el agente que esperan a que la persona las apruebe o archive."""
-    return sum(s["propuestas"] for s in listar(raiz_app))
+def list_memories(app_root: Path) -> list[dict]:
+    """Return memories per installed system along with the count of pending agent proposals."""
+    app_root = Path(app_root)
+    result = []
+    for manifest in generate.instalados(app_root):
+        system_dir = repo.carpeta_instalada(app_root, manifest["id"])
+        work_dir = app_root / base.CARPETA_TRABAJO
+        items = [_memory_payload(mem, work_dir) for mem in memories_mod.listar(system_dir)]
+        result.append({
+            "id": manifest["id"], "titulo": manifest.get("titulo", manifest["id"]),
+            "memorias": items, "propuestas": sum(1 for item in items if item["status"] == "propuesta"),
+        })
+    return result
 
 
-def crear(raiz_app: Path, pid: str, slug: str, titulo: str, texto: str = "", motivo: str = "", fuente: str = "",
-          valida_hasta: str | None = None) -> str:
-    ruta = memorias.crear(_sistema(raiz_app, pid), slug, titulo, texto, motivo, fuente or "panel", valida_hasta or None,
-                          por_humano=True, persona_verificada=True)
-    return memorias.leer(ruta).id
+def pending_proposals(app_root: Path) -> int:
+    """Return total agent-proposed memories waiting for human approval or archiving."""
+    return sum(item["propuestas"] for item in list_memories(app_root))
 
 
-def aprobar(raiz_app: Path, pid: str, mid: str) -> str:
-    memorias.cambiar_estado(_sistema(raiz_app, pid), mid, "vigente", por_humano=True, persona_verificada=True)
-    return mid
+def create_memory(
+    app_root: Path,
+    system_id: str,
+    slug: str,
+    title: str,
+    text: str = "",
+    reason: str = "",
+    source: str = "",
+    valid_until: str | None = None,
+) -> str:
+    path = memories_mod.crear(
+        _system_dir(app_root, system_id), slug, title, text, reason, source or "panel", valid_until or None,
+        por_humano=True, persona_verificada=True,
+    )
+    return memories_mod.leer(path).id
 
 
-def archivar(raiz_app: Path, pid: str, mid: str) -> str:
-    memorias.cambiar_estado(_sistema(raiz_app, pid), mid, "archivada", por_humano=True, persona_verificada=True)
-    return mid
+def approve_memory(app_root: Path, system_id: str, memory_id: str) -> str:
+    memories_mod.cambiar_estado(_system_dir(app_root, system_id), memory_id, "vigente", por_humano=True, persona_verificada=True)
+    return memory_id
+
+
+def archive_memory(app_root: Path, system_id: str, memory_id: str) -> str:
+    memories_mod.cambiar_estado(_system_dir(app_root, system_id), memory_id, "archivada", por_humano=True, persona_verificada=True)
+    return memory_id
+
+
+# 1.x compatibility aliases
+esp, generar, memorias = spec, generate, memories_mod
+listar, propuestas, aprobar, archivar = list_memories, pending_proposals, approve_memory, archive_memory
+
+
+def crear(
+    raiz_app: Path, pid: str, slug: str, titulo: str, texto: str = "", motivo: str = "", fuente: str = "",
+    valida_hasta: str | None = None,
+) -> str:
+    return create_memory(raiz_app, pid, slug, titulo, text=texto, reason=motivo, source=fuente, valid_until=valida_hasta)

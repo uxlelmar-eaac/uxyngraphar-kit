@@ -1,11 +1,4 @@
-"""Cambios en un proyecto como una transacción: antes de instalar, actualizar, quitar o retirar sistemas se respalda todo
-lo que el motor toca en el repo (fuera del repo, en `respaldos/proyectos/` de la carpeta de uxyngraphar) y, si algo
-falla a mitad, se restaura tal cual. Un respaldo con `"en_curso": true` es una transacción interrumpida (corte de luz,
-proceso matado): `reparar` la restaura.
-
-Un candado por proyecto (`.bloqueo` junto a sus respaldos, creado con O_EXCL) impide que dos procesos (el panel y la
-CLI, o dos CLIs) cambien el mismo proyecto a la vez: si uno fallara, su restauración borraría lo que hizo el otro. Un
-candado cuyo proceso ya no vive se considera abandonado y se retira."""
+"""Project transaction restore, backup pruning, undo, and per-project lock management."""
 
 from __future__ import annotations
 
@@ -13,254 +6,272 @@ import hashlib
 import json
 import os
 import shutil
-import stat
-import sys
 import tempfile
 import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
 
-import casa
-import especificacion as esp
+import kit_home
+import specification as spec
 
-base = esp.base
-GUARDADOS = 3
-MANIFIESTO = "transaccion.json"
-CANDADO = ".bloqueo"
-_hilo = threading.local()   # por hilo: el panel atiende cada pedido en su propio hilo
-
-
-def carpeta_respaldos(raiz_app: Path) -> Path:
-    raiz_app = Path(raiz_app).resolve()
-    clave = hashlib.sha256(str(raiz_app).encode("utf-8")).hexdigest()[:12]
-    return casa.carpeta() / "respaldos" / "proyectos" / f"{raiz_app.name}-{clave}"
+base = spec.base
+MAX_BACKUPS = 3
+MANIFEST_FILE = "transaccion.json"
+LOCK_FILE = ".bloqueo"
+_thread_state = threading.local()  # per-thread: panel handles each request in its own thread
 
 
-# Circular controlado: transaccion.py importa este módulo al final, cuando ya definió estas piezas.
+def backup_root(app_root: Path) -> Path:
+    app_root = Path(app_root).resolve()
+    key = hashlib.sha256(str(app_root).encode("utf-8")).hexdigest()[:12]
+    return kit_home.carpeta() / "respaldos" / "proyectos" / f"{app_root.name}-{key}"
+
+
+# Controlled circular import: transaction.py imports this module at the bottom after defining these symbols.
 from .transaction import (  # noqa: E402
-    ProyectoOcupado, borrar, _copiar, elementos, huella, respaldar, guardar_flujo_bueno,
+    ProjectBusyError,
+    _copy_entry,
+    create_backup,
+    fingerprint,
+    remove_path,
+    save_good_flow,
+    tracked_paths,
 )
 
 
-def restaurar(raiz_app: Path, respaldo: Path) -> None:
-    """Deja en el proyecto exactamente lo que había al respaldar (lo que no existía, se quita)."""
-    raiz_app = Path(raiz_app).resolve()
-    datos = json.loads((Path(respaldo) / MANIFIESTO).read_text(encoding="utf-8"))
-    for rel in elementos():
-        actual = raiz_app / rel
-        if actual.is_symlink():
+def restore_backup(app_root: Path, backup_dir: Path) -> None:
+    """Restore the project to the exact snapshot stored in `backup_dir`."""
+    app_root = Path(app_root).resolve()
+    data = json.loads((Path(backup_dir) / MANIFEST_FILE).read_text(encoding="utf-8"))
+    for rel_path in tracked_paths():
+        current = app_root / rel_path
+        if current.is_symlink():
             continue
-        if rel == base.CARPETA_SISTEMAS_DE_GOBERNANZA and "sistemas_parcial" in datos:   # respaldo ligero: solo los sistemas tocados
-            for pid in datos["sistemas_parcial"]:
-                borrar(actual / pid)
-                borrar(actual / f".{pid}.anterior")
-                if pid in datos["sistemas_presentes"]:
-                    _copiar(Path(respaldo) / "copia" / rel / pid, actual / pid)
-            for resto in actual.glob(".construyendo-*") if actual.is_dir() else []:
-                borrar(resto)
-            if actual.is_dir() and not any(actual.iterdir()):
-                actual.rmdir()
+        if rel_path == base.CARPETA_SISTEMAS_DE_GOBERNANZA and "sistemas_parcial" in data:
+            for system_id in data["sistemas_parcial"]:
+                remove_path(current / system_id)
+                remove_path(current / f".{system_id}.anterior")
+                if system_id in data["sistemas_presentes"]:
+                    _copy_entry(Path(backup_dir) / "copia" / rel_path / system_id, current / system_id)
+            for leftover in current.glob(".construyendo-*") if current.is_dir() else []:
+                remove_path(leftover)
+            if current.is_dir() and not any(current.iterdir()):
+                current.rmdir()
             continue
-        borrar(actual)
-        if rel in datos["presentes"]:
-            _copiar(Path(respaldo) / "copia" / rel, actual)
-    # El trabajo no se respalda, pero las carpetas vacías que creó la transacción fallida (trabajo/<id>/) sobran.
-    trabajo = raiz_app / base.CARPETA_TRABAJO
-    if "trabajo" in datos and trabajo.is_dir():
-        for d in trabajo.iterdir():
-            if d.is_dir() and d.name not in datos["trabajo"] and not any(d.iterdir()):
-                d.rmdir()
-        if not datos.get("trabajo_existia", True) and not any(trabajo.iterdir()):
-            trabajo.rmdir()
-    raiz = raiz_app / base.CARPETA_RAIZ
-    if raiz.is_dir() and not any(raiz.iterdir()):
-        raiz.rmdir()
-    import generar
-    generar.registrar_huella_flujo(raiz_app)   # el flujo.uxyn.json restaurado también lo escribió el motor
-    _cerrar(respaldo)
+        remove_path(current)
+        if rel_path in data["presentes"]:
+            _copy_entry(Path(backup_dir) / "copia" / rel_path, current)
+    # Remove empty work directories created during a failed transaction.
+    work_dir = app_root / base.CARPETA_TRABAJO
+    if "trabajo" in data and work_dir.is_dir():
+        for entry_dir in work_dir.iterdir():
+            if entry_dir.is_dir() and entry_dir.name not in data["trabajo"] and not any(entry_dir.iterdir()):
+                entry_dir.rmdir()
+        if not data.get("trabajo_existia", True) and not any(work_dir.iterdir()):
+            work_dir.rmdir()
+    root_dir = app_root / base.CARPETA_RAIZ
+    if root_dir.is_dir() and not any(root_dir.iterdir()):
+        root_dir.rmdir()
+    import generate
+    generate.record_flow_fingerprint(app_root)
+    _mark_closed(backup_dir)
 
 
-def _cerrar(respaldo: Path) -> None:
-    ruta = Path(respaldo) / MANIFIESTO
-    datos = json.loads(ruta.read_text(encoding="utf-8"))
-    datos["en_curso"] = False
-    ruta.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+def _mark_closed(backup_dir: Path) -> None:
+    manifest_path = Path(backup_dir) / MANIFEST_FILE
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    data["en_curso"] = False
+    manifest_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def _orden(carpeta: Path) -> tuple[str, int]:
-    """Orden cronológico de los respaldos: por fecha y, dentro del mismo segundo, por el número tras «~» (como número:
-    «~10» va después de «~2»)."""
-    fecha, _, n = carpeta.name.partition("~")
-    return fecha, int(n) if n.isdigit() else 1
+def _sort_key(folder: Path) -> tuple[str, int]:
+    """Chronological backup key: timestamp first, then numeric `~N` tie-breaker."""
+    stamp, _, suffix = folder.name.partition("~")
+    return stamp, int(suffix) if suffix.isdigit() else 1
 
 
-def respaldos(raiz_app: Path) -> list[Path]:
-    """Respaldos de un proyecto, del más antiguo al más reciente."""
-    return sorted((d for d in carpeta_respaldos(raiz_app).glob("*") if (d / MANIFIESTO).is_file()), key=_orden)
+def backup_dirs(app_root: Path) -> list[Path]:
+    """Return project backup directories ordered oldest to newest."""
+    return sorted((d for d in backup_root(app_root).glob("*") if (d / MANIFEST_FILE).is_file()), key=_sort_key)
 
 
-def guardados() -> int:
-    """Respaldos que se conservan por proyecto: «respaldos_por_proyecto» de casa.json (por defecto GUARDADOS, mínimo 1)."""
-    valor = casa.leer_json(casa.ARCHIVO_FORMATO, {}).get("respaldos_por_proyecto", GUARDADOS)
-    return valor if isinstance(valor, int) and valor >= 1 else GUARDADOS
+def kept_backups() -> int:
+    """Return how many backups to retain per project from `casa.json` (minimum 1)."""
+    from . import transaction as tx_mod
+    default_limit = tx_mod.GUARDADOS if tx_mod.GUARDADOS != tx_mod.MAX_BACKUPS else MAX_BACKUPS
+    value = kit_home.leer_json(kit_home.ARCHIVO_FORMATO, {}).get("respaldos_por_proyecto", default_limit)
+    return value if isinstance(value, int) and value >= 1 else default_limit
 
 
-def _podar(raiz_app: Path) -> None:
-    hechos = respaldos(raiz_app)
-    for d in hechos[:max(0, len(hechos) - guardados())]:
-        borrar(d)
+def _prune_backups(app_root: Path) -> None:
+    existing = backup_dirs(app_root)
+    for folder in existing[:max(0, len(existing) - kept_backups())]:
+        remove_path(folder)
 
 
-def listar(raiz_app: Path) -> list[dict]:
-    """Respaldos del proyecto, del más reciente al más antiguo: {nombre, fecha, motivo} (el estado de antes de ese cambio)."""
-    salida = []
-    for d in reversed(respaldos(raiz_app)):
+def list_backups(app_root: Path) -> list[dict]:
+    """Return completed project backups newest-first: `{nombre, fecha, motivo}`."""
+    result = []
+    for folder in reversed(backup_dirs(app_root)):
         try:
-            datos = json.loads((d / MANIFIESTO).read_text(encoding="utf-8"))
+            data = json.loads((folder / MANIFEST_FILE).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if not datos.get("en_curso"):
-            salida.append({"nombre": d.name, "fecha": datos.get("fecha", ""), "motivo": datos.get("motivo", "")})
-    return salida
+        if not data.get("en_curso"):
+            result.append({"nombre": folder.name, "fecha": data.get("fecha", ""), "motivo": data.get("motivo", "")})
+    return result
 
 
-def deshacer(raiz_app: Path, nombre: str | None = None) -> dict:
-    """Devuelve el proyecto al estado de antes del cambio `nombre` (por defecto, el último) dentro de una transacción
-    nueva: deshacer también se puede deshacer. Nunca toca `.uxyngraphar/trabajo/` (salvo carpetas vacías de un sistema)."""
-    raiz_app = Path(raiz_app).resolve()
-    disponibles = {r["nombre"]: r for r in listar(raiz_app)}
-    if not disponibles:
+def undo_change(app_root: Path, name: str | None = None) -> dict:
+    """Restore the project to its state before `name` (latest by default) inside a new transaction."""
+    app_root = Path(app_root).resolve()
+    available = {row["nombre"]: row for row in list_backups(app_root)}
+    if not available:
         raise ValueError("no hay cambios que deshacer en este proyecto")
-    elegido = nombre or next(iter(disponibles))
-    if elegido not in disponibles:
-        raise ValueError(f"no existe el respaldo «{elegido}»; disponibles: {', '.join(disponibles)}")
-    origen = carpeta_respaldos(raiz_app) / elegido
-    with transaccion(raiz_app, f"deshacer {disponibles[elegido]['motivo']} ({elegido})"):
-        temporal = Path(tempfile.mkdtemp(prefix="uxy-deshacer-"))
-        copia = temporal / elegido
-        shutil.copytree(origen, copia)   # restaurar() cierra el manifiesto: se trabaja sobre una copia
+    selected = name or next(iter(available))
+    if selected not in available:
+        raise ValueError(f"no existe el respaldo «{selected}»; disponibles: {', '.join(available)}")
+    source = backup_root(app_root) / selected
+    with project_transaction(app_root, f"deshacer {available[selected]['motivo']} ({selected})"):
+        temp_dir = Path(tempfile.mkdtemp(prefix="uxy-undo-"))
+        copy_dir = temp_dir / selected
+        shutil.copytree(source, copy_dir)  # restore_backup mutates manifest; operate on a copy
         try:
-            restaurar(raiz_app, copia)
+            restore_backup(app_root, copy_dir)
         finally:
-            borrar(temporal)
-    return {"deshecho": elegido, **disponibles[elegido]}
+            remove_path(temp_dir)
+    return {"deshecho": selected, **available[selected]}
 
 
-def interrumpida(raiz_app: Path) -> Path | None:
-    """El respaldo de una transacción que no terminó (ni bien ni con restauración), si lo hay."""
-    for d in reversed(respaldos(raiz_app)):
+def interrupted_backup(app_root: Path) -> Path | None:
+    """Return the latest in-progress (`en_curso`) backup if a previous transaction crashed."""
+    for folder in reversed(backup_dirs(app_root)):
         try:
-            if json.loads((d / MANIFIESTO).read_text(encoding="utf-8")).get("en_curso"):
-                return d
+            if json.loads((folder / MANIFEST_FILE).read_text(encoding="utf-8")).get("en_curso"):
+                return folder
         except (OSError, ValueError):
             continue
     return None
 
 
-def ultimo(raiz_app: Path) -> Path | None:
-    hechos = respaldos(raiz_app)
-    return hechos[-1] if hechos else None
+def latest_backup(app_root: Path) -> Path | None:
+    existing = backup_dirs(app_root)
+    return existing[-1] if existing else None
 
 
-def _de_este_hilo(nombre: str) -> dict[str, int]:
-    if not hasattr(_hilo, nombre):
-        setattr(_hilo, nombre, {})
-    return getattr(_hilo, nombre)
+def _thread_map(name: str) -> dict[str, int]:
+    if not hasattr(_thread_state, name):
+        setattr(_thread_state, name, {})
+    return getattr(_thread_state, name)
 
 
-def _abandonado(ruta: Path) -> bool:
-    """El candado no tiene dueño vivo (proceso muerto, o archivo ilegible de hace más de un minuto)."""
-    import procesos
+def _is_stale_lock(path: Path) -> bool:
+    """Return True if the lock owner process is dead or the lock file is unreadable and >60s old."""
+    import processes
     try:
-        datos = json.loads(ruta.read_text(encoding="utf-8"))
-        return not procesos.vivo(datos.get("pid"))
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return not processes.vivo(data.get("pid"))
     except FileNotFoundError:
         return True
     except (OSError, ValueError, AttributeError):
         try:
-            return time.time() - ruta.stat().st_mtime > 60
+            return time.time() - path.stat().st_mtime > 60
         except OSError:
             return True
 
 
-def ocupado(raiz_app: Path) -> dict | None:
-    """Quién tiene el candado del proyecto ({pid, fecha, motivo}), si lo tiene alguien vivo."""
-    ruta = carpeta_respaldos(raiz_app) / CANDADO
-    if not ruta.is_file() or _abandonado(ruta):
+def lock_holder(app_root: Path) -> dict | None:
+    """Return active lock metadata `{pid, fecha, motivo}` if held by a live process, else None."""
+    lock_path = backup_root(app_root) / LOCK_FILE
+    if not lock_path.is_file() or _is_stale_lock(lock_path):
         return None
     try:
-        return json.loads(ruta.read_text(encoding="utf-8"))
+        return json.loads(lock_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
 
 @contextmanager
-def candado(raiz_app: Path, motivo: str = ""):
-    """Exclusión entre procesos e hilos para cambiar un proyecto. Reentrante dentro del mismo hilo."""
-    clave = str(Path(raiz_app).resolve())
-    tomados = _de_este_hilo("candados")
-    if tomados.get(clave):
-        tomados[clave] += 1
+def project_lock(app_root: Path, reason: str = ""):
+    """Cross-process and cross-thread lock for mutating a project (re-entrant within the same thread)."""
+    key = str(Path(app_root).resolve())
+    held = _thread_map("candados")
+    if held.get(key):
+        held[key] += 1
         try:
             yield
         finally:
-            tomados[clave] -= 1
+            held[key] -= 1
         return
-    ruta = carpeta_respaldos(raiz_app) / CANDADO
-    ruta.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = backup_root(app_root) / LOCK_FILE
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
     for _ in range(3):
         try:
-            fd = os.open(ruta, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         except FileExistsError:
-            if _abandonado(ruta):
-                ruta.unlink(missing_ok=True)
+            if _is_stale_lock(lock_path):
+                lock_path.unlink(missing_ok=True)
                 continue
-            datos = ocupado(raiz_app) or {}
-            raise ProyectoOcupado(f"hay otro cambio en curso en este proyecto ({datos.get('motivo') or 'otro proceso'}, "
-                                  f"pid {datos.get('pid', '?')}, desde {datos.get('fecha', '?')}); espera a que termine "
-                                  "y vuelve a intentarlo") from None
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"pid": os.getpid(), "hilo": threading.get_ident(), "motivo": motivo,
-                       "fecha": time.strftime("%Y-%m-%dT%H:%M:%S")}, f)
+            info = lock_holder(app_root) or {}
+            raise ProjectBusyError(
+                f"hay otro cambio en curso en este proyecto ({info.get('motivo') or 'otro proceso'}, "
+                f"pid {info.get('pid', '?')}, desde {info.get('fecha', '?')}); espera a que termine "
+                "y vuelve a intentarlo"
+            ) from None
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(
+                {"pid": os.getpid(), "hilo": threading.get_ident(), "motivo": reason, "fecha": time.strftime("%Y-%m-%dT%H:%M:%S")},
+                stream,
+            )
         break
     else:
-        raise ProyectoOcupado("no pude tomar el candado del proyecto; vuelve a intentarlo")
-    tomados[clave] = 1
+        raise ProjectBusyError("no pude tomar el candado del proyecto; vuelve a intentarlo")
+    held[key] = 1
     try:
         yield
     finally:
-        tomados.pop(clave, None)
-        ruta.unlink(missing_ok=True)
+        held.pop(key, None)
+        lock_path.unlink(missing_ok=True)
+
+
+@contextmanager
+def project_transaction(app_root: Path, reason: str, systems: list[str] | None = None):
+    """Backup, run block, and restore on any exception while holding the project lock."""
+    key = str(Path(app_root).resolve())
+    active = _thread_map("transacciones")
+    if key in active:  # nested transaction: outer one owns the backup
+        yield None
+        return
+    with project_lock(app_root, reason):
+        active[key] = 1
+        try:
+            before = fingerprint(app_root, systems)
+            backup_dir = create_backup(app_root, reason, systems)
+            try:
+                yield backup_dir
+            except BaseException:
+                restore_backup(app_root, backup_dir)
+                remove_path(backup_dir)
+                raise
+            if fingerprint(app_root, systems) == before:
+                remove_path(backup_dir)
+            else:
+                _mark_closed(backup_dir)
+                _prune_backups(app_root)
+            save_good_flow(app_root)
+        finally:
+            active.pop(key, None)
+
+
+# 1.x compatibility aliases
+_hilo, carpeta_respaldos = _thread_state, backup_root
+restaurar, _cerrar, _orden, respaldos, guardados, _podar = restore_backup, _mark_closed, _sort_key, backup_dirs, kept_backups, _prune_backups
+listar, deshacer, interrumpida, ultimo = list_backups, undo_change, interrupted_backup, latest_backup
+_de_este_hilo, _abandonado, ocupado, candado = _thread_map, _is_stale_lock, lock_holder, project_lock
 
 
 @contextmanager
 def transaccion(raiz_app: Path, motivo: str, sistemas: list[str] | None = None):
-    """Respalda, ejecuta el bloque y, si lanza cualquier excepción, restaura el proyecto antes de propagarla. Toma el
-    candado del proyecto mientras dura. Solo se guarda el respaldo de un cambio que cambió algo: el de un cambio que
-    falló (ya restaurado) o que no tocó nada se borra, así «deshacer --lista» nunca ofrece deshacer lo que no pasó."""
-    clave = str(Path(raiz_app).resolve())
-    activas = _de_este_hilo("transacciones")
-    if clave in activas:   # anidada (p. ej. desinstalar llama a quitar): la exterior ya respalda
-        yield None
-        return
-    with candado(raiz_app, motivo):
-        activas[clave] = 1
-        try:
-            antes = huella(raiz_app, sistemas)
-            respaldo = respaldar(raiz_app, motivo, sistemas)
-            try:
-                yield respaldo
-            except BaseException:
-                restaurar(raiz_app, respaldo)
-                borrar(respaldo)   # el proyecto quedó como estaba: ese respaldo no deshace nada
-                raise
-            if huella(raiz_app, sistemas) == antes:
-                borrar(respaldo)
-            else:
-                _cerrar(respaldo)
-                _podar(raiz_app)
-            guardar_flujo_bueno(raiz_app)
-        finally:
-            activas.pop(clave, None)
-
+    with project_transaction(raiz_app, motivo, systems=sistemas) as backup_dir:
+        yield backup_dir

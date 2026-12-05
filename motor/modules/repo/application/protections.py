@@ -1,13 +1,8 @@
-"""Barreras pasivas que el motor mantiene en un repo al instalar, actualizar o quitar sistemas.
+"""Passive agent guardrails maintained in a target repo on install, update, or remove.
 
-- Reglas `deny` para agentes en `.claude/settings.json`: el núcleo inmutable (los sistemas, flujo.uxyn.json, flujos,
-  indice.uxyn.md), lo que cada sistema declara en «permisos.rutas.protegidas» y la variable que acredita a una persona.
-  Los `ajustes.uxyn.json` del trabajo los puede escribir el agente tras confirmación explícita de la persona en el chat.
-- Exclusiones de IA (`.cursorignore` y, si existen, `.geminiignore` y `.aiexclude`) para lo que cada sistema declara en
-  «permisos.rutas.fuera_de_ia».
-
-No ejecutan nada: solo impiden que un agente escriba o lea lo que es de la persona. Las reglas propias del proyecto se
-respetan; las de uxyngraphar se reescriben cada vez.
+- `deny` rules in `.claude/settings.json` for the immutable governance core, per-system
+  `permisos.rutas.protegidas`, and human-override env vars (`UXYNGRAPHAR_HUMANO`, `UXYNGRAPHAR_HUMAN`).
+- AI ignore files (`.cursorignore` and existing `.geminiignore` / `.aiexclude`) for `fuera_de_ia`.
 """
 
 from __future__ import annotations
@@ -15,131 +10,146 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import especificacion as esp
+import specification as spec
 
-base = esp.base
-CLAUDE = ".claude/settings.json"
-EXC_INI, EXC_FIN = "# >>> uxyngraphar (sistemas): fuera del alcance de la IA", "# <<< uxyngraphar (sistemas)"
-EXCLUSIONES = (".cursorignore", ".geminiignore", ".aiexclude")
-SIEMPRE = (".cursorignore",)
-FIJAS = ("sistemas-de-gobernanza/**", "flujo.uxyn.json", "flujos/**", "indice.uxyn.md")
-_LEGADO_FIJAS = ("trabajo/*/ajustes.uxyn.json",)
+base = spec.base
+CLAUDE_SETTINGS = ".claude/settings.json"
+EXCLUDE_START = "# >>> uxyngraphar (sistemas): fuera del alcance de la IA"
+EXCLUDE_END = "# <<< uxyngraphar (sistemas)"
+EXCLUSION_FILES = (".cursorignore", ".geminiignore", ".aiexclude")
+ALWAYS_CREATED = (".cursorignore",)
+FIXED_PATHS = ("sistemas-de-gobernanza/**", "flujo.uxyn.json", "flujos/**", "indice.uxyn.md")
+_LEGACY_FIXED = ("trabajo/*/ajustes.uxyn.json",)
 _HUMAN_VARS = (base.VARIABLE_HUMANO, "UXYNGRAPHAR_HUMAN")
-BASH = tuple(
+BASH_HUMAN_RULES = tuple(
     rule
     for var in _HUMAN_VARS
     for rule in (f"Bash({var}=1:*)", f"Bash(export {var}:*)")
 )
-# Freno parcial a escrituras por la shell en lo que es de la persona: las reglas Bash de Claude Code comparan el prefijo
-# del comando, así que solo paran las formas más directas (no `cd uxyngraphar && rm -rf sistemas`).
-# Solo órdenes en las que la ruta va justo detrás (en `chmod MODO ruta` o `sed -i EXPR ruta` el prefijo nunca coincide).
-_RUTAS_SHELL = ("sistemas-de-gobernanza", "flujo.uxyn.json", "flujos", "indice.uxyn.md")
-BASH_ESCRITURA = tuple(f"Bash({orden} {base.CARPETA_RAIZ}/{ruta}:*)"
-                       for ruta in _RUTAS_SHELL for orden in ("rm", "rm -r", "rm -rf", "mv", "tee", "truncate -s 0"))
+_SHELL_PATHS = ("sistemas-de-gobernanza", "flujo.uxyn.json", "flujos", "indice.uxyn.md")
+BASH_WRITE_RULES = tuple(
+    f"Bash({cmd} {base.CARPETA_RAIZ}/{path}:*)"
+    for path in _SHELL_PATHS
+    for cmd in ("rm", "rm -r", "rm -rf", "mv", "tee", "truncate -s 0")
+)
 
 
-def _conocidas(manifiestos: list[dict]) -> set[str]:
-    """Toda regla que el motor puede haber escrito: las fijas y las de cualquier sistema del catálogo o instalado. Las demás son de la persona y no se tocan, aunque mencionen .uxyngraphar/."""
+def _known_rules(manifests: list[dict]) -> set[str]:
+    """Return every rule the engine could have emitted so user-authored rules remain untouched."""
     try:
-        import catalogo
-        todos = [m for _, m in catalogo._sistemas(None).values()]
+        import catalog
+        all_manifests = [m for _, m in catalog._systems(None).values()]
     except (OSError, ValueError, ImportError):
-        todos = []
-    rutas = [f"{base.CARPETA_RAIZ}/{r}" for r in (*FIJAS, *_LEGADO_FIJAS)]
-    for m in [*manifiestos, *todos]:
-        propias = [*base.rutas_permiso(m, "protegidas"), *base.rutas_permiso(m, "fuera_de_ia")]
-        rutas += [f"{base.CARPETA_TRABAJO}/{m['id']}/{r}" for r in propias]
-    return {f"{accion}({r})" for r in rutas for accion in ("Edit", "Write", "Read")} | set(BASH) | set(BASH_ESCRITURA)
+        all_manifests = []
+    paths = [f"{base.CARPETA_RAIZ}/{rel}" for rel in (*FIXED_PATHS, *_LEGACY_FIXED)]
+    for manifest in [*manifests, *all_manifests]:
+        own = [*base.rutas_permiso(manifest, "protegidas"), *base.rutas_permiso(manifest, "fuera_de_ia")]
+        paths += [f"{base.CARPETA_TRABAJO}/{manifest['id']}/{rel}" for rel in own]
+    return {f"{action}({path})" for path in paths for action in ("Edit", "Write", "Read")} | set(BASH_HUMAN_RULES) | set(BASH_WRITE_RULES)
 
 
-def _propia(regla: str, conocidas: set[str] | None = None) -> bool:
-    """La regla es del motor (se reescribe) y no de la persona (se conserva)."""
-    return regla in (conocidas if conocidas is not None else _conocidas([])) or any(v in regla for v in _HUMAN_VARS)
+def _is_engine_rule(rule: str, known: set[str] | None = None) -> bool:
+    """Return True if `rule` is engine-managed (rewritten) rather than user-authored (preserved)."""
+    return rule in (known if known is not None else _known_rules([])) or any(var in rule for var in _HUMAN_VARS)
 
 
-def reglas_deny(manifiestos: list[dict]) -> list[str]:
-    if not manifiestos:
+def deny_rules(manifests: list[dict]) -> list[str]:
+    if not manifests:
         return []
-    rutas = [f"{base.CARPETA_RAIZ}/{r}" for r in FIJAS]
-    for m in manifiestos:
-        rutas += [f"{base.CARPETA_TRABAJO}/{m['id']}/{r}" for r in base.rutas_permiso(m, "protegidas")]
-    lectura = [f"Read({r})" for r in rutas_fuera_de_ia(manifiestos)]   # lo que el sistema deja fuera de la IA (M-15)
-    return [f"{accion}({r})" for r in rutas for accion in ("Edit", "Write")] + lectura + list(BASH) + list(BASH_ESCRITURA)
+    paths = [f"{base.CARPETA_RAIZ}/{rel}" for rel in FIXED_PATHS]
+    for manifest in manifests:
+        paths += [f"{base.CARPETA_TRABAJO}/{manifest['id']}/{rel}" for rel in base.rutas_permiso(manifest, "protegidas")]
+    read_rules = [f"Read({path})" for path in excluded_ai_paths(manifests)]
+    return [f"{action}({path})" for path in paths for action in ("Edit", "Write")] + read_rules + list(BASH_HUMAN_RULES) + list(BASH_WRITE_RULES)
 
 
-def rutas_fuera_de_ia(manifiestos: list[dict]) -> list[str]:
-    return [f"{base.CARPETA_TRABAJO}/{m['id']}/{r}" for m in manifiestos for r in base.rutas_permiso(m, "fuera_de_ia")]
+def excluded_ai_paths(manifests: list[dict]) -> list[str]:
+    return [f"{base.CARPETA_TRABAJO}/{m['id']}/{rel}" for m in manifests for rel in base.rutas_permiso(m, "fuera_de_ia")]
 
 
-class AjustesClaudeInvalidos(ValueError):
-    """.claude/settings.json no es JSON válido o no tiene la forma esperada."""
+class InvalidClaudeSettingsError(ValueError):
+    """`.claude/settings.json` is not valid JSON or has an unexpected shape."""
 
 
-def leer_ajustes_claude(ruta: Path) -> dict:
-    """`.claude/settings.json` como dict. Es de la persona: si no es JSON válido (o no es un objeto) no se toca y se
-    dice dónde está el problema."""
-    texto = Path(ruta).read_text(encoding="utf-8")
-    if not texto.strip():
+def read_claude_settings(path: Path) -> dict:
+    """Read `.claude/settings.json` as a dict without modifying invalid user-owned JSON."""
+    text = Path(path).read_text(encoding="utf-8")
+    if not text.strip():
         return {}
     try:
-        cfg = json.loads(texto)
-    except ValueError as e:
-        linea = getattr(e, "lineno", "?")
-        raise AjustesClaudeInvalidos(f"{CLAUDE} no es JSON válido (línea {linea}): corrígelo o bórralo; uxyngraphar no lo toca") from None
-    if not isinstance(cfg, dict) or not isinstance(cfg.get("permissions", {}), dict) \
-            or not isinstance(cfg.get("permissions", {}).get("deny", []), list):
-        raise AjustesClaudeInvalidos(f"{CLAUDE}: debe ser un objeto JSON con «permissions.deny» como lista; corrígelo o bórralo")
+        cfg = json.loads(text)
+    except ValueError as exc:
+        line_no = getattr(exc, "lineno", "?")
+        raise InvalidClaudeSettingsError(
+            f"{CLAUDE_SETTINGS} no es JSON válido (línea {line_no}): corrígelo o bórralo; uxyngraphar no lo toca"
+        ) from None
+    if (
+        not isinstance(cfg, dict)
+        or not isinstance(cfg.get("permissions", {}), dict)
+        or not isinstance(cfg.get("permissions", {}).get("deny", []), list)
+    ):
+        raise InvalidClaudeSettingsError(
+            f"{CLAUDE_SETTINGS}: debe ser un objeto JSON con «permissions.deny» como lista; corrígelo o bórralo"
+        )
     return cfg
 
 
-def _deny(raiz_app: Path, reglas: list[str], manifiestos: list[dict] | None = None) -> str | None:
-    ruta = raiz_app / CLAUDE
-    if not ruta.is_file() and not reglas:
+def _sync_deny_rules(app_root: Path, rules: list[str], manifests: list[dict] | None = None) -> str | None:
+    target = app_root / CLAUDE_SETTINGS
+    if not target.is_file() and not rules:
         return None
-    cfg = leer_ajustes_claude(ruta) if ruta.is_file() else {}
-    permisos = cfg.setdefault("permissions", {})
-    actuales = permisos.get("deny", [])
-    conocidas = _conocidas(manifiestos or [])
-    nuevas = [r for r in actuales if not _propia(r, conocidas)] + reglas
-    if nuevas == actuales:
+    cfg = read_claude_settings(target) if target.is_file() else {}
+    perms = cfg.setdefault("permissions", {})
+    current = perms.get("deny", [])
+    known = _known_rules(manifests or [])
+    updated = [rule for rule in current if not _is_engine_rule(rule, known)] + rules
+    if updated == current:
         return None
-    permisos["deny"] = nuevas
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    ruta.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return f"{CLAUDE}: {len(reglas)} reglas deny de uxyngraphar"
+    perms["deny"] = updated
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return f"{CLAUDE_SETTINGS}: {len(rules)} reglas deny de uxyngraphar"
 
 
-def _sin_bloque(texto: str) -> str:
-    if EXC_INI not in texto or EXC_FIN not in texto:
-        return texto
-    antes, _, resto = texto.partition(EXC_INI)
-    despues = resto.partition(EXC_FIN)[2]
-    return antes.rstrip("\n") + ("\n" if antes.strip() else "") + despues.lstrip("\n")
+def _strip_exclusion_block(text: str) -> str:
+    if EXCLUDE_START not in text or EXCLUDE_END not in text:
+        return text
+    before, _, rest = text.partition(EXCLUDE_START)
+    after = rest.partition(EXCLUDE_END)[2]
+    return before.rstrip("\n") + ("\n" if before.strip() else "") + after.lstrip("\n")
 
 
-def _exclusiones(raiz_app: Path, rutas: list[str]) -> list[str]:
-    hechos = []
-    for nombre in EXCLUSIONES:
-        ruta = raiz_app / nombre
-        if not ruta.is_file() and not (rutas and nombre in SIEMPRE):
+def _sync_exclusions(app_root: Path, paths: list[str]) -> list[str]:
+    changes = []
+    for filename in EXCLUSION_FILES:
+        target = app_root / filename
+        if not target.is_file() and not (paths and filename in ALWAYS_CREATED):
             continue
-        actual = ruta.read_text(encoding="utf-8") if ruta.is_file() else ""
-        nuevo = _sin_bloque(actual)
-        if rutas:
-            nuevo = nuevo + ("\n" if nuevo and not nuevo.endswith("\n") else "") + "\n".join([EXC_INI, *rutas, EXC_FIN]) + "\n"
-        if nuevo == actual:
+        current = target.read_text(encoding="utf-8") if target.is_file() else ""
+        updated = _strip_exclusion_block(current)
+        if paths:
+            updated = updated + ("\n" if updated and not updated.endswith("\n") else "") + "\n".join([EXCLUDE_START, *paths, EXCLUDE_END]) + "\n"
+        if updated == current:
             continue
-        if nuevo.strip():
-            ruta.write_text(nuevo, encoding="utf-8")
+        if updated.strip():
+            target.write_text(updated, encoding="utf-8")
         else:
-            ruta.unlink()
-        hechos.append(f"{nombre}: {len(rutas)} rutas fuera del alcance de la IA")
-    return hechos
+            target.unlink()
+        changes.append(f"{filename}: {len(paths)} rutas fuera del alcance de la IA")
+    return changes
 
 
-def aplicar(raiz_app: Path, manifiestos: list[dict], anteriores: list[dict] | None = None) -> list[str]:
-    """Deja las barreras de acuerdo con los sistemas instalados; devuelve lo que cambió. `anteriores`: manifiestos de
-    sistemas que estaban instalados (quitados o en su versión previa), para reconocer las reglas que escribieron."""
-    raiz_app = Path(raiz_app)
-    hechos = [h for h in [_deny(raiz_app, reglas_deny(manifiestos), [*manifiestos, *(anteriores or [])])] if h]
-    return hechos + _exclusiones(raiz_app, rutas_fuera_de_ia(manifiestos))
+def apply_protections(app_root: Path, manifests: list[dict], previous: list[dict] | None = None) -> list[str]:
+    """Synchronize guardrails with installed systems and return descriptions of changes made."""
+    app_root = Path(app_root)
+    changes = [item for item in [_sync_deny_rules(app_root, deny_rules(manifests), [*manifests, *(previous or [])])] if item]
+    return changes + _sync_exclusions(app_root, excluded_ai_paths(manifests))
+
+
+# 1.x compatibility aliases
+esp = spec
+CLAUDE, EXC_INI, EXC_FIN = CLAUDE_SETTINGS, EXCLUDE_START, EXCLUDE_END
+EXCLUSIONES, SIEMPRE, FIJAS = EXCLUSION_FILES, ALWAYS_CREATED, FIXED_PATHS
+BASH, BASH_ESCRITURA = BASH_HUMAN_RULES, BASH_WRITE_RULES
+AjustesClaudeInvalidos = InvalidClaudeSettingsError
+reglas_deny, rutas_fuera_de_ia, leer_ajustes_claude, aplicar = deny_rules, excluded_ai_paths, read_claude_settings, apply_protections
