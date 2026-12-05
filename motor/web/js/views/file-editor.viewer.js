@@ -1,55 +1,55 @@
-import { obtener, enviar } from "../api.js";
-import { h, vaciar, boton, avisar, confirmar, pedirDatos, icono, menu } from "../ui.js";
-import { crearEditor, lenguajeDe, NOMBRE_LENGUAJE, markdownANodos, vistaDiferenciasCodigo, divisor } from "../code-editor.js";
-import { diferenciasLineas } from "./creator.js";
+/** file-editor.viewer - read-only viewer of a web draft. */
+import { obtener } from "../api.js";
+import { h, clear, button, icon } from "../ui.js";
 import { arbolDeRutas } from "./file-editor.steps.js";
+import { t } from "../i18n/index.js";
 
 
 export async function visorBorradorWeb(slug, { alTraer = null } = {}) {
-  const cuerpo = h("div", { class: "ide visor-web" }, h("div", { class: "cargando" }, h("div", { class: "giro" }), "Leyendo el borrador de la web…"));
-  let datos;
+  const body = h("div", { class: "ide visor-web" }, h("div", { class: "cargando" }, h("div", { class: "giro" }), t("fe_viewer.reading")));
+  let data;
   try {
-    datos = await obtener("/api/creator/draft", { slug });
+    data = await obtener("/api/creator/draft", { slug });
   } catch (e) {
-    vaciar(cuerpo, h("p", { class: "tenue", texto: `No se pudieron leer sus archivos: ${e.message || e}` }));
-    return cuerpo;
+    clear(body, h("p", { class: "tenue", text: t("fe_viewer.read_error", { error: e.message || e }) }));
+    return body;
   }
-  const rutas = datos.rutas || Object.keys(datos.archivos || {}).sort();
-  const plegadas = new Set();
-  let activa = rutas.find((r) => r === "sistema.uxyn.md") || rutas[0] || null;
-  const arbol = h("ul", { class: "ide-arbol-lista", role: "tree", "aria-label": `Archivos de ${slug} en la web` });
-  const visor = h("div", { class: "visor-web-contenido" });
-  const pintar = () => {
+  const paths = data.rutas || Object.keys(data.archivos || {}).sort();
+  const collapsed = new Set();
+  let active = paths.find((r) => r === "sistema.uxyn.md") || paths[0] || null;
+  const tree = h("ul", { class: "ide-arbol-lista", role: "tree", "aria-label": t("fe_viewer.tree_aria", { slug: slug }) });
+  const viewer = h("div", { class: "visor-web-contenido" });
+  const render = () => {
     const items = [];
-    const recorrer = (nodo, prefijo, nivel) => {
-      for (const nombre of [...nodo.carpetas.keys()].sort((a, b) => a.localeCompare(b))) {
-        const rel = prefijo ? `${prefijo}/${nombre}` : nombre;
-        items.push(h("li", { role: "treeitem", class: "ide-nodo es-carpeta", "aria-expanded": String(!plegadas.has(rel)) },
-          h("div", { class: "ide-nodo-fila", style: `--nivel:${nivel}` },
-            h("button", { type: "button", class: "ide-nodo-nombre", onclick: () => { if (plegadas.has(rel)) plegadas.delete(rel); else plegadas.add(rel); pintar(); } },
-              h("span", { class: "ide-flecha", texto: plegadas.has(rel) ? "▸" : "▾" }), icono("carpeta"), h("span", { class: "ide-nodo-texto", texto: nombre })))));
-        if (!plegadas.has(rel)) recorrer(nodo.carpetas.get(nombre), rel, nivel + 1);
+    const walk = (node, prefix, level) => {
+      for (const name of [...node.carpetas.keys()].sort((a, b) => a.localeCompare(b))) {
+        const rel = prefix ? `${prefix}/${name}` : name;
+        items.push(h("li", { role: "treeitem", class: "ide-nodo es-carpeta", "aria-expanded": String(!collapsed.has(rel)) },
+          h("div", { class: "ide-nodo-fila", style: `--nivel:${level}` },
+            h("button", { type: "button", class: "ide-nodo-nombre", onclick: () => { if (collapsed.has(rel)) collapsed.delete(rel); else collapsed.add(rel); render(); } },
+              h("span", { class: "ide-flecha", text: collapsed.has(rel) ? "\u25B8" : "\u25BE" }), icon("carpeta"), h("span", { class: "ide-nodo-texto", text: name })))));
+        if (!collapsed.has(rel)) walk(node.carpetas.get(name), rel, level + 1);
       }
-      for (const rel of [...nodo.archivos].sort((a, b) => a.localeCompare(b))) {
-        items.push(h("li", { role: "treeitem", class: `ide-nodo es-archivo${rel === activa ? " activo" : ""}` },
-          h("div", { class: "ide-nodo-fila", style: `--nivel:${nivel}` },
-            h("button", { type: "button", class: "ide-nodo-nombre", title: rel, onclick: () => { activa = rel; pintar(); } },
-              h("span", { class: "ide-flecha" }), icono("lista"), h("span", { class: "ide-nodo-texto", texto: rel.split("/").pop() })))));
+      for (const rel of [...node.archivos].sort((a, b) => a.localeCompare(b))) {
+        items.push(h("li", { role: "treeitem", class: `ide-nodo es-archivo${rel === active ? " activo" : ""}` },
+          h("div", { class: "ide-nodo-fila", style: `--nivel:${level}` },
+            h("button", { type: "button", class: "ide-nodo-nombre", title: rel, onclick: () => { active = rel; render(); } },
+              h("span", { class: "ide-flecha" }), icon("lista"), h("span", { class: "ide-nodo-texto", text: rel.split("/").pop() })))));
       }
     };
-    recorrer(arbolDeRutas(rutas), "", 0);
-    vaciar(arbol, items.length ? items : h("li", { class: "tenue", texto: "El borrador no tiene archivos." }));
-    vaciar(visor, activa
-      ? [h("div", { class: "fila separada ide-diff-cabeza" }, h("b", { texto: activa }), h("span", { class: "insignia", texto: "solo lectura" })),
-        h("pre", { class: "visor-web-texto", tabindex: "0", texto: datos.archivos[activa] ?? "" })]
-      : h("p", { class: "tenue", texto: "Elige un archivo." }));
+    walk(arbolDeRutas(paths), "", 0);
+    clear(tree, items.length ? items : h("li", { class: "tenue", text: t("fe_viewer.no_files") }));
+    clear(viewer, active
+      ? [h("div", { class: "fila separada ide-diff-cabeza" }, h("b", { text: active }), h("span", { class: "insignia", text: t("fe_viewer.read_only") })),
+        h("pre", { class: "visor-web-texto", tabindex: "0", text: data.archivos[active] ?? "" })]
+      : h("p", { class: "tenue", text: t("fe_viewer.pick") }));
   };
-  pintar();
-  vaciar(cuerpo,
+  render();
+  clear(body,
     h("div", { class: "visor-web-cabeza fila separada" },
-      h("div", {}, h("b", { texto: `Archivos en la web (${rutas.length})` }),
-        h("div", { class: "tenue", texto: `Revisión ${datos.revision}. Todas las carpetas y tipos de archivo; para editarlos, tráelo a este equipo.` })),
-      alTraer ? boton("Traer para editar", alTraer, { clase: "primario pequeno", icono: "descargar" }) : null),
-    h("div", { class: "visor-web-cuerpo" }, h("div", { class: "ide-arbol" }, arbol), visor));
-  return cuerpo;
+      h("div", {}, h("b", { text: t("fe_viewer.web_files", { count: paths.length }) }),
+        h("div", { class: "tenue", text: t("fe_viewer.web_note", { rev: data.revision }) })),
+      alTraer ? button(t("fe_viewer.bring"), alTraer, { class: "primario pequeno", icono: "descargar" }) : null),
+    h("div", { class: "visor-web-cuerpo" }, h("div", { class: "ide-arbol" }, tree), viewer));
+  return body;
 }
