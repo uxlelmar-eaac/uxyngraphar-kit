@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
-"""Genera los archivos de una release de uxyngraphar (los sube el workflow .github/workflows/publicar.yml).
+"""Generate release artifacts for uxyngraphar (uploaded by `.github/workflows/publicar.yml`).
 
-Uso:  python3 spanish/motor/distribucion/publicar.py [--salida dist] [--etiqueta vX.Y.Z]
-Crea en --salida:
-  uxyngraphar-X.Y.Z.zip       el contenido de spanish/ (motor/ y sistemas-de-gobernanza/_base/, sin motor/pruebas/ ni cachés),
-                              dentro de «uxyngraphar-X.Y.Z/», con ARCHIVOS.sha256 (huella de cada archivo). El instalador llega
-                              VACÍO: los sistemas de gobernanza no van en el zip; se buscan y se traen del servidor.
-  instalar-uxyngraphar.py     el instalador de una línea: arranque_descarga.py + arranque.py, con la versión fija y solo ASCII
-  SHA256SUMS                  huellas de los dos anteriores (el instalador las comprueba antes de instalar)
-Con --artefactos, además:
-  sistemas/<id>-<version>.zip el artefacto de cada sistema del catálogo, listo para subir al servidor
-  sistemas/fichas.json        lo que el servidor indexa de cada uno (con su sha256)
-Falla (2) si VERSION no coincide con la etiqueta o algún sistema del catálogo no valida.
+Creates in `--salida`:
+  uxyngraphar-X.Y.Z.zip       `motor/`, `governance-systems/_base/`, `locales/`, and `ARCHIVOS.sha256`.
+  instalar-uxyngraphar.py     standalone ASCII Python 3.6 one-line installer with fixed version.
+  SHA256SUMS                  SHA-256 checksums for the zip and standalone installer.
+With `--artefactos`, also builds `sistemas/<id>-<version>.zip` and `sistemas/fichas.json`.
 """
 
 from __future__ import annotations
@@ -20,194 +14,219 @@ import argparse
 import ast
 import hashlib
 import io
+import json
 import re
 import sys
+import tempfile
 import tokenize
 import zipfile
 from pathlib import Path
 
-MOTOR = Path(__file__).resolve().parents[3]         # motor/
-KIT_ROOT = MOTOR.parent                             # kit root (contains motor/, governance-systems/_base/, locales/)
-SPANISH = KIT_ROOT                                  # legacy alias for tests
-EXCLUIR_DIRS = {"__pycache__", ".decisiones", ".atl", "dist", ".git", ".mypy_cache", ".ruff_cache", "cobertura-html", ".uxyngraphar", ".claude", ".cursor", ".github"}
-EXCLUIR_RUTAS = ("motor/pruebas/", "motor/tests/")
-FECHA_FIJA = (1980, 1, 1, 0, 0, 0)                    # zip reproducible: mismo contenido, misma huella
-ARCHIVOS = "ARCHIVOS.sha256"                          # huellas por archivo: el instalador y «reparar» las comprueban
-BLOQUE_REPO = re.compile(r"^# <solo-repositorio>.*?^# </solo-repositorio>[^\n]*\n", re.M | re.S)
+ENGINE_DIR = Path(__file__).resolve().parents[3]
+KIT_ROOT = ENGINE_DIR.parent
+EXCLUDED_DIRS = {
+    "__pycache__", ".decisiones", ".atl", "dist", ".git", ".mypy_cache", ".ruff_cache",
+    "cobertura-html", ".uxyngraphar", ".claude", ".cursor", ".github",
+}
+EXCLUDED_PATHS = ("motor/pruebas/", "motor/tests/")
+FIXED_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
+MANIFEST_HASHES_FILE = "ARCHIVOS.sha256"
+REPO_ONLY_BLOCK = re.compile(r"^# <solo-repositorio>.*?^# </solo-repositorio>[^\n]*\n", re.M | re.S)
 
 
-class ErrorPublicacion(Exception):
+class PublishError(Exception):
     pass
 
 
-def comprobar_version(etiqueta: str) -> str:
-    version = (MOTOR / "VERSION").read_text(encoding="utf-8").strip()
+def check_version(tag: str) -> str:
+    engine_dir = MOTOR if MOTOR != _ORIG_ENGINE_DIR else ENGINE_DIR
+    version = (engine_dir / "VERSION").read_text(encoding="utf-8").strip()
     if not re.match(r"^\d+\.\d+\.\d+$", version):
-        raise ErrorPublicacion(f"Versión no válida en VERSION: {version}")
-    if etiqueta and etiqueta != f"v{version}":
-        raise ErrorPublicacion(f"La etiqueta {etiqueta} no coincide con VERSION ({version}). Etiqueta v{version} o corrige VERSION.")
-    if f"## {version}\n" not in (MOTOR / "CHANGELOG.md").read_text(encoding="utf-8"):
-        raise ErrorPublicacion(f"CHANGELOG.md no tiene la entrada «## {version}».")
+        raise PublishError(f"Versión no válida en VERSION: {version}")
+    if tag and tag != f"v{version}":
+        raise PublishError(f"La etiqueta {tag} no coincide con VERSION ({version}). Etiqueta v{version} o corrige VERSION.")
+    if f"## {version}\n" not in (engine_dir / "CHANGELOG.md").read_text(encoding="utf-8"):
+        raise PublishError(f"CHANGELOG.md no tiene la entrada «## {version}».")
     return version
 
 
-def comprobar_catalogo() -> None:
-    sys.path.insert(0, str(MOTOR))
+def check_catalog() -> None:
+    engine_dir = MOTOR if MOTOR != _ORIG_ENGINE_DIR else ENGINE_DIR
+    sys.path.insert(0, str(engine_dir))
     import path_motor  # noqa: F401
-    import catalogo
-    malos = {m["id"]: m["errores"] for m in catalogo.listar() if m["errores"]}
-    if malos:
-        raise ErrorPublicacion(f"Sistemas del catálogo que no validan: {malos}")
+    import catalog
+    invalid = {m["id"]: m["errores"] for m in catalog.list_systems() if m["errores"]}
+    if invalid:
+        raise PublishError(f"Sistemas del catálogo que no validan: {invalid}")
 
 
-def _sistema_del_catalogo(rel: str) -> bool:
-    """governance-systems/<id>/… or sistemas-de-gobernanza/<id>/…: system sources published to server, not installer."""
-    partes = rel.split("/")
-    return len(partes) > 2 and partes[0] in ("sistemas-de-gobernanza", "governance-systems") and partes[1] != "_base"
+def _is_catalog_system(rel_path: str) -> bool:
+    """Return True for `governance-systems/<id>/...` (excluding `_base`), which ship separately."""
+    parts = rel_path.split("/")
+    return len(parts) > 2 and parts[0] in ("sistemas-de-gobernanza", "governance-systems") and parts[1] != "_base"
 
 
-def _es_publicable(rel: str) -> bool:
-    top = rel.split("/", 1)[0]
+def _is_publishable(rel_path: str) -> bool:
+    top = rel_path.split("/", 1)[0]
     if top not in ("motor", "governance-systems", "sistemas-de-gobernanza", "locales"):
         return False
-    if any(rel.startswith(p) for p in EXCLUIR_RUTAS):
+    if any(rel_path.startswith(prefix) for prefix in EXCLUDED_PATHS):
         return False
-    return not _sistema_del_catalogo(rel)
+    return not _is_catalog_system(rel_path)
 
 
-def archivos_publicables() -> list[Path]:
-    return sorted(p for p in KIT_ROOT.rglob("*") if p.is_file() and not (set(p.relative_to(KIT_ROOT).parts) & EXCLUIR_DIRS)
-                  and p.suffix != ".pyc" and _es_publicable(p.relative_to(KIT_ROOT).as_posix()))
+def publishable_files() -> list[Path]:
+    kit_root = SPANISH if SPANISH != _ORIG_KIT_ROOT else KIT_ROOT
+    return sorted(
+        path for path in kit_root.rglob("*")
+        if path.is_file()
+        and not (set(path.relative_to(kit_root).parts) & EXCLUDED_DIRS)
+        and path.suffix != ".pyc"
+        and _is_publishable(path.relative_to(kit_root).as_posix())
+    )
 
 
-def construir_zip(version: str, destino: Path) -> Path:
-    raiz = f"uxyngraphar-{version}/"
-    salida = destino / f"uxyngraphar-{version}.zip"
-    huellas = []
-    with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        for p in archivos_publicables():
-            rel = p.relative_to(SPANISH).as_posix()
-            datos = p.read_bytes()
-            huellas.append(f"{hashlib.sha256(datos).hexdigest()}  {rel}\n")
-            info = zipfile.ZipInfo(raiz + rel, FECHA_FIJA)
-            info.external_attr = (0o755 if p.suffix == ".py" else 0o644) << 16
+def build_zip(version: str, destination: Path) -> Path:
+    kit_root = SPANISH if SPANISH != _ORIG_KIT_ROOT else KIT_ROOT
+    root_prefix = f"uxyngraphar-{version}/"
+    output = destination / f"uxyngraphar-{version}.zip"
+    digests = []
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for path in publishable_files():
+            rel_path = path.relative_to(kit_root).as_posix()
+            data = path.read_bytes()
+            digests.append(f"{hashlib.sha256(data).hexdigest()}  {rel_path}\n")
+            info = zipfile.ZipInfo(root_prefix + rel_path, FIXED_TIMESTAMP)
+            info.external_attr = (0o755 if path.suffix == ".py" else 0o644) << 16
             info.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(info, datos)
-        info = zipfile.ZipInfo(raiz + ARCHIVOS, FECHA_FIJA)
+            archive.writestr(info, data)
+        info = zipfile.ZipInfo(root_prefix + MANIFEST_HASHES_FILE, FIXED_TIMESTAMP)
         info.external_attr = 0o644 << 16
         info.compress_type = zipfile.ZIP_DEFLATED
-        z.writestr(info, "".join(huellas).encode("utf-8"))
-    return salida
+        archive.writestr(info, "".join(digests).encode("utf-8"))
+    return output
 
 
-def a_ascii(codigo: str) -> str:
-    """Escribe los caracteres no ASCII como \\uXXXX. Solo vale dentro de cadenas normales y comentarios."""
-    for tok in tokenize.generate_tokens(io.StringIO(codigo).readline):
+def to_ascii(code: str) -> str:
+    """Escape non-ASCII characters as `\\uXXXX` inside normal strings and comments only."""
+    for tok in tokenize.generate_tokens(io.StringIO(code).readline):
         if tok.string.isascii():
             continue
-        nombre = tokenize.tok_name[tok.type]
-        if nombre not in ("STRING", "COMMENT", "FSTRING_MIDDLE"):
-            raise ErrorPublicacion(f"línea {tok.start[0]}: carácter no ASCII fuera de una cadena o comentario")
-        prefijo = re.match(r"[rRbBuUfF]*", tok.string)
-        if nombre == "STRING" and prefijo is not None and "r" in prefijo.group(0).lower():
-            raise ErrorPublicacion(f"línea {tok.start[0]}: cadena r\"...\" con acentos (no se puede escapar)")
-    return "".join(c if ord(c) < 128 else (f"\\u{ord(c):04x}" if ord(c) <= 0xFFFF else f"\\U{ord(c):08x}") for c in codigo)
+        tok_name = tokenize.tok_name[tok.type]
+        if tok_name not in ("STRING", "COMMENT", "FSTRING_MIDDLE"):
+            raise PublishError(f"línea {tok.start[0]}: carácter no ASCII fuera de una cadena o comentario")
+        prefix = re.match(r"[rRbBuUfF]*", tok.string)
+        if tok_name == "STRING" and prefix is not None and "r" in prefix.group(0).lower():
+            raise PublishError(f"línea {tok.start[0]}: cadena r\"...\" con acentos (no se puede escapar)")
+    return "".join(ch if ord(ch) < 128 else (f"\\u{ord(ch):04x}" if ord(ch) <= 0xFFFF else f"\\U{ord(ch):08x}") for ch in code)
 
 
-def _concatenar_instalador(distribucion: Path, nombres: list[str]) -> str:
-    partes = []
-    for nombre in nombres:
-        ruta = distribucion / nombre
-        if not ruta.is_file():
-            raise ErrorPublicacion(f"Falta {nombre} en motor/distribucion/")
-        partes.append(BLOQUE_REPO.sub("", ruta.read_text(encoding="utf-8")))
-    return "\n\n".join(partes)
+def _concat_installer(dist_dir: Path, names: list[str]) -> str:
+    parts = []
+    for name in names:
+        path = dist_dir / name
+        if not path.is_file():
+            raise PublishError(f"Falta {name} en motor/distribucion/")
+        parts.append(REPO_ONLY_BLOCK.sub("", path.read_text(encoding="utf-8")))
+    return "\n\n".join(parts)
 
 
-def construir_instalador(version: str, destino: Path) -> Path:
-    dist = MOTOR / "distribucion"
-    parte1 = _concatenar_instalador(dist, ["arranque_descarga.py", "arranque_descarga_red.py", "arranque_descarga_versiones.py"])
-    accesos = (dist / "accesos.py").read_text(encoding="utf-8")
-    parte2 = _concatenar_instalador(dist, ["arranque_path.py", "arranque_activar.py", "arranque.py"])
-    if parte1.count('VERSION = "__VERSION__"') != 1:
-        raise ErrorPublicacion('arranque_descarga.py debe contener exactamente una vez: VERSION = "__VERSION__"')
-    if len(BLOQUE_REPO.findall((dist / "accesos.py").read_text(encoding="utf-8"))) != 1:
-        raise ErrorPublicacion("accesos.py debe tener exactamente un bloque <solo-repositorio>")
-    if len(BLOQUE_REPO.findall((dist / "arranque.py").read_text(encoding="utf-8"))) != 1:
-        raise ErrorPublicacion("arranque.py debe tener exactamente un bloque <solo-repositorio>")
-    codigo = (parte1.replace('VERSION = "__VERSION__"', f'VERSION = "{version}"') + "\n\n" + BLOQUE_REPO.sub("", accesos) + "\n\n"
-              + parte2)
-    import json
+def build_installer(version: str, destination: Path) -> Path:
+    engine_dir = MOTOR if MOTOR != _ORIG_ENGINE_DIR else ENGINE_DIR
+    kit_root = SPANISH if SPANISH != _ORIG_KIT_ROOT else KIT_ROOT
+    dist_dir = engine_dir / "distribucion"
+    part1 = _concat_installer(dist_dir, ["arranque_descarga.py", "arranque_descarga_red.py", "arranque_descarga_versiones.py"])
+    shortcuts_src = (dist_dir / "accesos.py").read_text(encoding="utf-8")
+    part2 = _concat_installer(dist_dir, ["arranque_path.py", "arranque_activar.py", "arranque.py"])
+    if part1.count('VERSION = "__VERSION__"') != 1:
+        raise PublishError('arranque_descarga.py debe contener exactamente una vez: VERSION = "__VERSION__"')
+    if len(REPO_ONLY_BLOCK.findall(shortcuts_src)) != 1:
+        raise PublishError("accesos.py debe tener exactamente un bloque <solo-repositorio>")
+    if len(REPO_ONLY_BLOCK.findall((dist_dir / "arranque.py").read_text(encoding="utf-8"))) != 1:
+        raise PublishError("arranque.py debe tener exactamente un bloque <solo-repositorio>")
+    code = part1.replace('VERSION = "__VERSION__"', f'VERSION = "{version}"') + "\n\n" + REPO_ONLY_BLOCK.sub("", shortcuts_src) + "\n\n" + part2
     inst_strings = {}
-    for lc in ("es", "en"):
-        lp = KIT_ROOT / "locales" / lc / "installer.json"
-        if lp.is_file():
-            inst_strings[lc] = json.loads(lp.read_text(encoding="utf-8"))
-    if inst_strings and "INSTALLER_STRINGS = {}  # __INSTALLER_STRINGS__" in codigo:
-        codigo = codigo.replace(
+    for lang_code in ("es", "en"):
+        locale_path = kit_root / "locales" / lang_code / "installer.json"
+        if locale_path.is_file():
+            inst_strings[lang_code] = json.loads(locale_path.read_text(encoding="utf-8"))
+    if inst_strings and "INSTALLER_STRINGS = {}  # __INSTALLER_STRINGS__" in code:
+        code = code.replace(
             "INSTALLER_STRINGS = {}  # __INSTALLER_STRINGS__",
             "INSTALLER_STRINGS = " + json.dumps(inst_strings, ensure_ascii=True, sort_keys=True),
             1,
         )
-    codigo = a_ascii(codigo)
-    ast.parse(codigo, feature_version=(3, 6))   # que un Python viejo pueda leerlo y avisar con claridad
-    if not codigo.rstrip().endswith("sys.exit(main())"):
-        raise ErrorPublicacion("el instalador debe terminar llamando a main() en su última línea")
-    salida = destino / "instalar-uxyngraphar.py"
-    salida.write_bytes(codigo.encode("ascii"))
-    return salida
+    code = to_ascii(code)
+    ast.parse(code, feature_version=(3, 6))
+    if not code.rstrip().endswith("sys.exit(main())"):
+        raise PublishError("el instalador debe terminar llamando a main() en su última línea")
+    output = destination / "instalar-uxyngraphar.py"
+    output.write_bytes(code.encode("ascii"))
+    return output
 
 
-def sha256(ruta: Path) -> str:
-    return hashlib.sha256(ruta.read_bytes()).hexdigest()
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def construir_artefactos(destino: Path) -> list[Path]:
-    """Artefacto zip de cada sistema del catálogo (para subirlos con «uxyngraphar publicar» o desde el panel ROOT)."""
-    sys.path.insert(0, str(MOTOR))
+def build_artifacts(destination: Path) -> list[Path]:
+    """Build per-system artifact zips and `sistemas/fichas.json` for catalog publishing."""
+    engine_dir = MOTOR if MOTOR != _ORIG_ENGINE_DIR else ENGINE_DIR
+    sys.path.insert(0, str(engine_dir))
     import path_motor  # noqa: F401
-    import json
-
-    import artefacto
-    import catalogo
-    salida = destino / "sistemas"
-    salida.mkdir(parents=True, exist_ok=True)
-    zips, fichas = [], []
-    for m in catalogo.listar():
-        z = artefacto.empaquetar(m["id"], salida)
-        pid, _ = artefacto.leer(z)
-        import tempfile
+    import artifact
+    import catalog
+    out_dir = destination / "sistemas"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    zips, entries = [], []
+    for manifest in catalog.list_systems():
+        archive = artifact.pack_system(manifest["id"], out_dir)
+        artifact.read_artifact(archive)
         with tempfile.TemporaryDirectory() as tmp:
-            fichas.append(artefacto.ficha(artefacto.desempaquetar(z, Path(tmp)), artefacto.sha256_de(z), z.stat().st_size))
-        zips.append(z)
-    indice = salida / "fichas.json"
-    indice.write_text(json.dumps({"formato": 1, "sistemas": fichas}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return zips + [indice]
+            entries.append(artifact.index_entry(artifact.unpack_artifact(archive, Path(tmp)), artifact.sha256_of(archive), archive.stat().st_size))
+        zips.append(archive)
+    index_path = out_dir / "fichas.json"
+    index_path.write_text(json.dumps({"formato": 1, "sistemas": entries}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return zips + [index_path]
 
 
-def publicar(destino: Path, etiqueta: str = "", artefactos: bool = False) -> list[Path]:
-    version = comprobar_version(etiqueta)
-    comprobar_catalogo()
-    destino.mkdir(parents=True, exist_ok=True)
-    archivos = [construir_zip(version, destino), construir_instalador(version, destino)]
-    sumas = destino / "SHA256SUMS"
-    sumas.write_text("".join(f"{sha256(a)}  {a.name}\n" for a in archivos), encoding="ascii", newline="\n")
-    return archivos + [sumas] + (construir_artefactos(destino) if artefactos else [])
+def publish_release(destination: Path, tag: str = "", artifacts: bool = False) -> list[Path]:
+    version = check_version(tag)
+    check_catalog()
+    destination.mkdir(parents=True, exist_ok=True)
+    files = [build_zip(version, destination), build_installer(version, destination)]
+    sums_path = destination / "SHA256SUMS"
+    sums_path.write_text("".join(f"{sha256(item)}  {item.name}\n" for item in files), encoding="ascii", newline="\n")
+    return files + [sums_path] + (build_artifacts(destination) if artifacts else [])
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--salida", default="dist")
-    ap.add_argument("--etiqueta", default="", help="etiqueta de git (vX.Y.Z); debe coincidir con VERSION")
-    ap.add_argument("--artefactos", action="store_true", help="también el zip de cada sistema en <salida>/sistemas/")
-    a = ap.parse_args(argv)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--salida", default="dist")
+    parser.add_argument("--etiqueta", default="", help="etiqueta de git (vX.Y.Z); debe coincidir con VERSION")
+    parser.add_argument("--artefactos", action="store_true", help="también el zip de cada sistema en <salida>/sistemas/")
+    args = parser.parse_args(argv)
     try:
-        for f in publicar(Path(a.salida).resolve(), a.etiqueta, a.artefactos):
-            print(f"{f}  ({f.stat().st_size} bytes)")
-    except ErrorPublicacion as exc:
+        for file_path in publish_release(Path(args.salida).resolve(), args.etiqueta, args.artefactos):
+            print(f"{file_path}  ({file_path.stat().st_size} bytes)")
+    except PublishError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     return 0
+
+
+# 1.x compatibility aliases
+MOTOR, _ORIG_ENGINE_DIR = ENGINE_DIR, ENGINE_DIR
+SPANISH, _ORIG_KIT_ROOT = KIT_ROOT, KIT_ROOT
+EXCLUIR_DIRS, EXCLUIR_RUTAS, FECHA_FIJA = EXCLUDED_DIRS, EXCLUDED_PATHS, FIXED_TIMESTAMP
+ARCHIVOS, BLOQUE_REPO = MANIFEST_HASHES_FILE, REPO_ONLY_BLOCK
+ErrorPublicacion = PublishError
+comprobar_version, comprobar_catalogo, archivos_publicables = check_version, check_catalog, publishable_files
+construir_zip, a_ascii, construir_instalador, construir_artefactos = build_zip, to_ascii, build_installer, build_artifacts
+
+
+def publicar(destino: Path, etiqueta: str = "", artefactos: bool = False) -> list[Path]:
+    return publish_release(destino, tag=etiqueta, artifacts=artefactos)
 
 
 if __name__ == "__main__":

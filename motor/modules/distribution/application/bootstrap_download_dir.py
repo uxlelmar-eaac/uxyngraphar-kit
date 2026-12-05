@@ -1,197 +1,172 @@
 #!/usr/bin/env python3
-# Instalador de una linea de uxyngraphar (solo biblioteca estandar, cualquier sistema).
+# One-line installer of uxyngraphar (stdlib only, Python 3.6 compatible).
 #   Linux/macOS:  curl -fsSL https://github.com/uxlelmar-eaac/uxyngraphar-kit/releases/latest/download/instalar-uxyngraphar.py | python3 -
 #   Windows:      irm https://github.com/uxlelmar-eaac/uxyngraphar-kit/releases/latest/download/instalar-uxyngraphar.py | py -
-#   Opciones (detras de "python3 -"):  --version X.Y.Z   --sin-path   --consola   --accesos menu,escritorio,barra   --sin-accesos
-#                                      --sin-firma (no comprobar la procedencia con gh)   --help
-# El archivo publicado es este (descarga y verificacion) + accesos.py (accesos directos) + arranque.py (lanzador, PATH y main), unidos por
-# motor/distribucion/publicar.py. Reglas de ambos (las comprueban las pruebas de motor/pruebas/test_instalador.py):
-#   - Todo el codigo vive en funciones y solo se ejecuta en la ultima linea: si la descarga se corta, no hace nada.
-#   - El archivo publicado solo lleva ASCII (publicar.py escribe los acentos como \uXXXX): PowerShell 5.1
-#     estropea los acentos al pasar texto por tuberia. Aqui no se usan cadenas r"..." con acentos.
-#   - Sintaxis valida en Python 3.6, para poder avisar con claridad si el Python es demasiado viejo.
+"""Bootstrap home directory helpers: author catalog rescue, version pruning, and home data backups."""
 
-import hashlib
 import json
 import os
-import re
 import shutil
-import subprocess
-import sys
-import tempfile
 import time
-import urllib.error
-import urllib.request
-import zipfile
 
-REPO = "uxlelmar-eaac/uxyngraphar-kit"
-VERSION = "__VERSION__"   # publicar.py la fija al publicar; en el repositorio queda sin fijar
-PYTHON_MINIMO = (3, 10)
-MARCA = "uxyngraphar-lanzador"
-BLOQUE_INI = "# >>> uxyngraphar >>>"
-BLOQUE_FIN = "# <<< uxyngraphar <<<"
-VERSIONES_GUARDADAS = 3
-TAMANO_MAXIMO = 200 * 1024 * 1024
-ES_WINDOWS = os.name == "nt"
-VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
-LINEA = "uxyngraphar"        # marca de las versiones de esta línea; las del legado (1.0.0-1.2.4 antiguas) no la llevan
-FORMATO_MARCA = 1
-ARCHIVOS = "ARCHIVOS.sha256"  # huellas de cada archivo de la versión (dentro del zip)
-CASA_DATOS = ("proyectos.json", "instalacion.json", "casa.json", "flujos")   # lo que se respalda antes de cambiar de versión
-CATALOGO_AUTOR = "catalogo"   # sistemas que escribe la persona (crear, generar, Taller): en la casa, nunca dentro de versiones/
-RESPALDOS_CASA = 5
-PRIMERA_ATESTADA = (1, 3, 0)  # desde esta versión, cada release lleva atestación de procedencia (actions/attest-build-provenance)
-OPCIONES = {"sin_firma": False}   # --sin-firma: no comprobar la procedencia (solo la huella SHA256)
 
-def carpeta_catalogo_autor(home, por_defecto=None):
-    """Carpeta del catálogo de quien escribe sistemas: UXYNGRAPHAR_CATALOGO, «catalogo_local» de casa.json o, si no,
-    `por_defecto` (<home>/catalogo/). Vive fuera de versiones/: reparar, actualizar, cambiar de versión o podar no la tocan."""
-    elegida = os.environ.get("UXYNGRAPHAR_CATALOGO", "")
-    if not elegida:
+def author_catalog_dir(home, default=None):
+    """Return the local author catalog directory (outside `versiones/` so upgrades never touch it)."""
+    chosen = os.environ.get("UXYNGRAPHAR_CATALOGO", "") or os.environ.get("UXYNGRAPHAR_CATALOG", "")
+    if not chosen:
         try:
-            with open(os.path.join(home, "casa.json"), encoding="utf-8") as f:
-                datos = json.load(f)
+            with open(os.path.join(home, "casa.json"), encoding="utf-8") as stream:
+                data = json.load(stream)
         except (OSError, ValueError):
-            datos = {}
-        valor = datos.get("catalogo_local") if isinstance(datos, dict) else None
-        elegida = valor if isinstance(valor, str) else ""
-    if elegida:
-        return os.path.abspath(os.path.expanduser(elegida))
-    return por_defecto or os.path.join(home, CATALOGO_AUTOR)
+            data = {}
+        value = data.get("catalogo_local") if isinstance(data, dict) else None
+        chosen = value if isinstance(value, str) else ""
+    if chosen:
+        return os.path.abspath(os.path.expanduser(chosen))
+    return default or os.path.join(home, CATALOGO_AUTOR)
 
 
-def sistemas_de_autor_en_versiones(home):
-    """[(versión, id, ruta)] de los sistemas escritos por la persona dentro de versiones/*/sistemas-de-gobernanza/ (donde
-    los guardaban «crear» y el Taller hasta la 1.5.15). No cuenta lo que trae la propia versión: _base y lo que figure en
-    su ARCHIVOS.sha256."""
-    raiz = os.path.join(home, "versiones")
-    salida = []  # type: list
-    for version in sorted(os.listdir(raiz)) if os.path.isdir(raiz) else []:
-        cat = os.path.join(raiz, version, "sistemas-de-gobernanza")
-        if not os.path.isdir(cat):
+def author_systems_in_versions(home):
+    """Return `[(version, id, path)]` for user-authored systems found inside `versiones/*/sistemas-de-gobernanza/`."""
+    root = os.path.join(home, "versiones")
+    found = []  # type: list
+    for version in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        cat_dir = os.path.join(root, version, "sistemas-de-gobernanza")
+        if not os.path.isdir(cat_dir):
             continue
-        lista = os.path.join(raiz, version, ARCHIVOS)
+        hashes_path = os.path.join(root, version, ARCHIVOS)
         try:
-            propios = leer_huellas(lista) if os.path.isfile(lista) else {}
+            bundled = leer_huellas(hashes_path) if os.path.isfile(hashes_path) else {}
         except (OSError, ValueError):
-            propios = {}
-        for pid in sorted(os.listdir(cat)):
-            ruta = os.path.join(cat, pid)
-            manifiesto = (os.path.join(ruta, "sistema.uxyn.json") if os.path.isfile(os.path.join(ruta, "sistema.uxyn.json"))
-                          else os.path.join(ruta, "sistema.json") if os.path.isfile(os.path.join(ruta, "sistema.json")) else "")
-            if pid.startswith(("_", ".", "!")) or not manifiesto:
+            bundled = {}
+        for system_id in sorted(os.listdir(cat_dir)):
+            sys_path = os.path.join(cat_dir, system_id)
+            manifest = (
+                os.path.join(sys_path, "sistema.uxyn.json") if os.path.isfile(os.path.join(sys_path, "sistema.uxyn.json"))
+                else os.path.join(sys_path, "sistema.json") if os.path.isfile(os.path.join(sys_path, "sistema.json")) else ""
+            )
+            if system_id.startswith(("_", ".", "!")) or not manifest:
                 continue
-            if "sistemas-de-gobernanza/{}/sistema.uxyn.json".format(pid) in propios:
+            if "sistemas-de-gobernanza/{}/sistema.uxyn.json".format(system_id) in bundled:
                 continue
-            salida.append((version, pid, ruta))
-    return salida
+            found.append((version, system_id, sys_path))
+    return found
 
 
-def _version_sistema(ruta):
-    for nombre in ("sistema.uxyn.json", "sistema.json"):
+def _system_version(path):
+    for filename in ("sistema.uxyn.json", "sistema.json"):
         try:
-            with open(os.path.join(ruta, nombre), encoding="utf-8") as f:
-                return tuple(int(x) for x in str(json.load(f).get("version", "")).split("."))
+            with open(os.path.join(path, filename), encoding="utf-8") as stream:
+                return tuple(int(part) for part in str(json.load(stream).get("version", "")).split("."))
         except (OSError, ValueError, AttributeError):
             continue
     return ()
 
 
-def _ruta_libre(ruta):
-    destino, n = ruta, 1
-    while os.path.exists(destino):
-        n += 1
-        destino = "{}-{}".format(ruta, n)
-    return destino
+def _free_path(path):
+    target, counter = path, 1
+    while os.path.exists(target):
+        counter += 1
+        target = "{}-{}".format(path, counter)
+    return target
 
 
-def rescatar_catalogo(home):
-    """Pone a salvo, en el catálogo del autor (carpeta_catalogo_autor), los sistemas escritos dentro de versiones/ antes
-    de que reparar, actualizar o podar borren esa carpeta. Si el id ya está en el catálogo, se queda la versión más alta
-    y la otra va a respaldos/catalogo/: nunca se pierde ninguna. Devuelve (hechos, fallos): textos para la persona."""
-    hechos = []  # type: list
-    fallos = []  # type: list
-    encontrados = sistemas_de_autor_en_versiones(home)
-    if not encontrados:
-        return hechos, fallos
-    destino_raiz = carpeta_catalogo_autor(home)
-    apartados = os.path.join(home, "respaldos", "catalogo")
-    for version, pid, ruta in encontrados:
-        destino = os.path.join(destino_raiz, pid)
+def rescue_catalog(home):
+    """Move legacy author systems out of `versiones/` into `author_catalog_dir(home)` without data loss."""
+    rescued = []  # type: list
+    failures = []  # type: list
+    found = author_systems_in_versions(home)
+    if not found:
+        return rescued, failures
+    dest_root = author_catalog_dir(home)
+    parked_root = os.path.join(home, "respaldos", "catalogo")
+    for version, system_id, src_path in found:
+        destination = os.path.join(dest_root, system_id)
         try:
-            os.makedirs(destino_raiz, exist_ok=True)
-            if not os.path.exists(destino):
-                shutil.move(ruta, destino)
-                hechos.append("{}: rescatado de versiones/{} a {}".format(pid, version, destino))
+            os.makedirs(dest_root, exist_ok=True)
+            if not os.path.exists(destination):
+                shutil.move(src_path, destination)
+                rescued.append("{}: rescatado de versiones/{} a {}".format(system_id, version, destination))
                 continue
-            os.makedirs(apartados, exist_ok=True)
-            if _version_sistema(ruta) > _version_sistema(destino):
-                otro = _ruta_libre(os.path.join(apartados, pid))
-                shutil.move(destino, otro)
-                shutil.move(ruta, destino)
-                hechos.append("{}: la copia de versiones/{} era más nueva; queda en {} (la anterior, en {})".format(pid, version, destino, otro))
+            os.makedirs(parked_root, exist_ok=True)
+            if _system_version(src_path) > _system_version(destination):
+                other = _free_path(os.path.join(parked_root, system_id))
+                shutil.move(destination, other)
+                shutil.move(src_path, destination)
+                rescued.append("{}: la copia de versiones/{} era más nueva; queda en {} (la anterior, en {})".format(system_id, version, destination, other))
             else:
-                otro = _ruta_libre(os.path.join(apartados, "{}-{}".format(pid, version)))
-                shutil.move(ruta, otro)
-                hechos.append("{}: ya estaba en {}; la copia de versiones/{} queda en {}".format(pid, destino, version, otro))
+                other = _free_path(os.path.join(parked_root, "{}-{}".format(system_id, version)))
+                shutil.move(src_path, other)
+                rescued.append("{}: ya estaba en {}; la copia de versiones/{} queda en {}".format(system_id, destination, version, other))
         except OSError as exc:
-            fallos.append("{}: no pude ponerlo a salvo desde versiones/{} ({})".format(pid, version, exc))
-    for h in hechos:
-        decir("  Tu sistema " + h + ".", "paso")
-    return hechos, fallos
+            failures.append("{}: no pude ponerlo a salvo desde versiones/{} ({})".format(system_id, version, exc))
+    for item in rescued:
+        decir("  Tu sistema " + item + ".", "paso")
+    return rescued, failures
 
 
-def podar_versiones(home, protegidas):
-    """Deja como mucho VERSIONES_GUARDADAS versiones; nunca borra las protegidas (activa, anterior, última buena) ni
-    una versión que aún guarde sistemas escritos por la persona (si no se pudieron poner a salvo)."""
-    rescatar_catalogo(home)
-    protegidas = set(v for v in protegidas if v)
-    protegidas |= set(v for v, _, _ in sistemas_de_autor_en_versiones(home))
-    candidatas = [v for v in versiones_guardadas(home) if v not in protegidas]
-    sobran = max(0, len(candidatas) + len(protegidas) - VERSIONES_GUARDADAS)
-    for v in candidatas[:sobran]:
-        shutil.rmtree(os.path.join(home, "versiones", v), ignore_errors=True)
+def prune_versions(home, protected):
+    """Keep at most `VERSIONES_GUARDADAS` versions while never deleting protected or unrescued ones."""
+    rescue_catalog(home)
+    protected_set = set(ver for ver in protected if ver)
+    protected_set |= set(ver for ver, _, _ in author_systems_in_versions(home))
+    candidates = [ver for ver in versiones_guardadas(home) if ver not in protected_set]
+    excess = max(0, len(candidates) + len(protected_set) - VERSIONES_GUARDADAS)
+    for ver in candidates[:excess]:
+        shutil.rmtree(os.path.join(home, "versiones", ver), ignore_errors=True)
 
 
-def respaldar_casa(home):
-    """Copia los datos de la casa (proyectos, registro, flujos guardados) a respaldos/casa-<fecha>/. Devuelve la carpeta."""
-    destino = os.path.join(home, "respaldos", "casa-" + time.strftime("%Y%m%d-%H%M%S"))
-    n = 1
-    while os.path.exists(destino):
-        n += 1
-        destino = destino.rsplit("~", 1)[0] + "~{}".format(n)
-    os.makedirs(destino)
-    for nombre in CASA_DATOS:
-        origen = os.path.join(home, nombre)
-        if os.path.isdir(origen):
-            shutil.copytree(origen, os.path.join(destino, nombre))
-        elif os.path.isfile(origen):
-            shutil.copy2(origen, os.path.join(destino, nombre))
-    escribir_atomico(os.path.join(destino, ".completo"), "\n")
-    raiz = os.path.dirname(destino)
-    viejos = sorted(d for d in os.listdir(raiz) if d.startswith("casa-"))
-    for d in viejos[:max(0, len(viejos) - RESPALDOS_CASA)]:
-        shutil.rmtree(os.path.join(raiz, d), ignore_errors=True)
-    return destino
+def backup_home(home):
+    """Copy `CASA_DATOS` files into `respaldos/casa-<timestamp>/` and prune old backups."""
+    destination = os.path.join(home, "respaldos", "casa-" + time.strftime("%Y%m%d-%H%M%S"))
+    counter = 1
+    while os.path.exists(destination):
+        counter += 1
+        destination = destination.rsplit("~", 1)[0] + "~{}".format(counter)
+    os.makedirs(destination)
+    for name in CASA_DATOS:
+        source = os.path.join(home, name)
+        if os.path.isdir(source):
+            shutil.copytree(source, os.path.join(destination, name))
+        elif os.path.isfile(source):
+            shutil.copy2(source, os.path.join(destination, name))
+    escribir_atomico(os.path.join(destination, ".completo"), "\n")
+    backups_root = os.path.dirname(destination)
+    old_dirs = sorted(d for d in os.listdir(backups_root) if d.startswith("casa-"))
+    for old_dir in old_dirs[:max(0, len(old_dirs) - RESPALDOS_CASA)]:
+        shutil.rmtree(os.path.join(backups_root, old_dir), ignore_errors=True)
+    return destination
 
 
-def restaurar_casa(home, respaldo):
-    """Devuelve la casa al estado del respaldo (solo los datos de CASA_DATOS)."""
-    if not respaldo or not os.path.isfile(os.path.join(respaldo, ".completo")):
+def restore_home(home, backup_dir):
+    """Restore `CASA_DATOS` files from a completed home backup directory."""
+    if not backup_dir or not os.path.isfile(os.path.join(backup_dir, ".completo")):
         return False
-    for nombre in CASA_DATOS:
-        actual = os.path.join(home, nombre)
-        guardado = os.path.join(respaldo, nombre)
-        if os.path.isdir(actual):
-            shutil.rmtree(actual, ignore_errors=True)
-        elif os.path.isfile(actual):
-            os.remove(actual)
-        if os.path.isdir(guardado):
-            shutil.copytree(guardado, actual)
-        elif os.path.isfile(guardado):
-            shutil.copy2(guardado, actual)
+    for name in CASA_DATOS:
+        current = os.path.join(home, name)
+        saved = os.path.join(backup_dir, name)
+        if os.path.isdir(current):
+            shutil.rmtree(current, ignore_errors=True)
+        elif os.path.isfile(current):
+            os.remove(current)
+        if os.path.isdir(saved):
+            shutil.copytree(saved, current)
+        elif os.path.isfile(saved):
+            shutil.copy2(saved, current)
     return True
 
-from .bootstrap_download import decir  # noqa: E402
-from .bootstrap_download_read import escribir_atomico, leer_huellas, versiones_guardadas  # noqa: E402
 
+# 1.x compatibility aliases
+carpeta_catalogo_autor, sistemas_de_autor_en_versiones = author_catalog_dir, author_systems_in_versions
+_version_sistema, _ruta_libre = _system_version, _free_path
+rescatar_catalogo, podar_versiones, respaldar_casa, restaurar_casa = rescue_catalog, prune_versions, backup_home, restore_home
+
+from .bootstrap_download import (  # noqa: E402, F401
+    ARCHIVOS,
+    CASA_DATOS,
+    CATALOGO_AUTOR,
+    RESPALDOS_CASA,
+    VERSIONES_GUARDADAS,
+    decir,
+)
+from .bootstrap_download_read import escribir_atomico, leer_huellas, versiones_guardadas  # noqa: E402, F401
