@@ -1,13 +1,4 @@
-"""Servidor del panel de uxyngraphar: sirve `web/` y la API de `rutas_panel.py`.
-
-Solo escucha en 127.0.0.1. La URL que se abre lleva un código de un solo uso (caduca a los CODIGO_SEGUNDOS) que la página
-canjea por una cookie HttpOnly y SameSite=Strict; el token de `panel.json` queda solo para la CLI (cabecera X-Uxyn-Token).
-Rechaza un Host que no sea 127.0.0.1 o localhost (DNS rebinding) y un Origin ajeno en los POST, y envía CSP en todas las
-respuestas. Hay un solo panel por equipo
-(`panel.json` en la carpeta de uxyngraphar): si ya hay uno abierto, se reabre en el navegador. Se cierra solo cuando
-ninguna pestaña lo usa durante INACTIVIDAD segundos, y libera el puerto.
-"""
-
+"""Panel HTTP server lifecycle: startup, background launch, reopen, and shutdown."""
 from __future__ import annotations
 
 import json
@@ -21,125 +12,129 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
-from http.cookies import CookieError, SimpleCookie
-from urllib.parse import parse_qs, unquote, urlparse
 
-import auditoria
-import casa
-import procesos
-import rutas_panel
+import auditoria as audit
+import casa as home_mod
+import procesos as procs
+import rutas_panel as panel_routes
 
-WEB = Path(__file__).resolve().parents[3] / "web"
-ESTADO = "panel.json"
-INACTIVIDAD = 120
-MAX_CUERPO = 1024 * 1024
-MAX_CUERPO_IMPORTAR = 28 * 1024 * 1024   # un zip de hasta 20 MB en base64
-CODIGO_SEGUNDOS = 60
-COOKIE = "uxyn_sesion"
-CABECERAS_SEGURIDAD = {
-    "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-    "Referrer-Policy": "no-referrer",
-    "X-Frame-Options": "DENY",
-    "X-Content-Type-Options": "nosniff",
-    "Cache-Control": "no-store",
-}
-REGISTRO_ERRORES = "registros/panel.log"
-MAX_REGISTRO = 512 * 1024
-TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-         ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json; charset=utf-8", ".ico": "image/x-icon",
-         ".woff2": "font/woff2"}
+STATE_FILE = "panel.json"
+IDLE_TIMEOUT = 120
+CODE_TTL = 60
 
-class Servidor(ThreadingHTTPServer):
+
+class PanelServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, puerto: int, token: str, bienvenida: bool = False, inactividad: int | None = INACTIVIDAD,
-                 sesion_web: str | None = None):
+    def __init__(
+        self,
+        port: int,
+        token: str,
+        welcome: bool = False,
+        idle_timeout: int | None = IDLE_TIMEOUT,
+        web_session: str | None = None,
+    ):
         ref: dict = {}
-        super().__init__(("127.0.0.1", puerto), manejador(ref))
+        super().__init__(("127.0.0.1", port), make_handler(ref))
         ref["servidor"] = self
-        self.token, self.bienvenida, self.inactividad = token, bienvenida, inactividad
-        self.sesion_web = sesion_web or secrets.token_urlsafe(32)   # valor de la cookie de las pestañas
+        self.token, self.bienvenida, self.inactividad = token, welcome, idle_timeout
+        self.sesion_web = web_session or secrets.token_urlsafe(32)
         self.codigos: dict[str, float] = {}
-        self._candado_codigos = threading.Lock()
+        self._codes_lock = threading.Lock()
         self.latido = time.time()
         self.reiniciar = False
 
     def server_bind(self) -> None:
-        # HTTPServer.server_bind resuelve el nombre del equipo (getfqdn) y en macOS, fuera de la terminal, se cuelga.
+        # Avoid HTTPServer.server_bind calling socket.getfqdn() (can stall on macOS).
         socketserver.TCPServer.server_bind(self)
-        host, puerto = self.server_address[:2]
-        self.server_name, self.server_port = str(host), int(puerto)
+        host, port = self.server_address[:2]
+        self.server_name, self.server_port = str(host), int(port)
 
-    def nuevo_codigo(self) -> str:
-        """Código de un solo uso para abrir el panel en una pestaña; caduca a los CODIGO_SEGUNDOS."""
-        codigo = secrets.token_urlsafe(18)
-        with self._candado_codigos:
-            ahora = time.time()
-            self.codigos = {c: t for c, t in self.codigos.items() if t > ahora}
-            self.codigos[codigo] = ahora + CODIGO_SEGUNDOS
-        return codigo
+    def new_code(self) -> str:
+        """Issue a one-time login code valid for CODE_TTL seconds."""
+        code = secrets.token_urlsafe(18)
+        with self._codes_lock:
+            now = time.time()
+            self.codigos = {c: t for c, t in self.codigos.items() if t > now}
+            self.codigos[code] = now + CODE_TTL
+        return code
 
-    def canjear(self, codigo: str) -> bool:
-        with self._candado_codigos:
-            caduca = self.codigos.pop(codigo, 0.0)
-        return caduca > time.time()
+    def redeem(self, code: str) -> bool:
+        with self._codes_lock:
+            expires = self.codigos.pop(code, 0.0)
+        return expires > time.time()
 
     @property
     def url(self) -> str:
-        """URL para una pestaña nueva (cada llamada da un código nuevo)."""
-        return f"http://127.0.0.1:{self.server_address[1]}/#c={self.nuevo_codigo()}"
+        return f"http://127.0.0.1:{self.server_address[1]}/#c={self.new_code()}"
 
-    def estado_latido(self) -> dict:
-        """Lo que la pestaña necesita para notar un reinicio o una versión nueva: el pid y la versión de este proceso, y
-        la versión activa instalada (si `autoactualizar` instaló otra mientras el panel seguía abierto, difieren)."""
-        actual = rutas_panel.herramienta.version()
-        activa = actual
-        if rutas_panel.herramienta.instalada():
+    def heartbeat_status(self) -> dict:
+        """Return PID, running version, and active installed version for tab heartbeats."""
+        current = panel_routes.herramienta.version()
+        active = current
+        if panel_routes.herramienta.instalada():
             try:
-                activa = rutas_panel.herramienta.ar.version_activa(str(casa.carpeta())) or actual
+                active = panel_routes.herramienta.ar.version_activa(str(home_mod.carpeta())) or current
             except (OSError, ValueError):
-                activa = actual
-        return {"pid": os.getpid(), "version": actual, "activa": activa}
+                active = current
+        return {"pid": os.getpid(), "version": current, "activa": active}
 
-    def sesion(self) -> dict:
-        return {"bienvenida": self.bienvenida, "inactividad": self.inactividad, "pid": os.getpid(), **rutas_panel.version()}
+    def session_info(self) -> dict:
+        return {"bienvenida": self.bienvenida, "inactividad": self.inactividad, "pid": os.getpid(), **panel_routes.version()}
 
-    def cerrar(self, reiniciar: bool = False) -> bool:
-        self.reiniciar = reiniciar
+    def close(self, restart: bool = False) -> bool:
+        self.reiniciar = restart
         threading.Timer(0.3, self.shutdown).start()
         return True
 
-    def vigilar(self) -> None:
-        """Apaga el servidor cuando ninguna pestaña manda latidos durante `inactividad` segundos."""
-        def bucle():
+    def watch(self) -> None:
+        """Shut down the server when no tab sends a heartbeat for `inactividad` seconds."""
+        def loop():
             while self.inactividad:
                 time.sleep(min(5, self.inactividad))
                 if time.time() - self.latido > self.inactividad:
-                    print("Panel cerrado: ninguna pestaña lo usa.")
+                    print("Panel cerrado: ninguna pesta\u00f1a lo usa.")
                     self.shutdown()
                     return
-        threading.Thread(target=bucle, daemon=True).start()
+        threading.Thread(target=loop, daemon=True).start()
+
+    # 1.x method aliases
+    nuevo_codigo = new_code
+    canjear = redeem
+    estado_latido = heartbeat_status
+    sesion = session_info
+    vigilar = watch
+
+    def cerrar(self, reiniciar: bool = False) -> bool:
+        return self.close(restart=reiniciar)
 
 
-def crear_servidor(puerto: int = 0, token: str | None = None, bienvenida: bool = False,
-                   inactividad: int | None = INACTIVIDAD, sesion_web: str | None = None) -> tuple[Servidor, str]:
+def create_server(
+    port: int = 0,
+    token: str | None = None,
+    welcome: bool = False,
+    idle_timeout: int | None = IDLE_TIMEOUT,
+    web_session: str | None = None,
+) -> tuple[PanelServer, str]:
     token = token or secrets.token_urlsafe(24)
-    return Servidor(puerto, token, bienvenida, inactividad, sesion_web), token
+    return PanelServer(port, token, welcome, idle_timeout, web_session), token
 
 
-def url_con_codigo(abierto: dict, bienvenida: bool = False) -> str:
-    """URL de una pestaña nueva para el panel ya abierto: le pide un código de un solo uso con el token de panel.json."""
-    puerto = abierto.get("port") or abierto["puerto"]
+def url_with_code(opened: dict, welcome: bool = False) -> str:
+    """Request a fresh one-time code from an already running panel and return its URL."""
+    port = opened.get("port") or opened["puerto"]
     for endpoint in ("/api/code", "/api/codigo"):
-        pedido = urllib.request.Request(f"http://127.0.0.1:{puerto}{endpoint}", data=b"{}", method="POST",
-                                        headers={"X-Uxyn-Token": abierto["token"], "Content-Type": "application/json"})
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}{endpoint}", data=b"{}", method="POST",
+            headers={"X-Uxyn-Token": opened["token"], "Content-Type": "application/json"},
+        )
         try:
-            with urllib.request.urlopen(pedido, timeout=3) as r:  # noqa: S310 - URL fija de 127.0.0.1
-                ok = json.loads(r.read())["ok"]
-                codigo = ok.get("code") or ok["codigo"]
-                return f"http://127.0.0.1:{puerto}/#c={codigo}" + ("&bienvenida=1" if bienvenida else "")
+            with urllib.request.urlopen(req, timeout=3) as resp:  # noqa: S310
+                ok = json.loads(resp.read())["ok"]
+                code = ok.get("code") or ok["codigo"]
+                return f"http://127.0.0.1:{port}/#c={code}" + ("&bienvenida=1" if welcome else "")
         except urllib.error.HTTPError as exc:
             if exc.code == 404 and endpoint == "/api/code":
                 continue
@@ -147,19 +142,19 @@ def url_con_codigo(abierto: dict, bienvenida: bool = False) -> str:
     raise RuntimeError("failed to request one-time panel code")
 
 
-def panel_abierto() -> dict | None:
-    """El panel que ya está escuchando en este equipo (puerto, token, pid) o None."""
-    datos = casa.leer_json(ESTADO, None)
-    if not isinstance(datos, dict) or not vivo(datos.get("pid")):
+def running_panel() -> dict | None:
+    """Return active panel state dict (puerto, token, pid) if alive and responding, else None."""
+    data = home_mod.leer_json(STATE_FILE, None)
+    if not isinstance(data, dict) or not is_alive(data.get("pid")):
         return None
-    puerto = datos.get("port") or datos.get("puerto")
-    if not puerto:
+    port = data.get("port") or data.get("puerto")
+    if not port:
         return None
     for endpoint in ("/api/session", "/api/sesion"):
         try:
-            pedido = urllib.request.Request(f"http://127.0.0.1:{puerto}{endpoint}", headers={"X-Uxyn-Token": datos["token"]})
-            with urllib.request.urlopen(pedido, timeout=2) as r:  # noqa: S310 - URL fija de 127.0.0.1
-                return datos if r.status == 200 else None
+            req = urllib.request.Request(f"http://127.0.0.1:{port}{endpoint}", headers={"X-Uxyn-Token": data["token"]})
+            with urllib.request.urlopen(req, timeout=2) as resp:  # noqa: S310
+                return data if resp.status == 200 else None
         except urllib.error.HTTPError as exc:
             if exc.code == 404 and endpoint == "/api/session":
                 continue
@@ -169,135 +164,169 @@ def panel_abierto() -> dict | None:
     return None
 
 
-def _olvidar_estado(pid: int) -> None:
-    datos = casa.leer_json(ESTADO, None)
-    if isinstance(datos, dict) and datos.get("pid") == pid:
-        (casa.carpeta() / ESTADO).unlink(missing_ok=True)
+def _forget_state(pid: int) -> None:
+    data = home_mod.leer_json(STATE_FILE, None)
+    if isinstance(data, dict) and data.get("pid") == pid:
+        (home_mod.carpeta() / STATE_FILE).unlink(missing_ok=True)
 
 
-def _abrir(url: str) -> None:
+def _open_browser(url: str) -> None:
     threading.Timer(0.3, lambda: webbrowser.open(url)).start()
 
 
-def _reiniciar(puerto: int, token: str, sesion_web: str) -> int:
-    """Arranca de nuevo el panel con la versión activa (tras actualizar), en el mismo puerto, con el mismo token y la
-    misma sesión de las pestañas (que siguen funcionando sin volver a abrirse)."""
-    lanzador = rutas_panel.herramienta.lanzador() if rutas_panel.herramienta.instalada() else ""
-    orden = [sys.executable, lanzador] if lanzador else [sys.executable, str(Path(__file__).resolve().parents[3] / "uxyngraphar.py")]
-    env = dict(os.environ, UXYNGRAPHAR_PANEL_TOKEN=token, UXYNGRAPHAR_PANEL_SESION=sesion_web)
-    return subprocess.call([*orden, "panel", "--no-abrir", "--puerto", str(puerto)], env=env)
+def _restart_panel(port: int, token: str, web_session: str) -> int:
+    """Relaunch the panel on the active installed version reusing port, token, and web session."""
+    launcher = panel_routes.herramienta.lanzador() if panel_routes.herramienta.instalada() else ""
+    cmd = [sys.executable, launcher] if launcher else [sys.executable, str(Path(__file__).resolve().parents[3] / "uxyngraphar.py")]
+    env = dict(os.environ, UXYNGRAPHAR_PANEL_TOKEN=token, UXYNGRAPHAR_PANEL_SESION=web_session)
+    return subprocess.call([*cmd, "panel", "--no-abrir", "--puerto", str(port)], env=env)
 
 
-def _reabrir(abierto: dict, abrir: bool, bienvenida: bool) -> int:
+def _reopen_panel(opened: dict, open_browser: bool, welcome: bool) -> int:
     try:
-        url = url_con_codigo(abierto, bienvenida)
+        url = url_with_code(opened, welcome)
     except (OSError, ValueError, KeyError):
-        print("El panel está abierto pero no responde; ciérralo con «uxyngraphar panel --cerrar».", file=sys.stderr)
+        print("El panel est\u00e1 abierto pero no responde; ci\u00e9rralo con \u00abuxyngraphar panel --cerrar\u00bb.", file=sys.stderr)
         return 1
-    print(f"El panel ya está abierto en {url}")
-    if abrir:
+    print(f"El panel ya est\u00e1 abierto en {url}")
+    if open_browser:
         webbrowser.open(url)
     return 0
 
 
-def _desacoplado() -> dict:
-    """Opciones de Popen para que el panel siga vivo al cerrar la terminal (y, en Windows, sin ventana de consola)."""
+def _detached_popen_kwargs() -> dict:
+    """Popen kwargs so the panel survives terminal close (and avoids console window on Windows)."""
     if os.name != "nt":
         return {"start_new_session": True}
-    return {"creationflags": 0x00000008 | 0x00000200}   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    return {"creationflags": 0x00000008 | 0x00000200}
 
 
-def _python_sin_consola() -> str:
+def _pythonw() -> str:
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     return str(pythonw) if os.name == "nt" and pythonw.is_file() else sys.executable
 
 
-def lanzar(puerto: int = 0, abrir: bool = True, bienvenida: bool = False, mantener: bool = False,
-           espera: float = 20) -> int:
-    """Arranca el panel en su propio proceso, independiente de la terminal, y vuelve en cuanto responde."""
-    abierto = panel_abierto()
-    if abierto:
-        return _reabrir(abierto, abrir, bienvenida)
-    orden = [_python_sin_consola(), str(Path(__file__).resolve().parents[3] / "uxyngraphar.py"), "panel", "--primer-plano",
-             "--no-abrir", "--puerto", str(puerto)] + (["--bienvenida"] if bienvenida else []) + (["--mantener"] if mantener else [])
-    registro = casa.carpeta() / "panel.log"
-    registro.parent.mkdir(parents=True, exist_ok=True)
-    with open(registro, "ab") as salida:
-        proceso = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=salida, stderr=subprocess.STDOUT,
-                                   env=dict(os.environ, PYTHONIOENCODING="utf-8"), close_fds=True, **_desacoplado())
-    procesos.LANZADOS[proceso.pid] = proceso
-    limite = time.time() + espera
-    while time.time() < limite:
-        abierto = panel_abierto()
-        if abierto and abierto.get("pid") == proceso.pid:
-            url = url_con_codigo(abierto, bienvenida)
+def launch(port: int = 0, open_browser: bool = True, welcome: bool = False, keep_alive: bool = False, wait_seconds: float = 20) -> int:
+    """Start the panel in a detached process and return as soon as it responds."""
+    opened = running_panel()
+    if opened:
+        return _reopen_panel(opened, open_browser, welcome)
+    cmd = [
+        _pythonw(), str(Path(__file__).resolve().parents[3] / "uxyngraphar.py"),
+        "panel", "--primer-plano", "--no-abrir", "--puerto", str(port),
+    ] + (["--bienvenida"] if welcome else []) + (["--mantener"] if keep_alive else [])
+    log_path = home_mod.carpeta() / "panel.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(log_path, "ab") as out_fh:
+        proc = subprocess.Popen(
+            cmd, stdin=subprocess.DEVNULL, stdout=out_fh, stderr=subprocess.STDOUT,
+            env=dict(os.environ, PYTHONIOENCODING="utf-8"), close_fds=True, **_detached_popen_kwargs(),
+        )
+    procs.LANZADOS[proc.pid] = proc
+    deadline = time.time() + wait_seconds
+    while time.time() < deadline:
+        opened = running_panel()
+        if opened and opened.get("pid") == proc.pid:
+            url = url_with_code(opened, welcome)
             print(f"Panel uxyngraphar abierto en {url}")
-            print("Sigue abierto aunque cierres esta terminal. Para cerrarlo: «Cerrar el panel» en el propio panel o "
-                  "`uxyngraphar panel --cerrar`" + ("." if mantener else "; también se cierra solo si no queda ninguna pestaña abierta."))
-            if abrir:
+            tail = "." if keep_alive else "; tambi\u00e9n se cierra solo si no queda ninguna pesta\u00f1a abierta."
+            print("Sigue abierto aunque cierres esta terminal. Para cerrarlo: \u00abCerrar el panel\u00bb en el propio panel o `uxyngraphar panel --cerrar`" + tail)
+            if open_browser:
                 webbrowser.open(url)
             return 0
-        if proceso.poll() is not None:
+        if proc.poll() is not None:
             break
         time.sleep(0.2)
-    if proceso.poll() is None:
-        proceso.terminate()
+    if proc.poll() is None:
+        proc.terminate()
         try:
-            proceso.wait(5)
+            proc.wait(5)
         except subprocess.TimeoutExpired:
-            proceso.kill()
-            proceso.wait(5)
-    cola = registro.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-10:]
-    print("No pude abrir el panel." + ("\n" + "\n".join(cola) if cola else "") + f"\nRegistro: {registro}", file=sys.stderr)
+            proc.kill()
+            proc.wait(5)
+    lines = log_path.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-10:]
+    print("No pude abrir el panel." + ("\n" + "\n".join(lines) if lines else "") + f"\nRegistro: {log_path}", file=sys.stderr)
     return 1
 
 
-def cerrar_abierto(excepto_pid: int | None = None) -> dict | None:
-    """Cierra el panel abierto en este equipo (si no es este mismo proceso). Devuelve el que había, o None."""
-    abierto = panel_abierto()
-    if not abierto or abierto.get("pid") == (excepto_pid or os.getpid()):
+def close_running(except_pid: int | None = None) -> dict | None:
+    """Close the currently running panel if it is not this process. Return its state or None."""
+    opened = running_panel()
+    if not opened or opened.get("pid") == (except_pid or os.getpid()):
         return None
     try:
-        pedido = urllib.request.Request(f"http://127.0.0.1:{abierto['puerto']}/api/cerrar", data=b"{}", method="POST",
-                                        headers={"X-Uxyn-Token": abierto["token"], "Content-Type": "application/json"})
-        urllib.request.urlopen(pedido, timeout=3).close()  # noqa: S310 - URL fija de 127.0.0.1
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{opened['puerto']}/api/cerrar", data=b"{}", method="POST",
+            headers={"X-Uxyn-Token": opened["token"], "Content-Type": "application/json"},
+        )
+        urllib.request.urlopen(req, timeout=3).close()  # noqa: S310
     except OSError:
         pass
     for _ in range(20):
-        if not vivo(abierto.get("pid")):
+        if not is_alive(opened.get("pid")):
             break
         time.sleep(0.2)
-    return abierto
+    return opened
 
 
-def servir(puerto: int = 0, abrir: bool = True, bienvenida: bool = False, mantener: bool = False) -> int:
-    abierto = panel_abierto()
-    if abierto:
-        return _reabrir(abierto, abrir, bienvenida)
-    auditoria.ORIGEN["valor"] = "panel"
-    servidor, token = crear_servidor(puerto, os.environ.pop("UXYNGRAPHAR_PANEL_TOKEN", None), bienvenida,
-                                     None if mantener else INACTIVIDAD, os.environ.pop("UXYNGRAPHAR_PANEL_SESION", None))
-    puerto_real = servidor.server_address[1]
-    casa.escribir_json(ESTADO, {"puerto": puerto_real, "token": token, "pid": os.getpid()}, privado=True)
-    url = servidor.url
-    print(f"Panel uxyngraphar en {url}\nCtrl+C para cerrarlo (libera el puerto). "
-          + ("" if mantener else "Se cierra solo si no queda ninguna pestaña abierta."), flush=True)
-    if abrir:
-        _abrir(url)
-    rutas_panel.sincronizar_en_fondo()
+def serve(port: int = 0, open_browser: bool = True, welcome: bool = False, keep_alive: bool = False) -> int:
+    opened = running_panel()
+    if opened:
+        return _reopen_panel(opened, open_browser, welcome)
+    audit.ORIGEN["valor"] = "panel"
+    server, token = create_server(
+        port, os.environ.pop("UXYNGRAPHAR_PANEL_TOKEN", None), welcome,
+        None if keep_alive else IDLE_TIMEOUT, os.environ.pop("UXYNGRAPHAR_PANEL_SESION", None),
+    )
+    actual_port = server.server_address[1]
+    home_mod.escribir_json(STATE_FILE, {"puerto": actual_port, "token": token, "pid": os.getpid()}, privado=True)
+    url = server.url
+    idle_note = "" if keep_alive else "Se cierra solo si no queda ninguna pesta\u00f1a abierta."
+    print(f"Panel uxyngraphar en {url}\nCtrl+C para cerrarlo (libera el puerto). {idle_note}", flush=True)
+    if open_browser:
+        _open_browser(url)
+    panel_routes.sincronizar_en_fondo()
     if not os.environ.get("UXYNGRAPHAR_SIN_RESPALDO_AUTO"):
         __import__("respaldo_github").vigilar()
-    servidor.vigilar()
+    server.watch()
     try:
-        servidor.serve_forever()
+        server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
-        servidor.server_close()
-        _olvidar_estado(os.getpid())
-    if servidor.reiniciar:
-        return _reiniciar(puerto_real, token, servidor.sesion_web)
+        server.server_close()
+        _forget_state(os.getpid())
+    if server.reiniciar:
+        return _restart_panel(actual_port, token, server.sesion_web)
     return 0
 
-from .panel import manejador, vivo  # noqa: E402
 
+from .panel import is_alive, make_handler  # noqa: E402
+
+# 1.x compatibility aliases
+ESTADO, INACTIVIDAD, CODIGO_SEGUNDOS = STATE_FILE, IDLE_TIMEOUT, CODE_TTL
+Servidor, panel_abierto = PanelServer, running_panel
+_olvidar_estado, _abrir, _reiniciar, _reabrir = _forget_state, _open_browser, _restart_panel, _reopen_panel
+_desacoplado, _python_sin_consola = _detached_popen_kwargs, _pythonw
+manejador, vivo = make_handler, is_alive
+
+
+def url_con_codigo(info: dict, bienvenida: bool = False) -> str:
+    return url_with_code(info, welcome=bienvenida)
+
+
+def crear_servidor(puerto: int = 0, token: str | None = None, bienvenida: bool = False,
+                   inactividad: int | None = IDLE_TIMEOUT, sesion_web: str | None = None) -> tuple[PanelServer, str]:
+    return create_server(puerto, token, bienvenida, inactividad, sesion_web)
+
+
+def lanzar(puerto: int = 0, abrir: bool = True, bienvenida: bool = False, mantener: bool = False, espera: float = 20) -> int:
+    return launch(puerto, abrir, bienvenida, mantener, espera)
+
+
+def cerrar_abierto(excepto_pid: int | None = None) -> dict | None:
+    return close_running(excepto_pid)
+
+
+def servir(puerto: int = 0, abrir: bool = True, bienvenida: bool = False, mantener: bool = False) -> int:
+    return serve(puerto, abrir, bienvenida, mantener)

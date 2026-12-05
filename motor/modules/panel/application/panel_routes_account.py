@@ -1,302 +1,320 @@
-"""API del panel: una función por ruta, agrupadas por área (catálogo, proyecto, proyectos, flujos guardados,
-herramienta). Cada función recibe los datos del pedido (query o JSON) y devuelve lo que va en «ok»."""
-
+"""Panel API handlers for account, library sync, creator AI, imports, reports, and projects."""
 from __future__ import annotations
-
-from . import panel_routes_helpers as _ayudas
-globals().update({k: v for k, v in vars(_ayudas).items() if not k.startswith("__")})
 
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
-import casa
-import catalogo
-import flujos_guardados as guardados
-import generador
-import generar
-import herramienta
-import proyectos
-import publicacion
-import remoto
+import catalogo as catalog
+import proyectos as projects_mod
+import remoto as remote
 import repo
 
-import transaccion
+from . import panel_routes_helpers as _helpers
+from .panel_routes_helpers import (
+    CONFLICT_ERRORS,
+    USER_ERRORS,
+    MissingField,
+    _SYNC_LOCK,
+    _SYNC_STATE,
+    _repo_root,
+    _require_field,
+    _writable_root,
+    check_project_folder,
+)
 
-ERRORES_USUARIO = (ValueError, FileNotFoundError, FileExistsError, PermissionError,
-                   remoto.SinServidor, remoto.NoEncontrado)   # remoto.SesionRechazada es un PermissionError
-ERRORES_CONFLICTO = (transaccion.ProyectoOcupado,)
-# Rutas POST que cambian algo y van al registro de auditoría (M-11): ruta → nombre de la acción.
-AUDITADAS = {"/api/repo/instalar": "instalar", "/api/sistemas/traer": "traer del servidor", "/api/repo/actualizar": "actualizar", "/api/repo/quitar": "quitar",
-             "/api/repo/desinstalar": "retirar", "/api/repo/flujo": "flujo",
-             "/api/repo/flujo/presets/guardar": "guardar preset de flujo",
-             "/api/repo/flujo/presets/activar": "activar preset de flujo",
-             "/api/repo/flujo/presets/borrar": "borrar preset de flujo",
-             "/api/repo/deshacer": "deshacer", "/api/repo/nomenclatura": "nomenclatura migrar",
-             "/api/repo/integracion": "integración de verificar", "/api/grupos/actualizar": "actualizar grupo",
-             "/api/repo/memorias/nueva": "nueva memoria", "/api/repo/memorias/aprobar": "aprobar memoria",
-             "/api/repo/memorias/archivar": "archivar memoria",
-             "/api/grupos/aplicar-flujo": "aplicar flujo al grupo",
-             "/api/catalogo/instalar-en": "instalar", "/api/flujos/aplicar": "aplicar flujo",
-             "/api/flujos/traer": "traer flujo del Mercado",
-             "/api/herramienta/proyectos": "actualizar proyectos", "/api/herramienta/desinstalar": "desinstalar",
-             "/api/herramienta/actualizar": "actualizar herramienta", "/api/herramienta/usar": "usar versión",
-             "/api/herramienta/anterior": "volver a la versión anterior", "/api/herramienta/reparar": "reparar",
-             "/api/cuenta/cerrar": "cerrar sesión", "/api/biblioteca/sincronizar": "sincronizar biblioteca",
-             "/api/creador/bajar": "bajar borrador del Creador", "/api/creador/subir": "subir borrador al Creador",
-             "/api/catalogo/publicar": "publicar sistema", "/api/agente/decidir": "decidir propuesta del agente",
-             "/api/conexiones/conectar": "conectar agente",
-             "/api/github/guardar": "configurar respaldo en GitHub", "/api/github/quitar": "quitar respaldo en GitHub",
-             "/api/github/respaldar": "respaldar en GitHub", "/api/repo/git": "subir o no uxyngraphar a git", "/api/conexiones/desconectar": "desconectar agente",
-             "/api/reportes/enviar": "reportar al autor",
-             "/api/mis-sistemas/eliminar": "eliminar sistema (a la papelera)", "/api/mis-sistemas/restaurar": "restaurar de la papelera",
-             "/api/mis-sistemas/vaciar": "vaciar papelera", "/api/mis-sistemas/duplicar": "duplicar sistema",
-             "/api/mis-sistemas/renombrar": "cambiar el nombre de un sistema", "/api/proyectos/quitar": "quitar proyecto del panel",
-             "/api/mis-sistemas/archivar": "archivar en el Taller", "/api/catalogo/archivo/borrar": "borrar archivo de un sistema",
-             "/api/catalogo/archivo/renombrar": "renombrar archivo de un sistema",
-             "/api/catalogo/importar": "importar sistema (zip, archivos o carpeta)"}
+globals().update({k: v for k, v in vars(_helpers).items() if not k.startswith("__")})
 
-def _cuenta(d: dict) -> dict:
-    """Tarjeta «Cuenta» (K01): con qué cuenta está conectado este equipo. «comprobar» pregunta al servidor."""
-    datos = remoto.sesion()
-    salida: dict[str, Any] = {"servidor": None, "tipo": datos.get("tipo") or "ninguna", "usuario": datos.get("usuario"),
-                              "equipo": datos.get("equipo"), "valida": None, "error": ""}
-    try:
-        salida["servidor"] = remoto.servidor()
-    except remoto.SinServidor as e:
-        salida["error"] = str(e)
-    if datos.get("tipo") == "sesion" and d.get("comprobar"):
-        try:
-            yo = remoto.quien_soy()
-            salida.update(usuario=yo.get("usuario"), equipo=yo.get("equipo"), valida=True)
-        except PermissionError:
-            salida["valida"] = False
-        except remoto.SinServidor as e:
-            salida["error"] = str(e)
-    return salida
-
-
-def _cuenta_consultar(d: dict) -> dict:
-    r = remoto.consultar_codigo(_campo(d, "codigo_dispositivo", str))
-    if r["estado"] == "aprobado":
-        sincronizar_en_fondo()
-    return r
-
-
-def _sincronizar() -> None:
-    import fuentes
-    try:
-        r = fuentes.sincronizar_biblioteca()
-        _SINCRONIA.update(resultado=r, error="")
-    except (remoto.SinServidor, PermissionError, OSError, ValueError) as e:
-        _SINCRONIA["error"] = str(e)
-    finally:
-        _SINCRONIA.update(en_curso=False, cuando=time.time())
-
-
-def sincronizar_en_fondo(esperar: bool = False) -> bool:
-    """Arranca la sincronización si hay sesión del kit y no hay otra en curso. Nunca toca los repos."""
-    if remoto.sesion().get("tipo") != "sesion":
-        return False
-    with _CANDADO_SINCRONIA:
-        if _SINCRONIA["en_curso"]:
-            return False
-        _SINCRONIA["en_curso"] = True
-    hilo = threading.Thread(target=_sincronizar, daemon=True, name="uxy-sincronizar")
-    hilo.start()
-    if esperar:
-        hilo.join()
-    return True
-
-
-def _biblioteca(_d: dict) -> dict:
-    """Lo que el panel muestra de la biblioteca: lo guardado (sirve sin red) y la última sincronización."""
-    datos = remoto.sesion()
-    sistemas = []
-    for s in remoto._sistemas_biblioteca():  # noqa: SLF001 - lectura de la caché propia
-        version = (s["versiones"] or [{}])[0].get("version")
-        sistemas.append({"editor": s["editor"], "id": s["id"], "titulo": s["titulo"], "version": version,
-                         "origen": s.get("origen"), "de_pago": s.get("de_pago"), "privado": s.get("privado"),
-                         "traido": bool(version and remoto.en_cache(s["editor"], s["id"], version))})
-    return {"sesion": datos.get("tipo") == "sesion", "usuario": datos.get("usuario"), "sistemas": sistemas,
-            **{k: _SINCRONIA[k] for k in ("en_curso", "cuando", "resultado", "error")}}
-
-
-def _biblioteca_sincronizar(d: dict) -> dict:
-    if remoto.sesion().get("tipo") != "sesion":
-        raise PermissionError("sin sesión: inicia sesión en la tarjeta «Cuenta» para sincronizar tu biblioteca")
-    sincronizar_en_fondo(esperar=bool(d.get("esperar")))
-    return _biblioteca(d)
-
-
-def _creador_sincronizar(accion: str, d: dict) -> dict:
-    import creador
-    conservar = d.get("conservar") or None
-    if conservar not in (None, "web", "local"):
-        raise ValueError("conservar: web o local")
-    try:
-        return (creador.bajar if accion == "bajar" else creador.subir)(_campo(d, "slug", str), conservar)
-    except creador.Conflicto as e:
-        return {"conflicto": True, "slug": e.slug, "revision_web": e.revision_web, "diferencias": e.diferencias}
-
-
-def _ia(d: dict) -> tuple[str, str]:
-    return _campo(d, "proveedor", str), str(d.get("modelo") or "")
-
-
-def _creador_mejorar(d: dict) -> dict:
-    import ia_local
-    pid, rel = _campo(d, "id", str), _campo(d, "rel", str)
-    original = d["contenido"] if isinstance(d.get("contenido"), str) else catalogo.leer_archivo(pid, rel)
-    r = ia_local.mejorar(*_ia(d), rel, original, str(d.get("instruccion") or ""))
-    return {"id": pid, "rel": rel, "original": original, "propuesta": r["propuesta"], "modelo": r["modelo"]}
-
-
-def _mejorar_fragmento(d: dict) -> dict:
-    """«Mejorar» de la revisión de archivos: la IA reescribe solo el fragmento elegido, con el archivo como contexto."""
-    import ia_local
-    pid, rel, fragmento = _campo(d, "id", str), _campo(d, "rel", str), _campo(d, "fragmento", str)
-    proveedor, modelo = _ia(d)
-    if proveedor == "agente":  # «uxyn (tu cuenta)» no completa texto suelto: la IA de la cuenta sí
-        proveedor, modelo = "servidor", ""
-    r = ia_local.mejorar_fragmento(proveedor, modelo, rel, catalogo.leer_archivo(pid, rel), fragmento,
-                                   str(d.get("instruccion") or ""))
-    return {"id": pid, "rel": rel, "fragmento": fragmento, "propuesta": r["propuesta"], "modelo": r["modelo"]}
-
-
-def _creador_revisar(d: dict) -> dict:
-    import creador
-    import ia_local
-    pid = _campo(d, "id", str)
-    return ia_local.revisar(*_ia(d), creador.leer(catalogo.catalogo(), pid))
-
-
-def _creador_chat(d: dict) -> dict:
-    import creador
-    import ia_local
-    pid = _campo(d, "id", str)
-    archivos = creador.leer(catalogo.catalogo(), pid)
-    contexto = "\n\n".join(f"=== {r} ===\n{t}" for r, t in sorted(archivos.items()))[:60_000]
-    simulador = bool(d.get("simulador"))
-    sistema = (("Actúa como el agente que trabaja con este sistema de gobernanza: sigue sus reglas, límites y "
-                "permisos al pie de la letra y dilo cuando algo no te lo permite.") if simulador else
-               "Ayudas a escribir este sistema de gobernanza de uxyngraphar. Responde en español, breve y concreto.")
-    proveedor, modelo = _ia(d)
-    return ia_local.completar(proveedor, list(_campo(d, "mensajes", list)),
-                              f"{sistema}\n\nArchivos del sistema:\n{contexto}", modelo)
-
-
-def _conflicto(e) -> dict:
-    return {"conflicto": True, "slug": e.slug, "revision_web": e.revision_web, "diferencias": e.diferencias}
-
-
-UXYN_EN_LA_WEB = (
+UXYN_ON_WEB = (
     "uxyn_en_la_web: el chat de uxyn ya no corre en el panel del kit (desde 1.7.0). "
-    "Ábrelo en https://app.uxyngraphar.com ; aquí conecta tu agente local en Agentes (MCP)."
+    "\u00c1brelo en https://app.uxyngraphar.com ; aqu\u00ed conecta tu agente local en Agentes (MCP)."
 )
 
 
-def _uxyn_retirado(_d: dict | None = None) -> dict:
-    """Respuesta estable para clientes viejos que aún llaman /api/agente/*."""
-    raise ValueError(UXYN_EN_LA_WEB)
+def _account_status(payload: dict) -> dict:
+    """Return account connection status; when 'comprobar' is set, verifies session against server."""
+    data = remote.sesion()
+    out: dict[str, Any] = {
+        "servidor": None, "tipo": data.get("tipo") or "ninguna",
+        "usuario": data.get("usuario"), "equipo": data.get("equipo"), "valida": None, "error": "",
+    }
+    try:
+        out["servidor"] = remote.servidor()
+    except remote.SinServidor as exc:
+        out["error"] = str(exc)
+    if data.get("tipo") == "sesion" and payload.get("comprobar"):
+        try:
+            me = remote.quien_soy()
+            out.update(usuario=me.get("usuario"), equipo=me.get("equipo"), valida=True)
+        except PermissionError:
+            out["valida"] = False
+        except remote.SinServidor as exc:
+            out["error"] = str(exc)
+    return out
 
 
-def _agente_turno(d: dict) -> dict:
-    return _uxyn_retirado(d)
+def _account_poll(payload: dict) -> dict:
+    res = remote.consultar_codigo(_require_field(payload, "codigo_dispositivo", str))
+    if res["estado"] == "aprobado":
+        sync_in_background()
+    return res
 
 
-def _agente_decidir(d: dict) -> dict:
-    return _uxyn_retirado(d)
+def _sync_worker() -> None:
+    import fuentes
+
+    try:
+        res = fuentes.sincronizar_biblioteca()
+        _SYNC_STATE.update(resultado=res, error="")
+    except (remote.SinServidor, PermissionError, OSError, ValueError) as exc:
+        _SYNC_STATE["error"] = str(exc)
+    finally:
+        _SYNC_STATE.update(en_curso=False, cuando=time.time())
 
 
-def _borrador_web(slug: str) -> dict:
-    """Un borrador de la web con TODOS sus archivos, para verlo en el Taller sin traerlo (solo lectura)."""
+def sync_in_background(wait: bool = False) -> bool:
+    """Start library sync in a daemon thread when signed in and idle. Never touches repos."""
+    if remote.sesion().get("tipo") != "sesion":
+        return False
+    with _SYNC_LOCK:
+        if _SYNC_STATE["en_curso"]:
+            return False
+        _SYNC_STATE["en_curso"] = True
+    thread = threading.Thread(target=_sync_worker, daemon=True, name="uxy-sincronizar")
+    thread.start()
+    if wait:
+        thread.join()
+    return True
+
+
+def _library_status(_payload: dict) -> dict:
+    """Return cached library systems and latest background sync status."""
+    data = remote.sesion()
+    systems = []
+    for item in remote._sistemas_biblioteca():  # noqa: SLF001
+        ver = (item["versiones"] or [{}])[0].get("version")
+        systems.append({
+            "editor": item["editor"], "id": item["id"], "titulo": item["titulo"], "version": ver,
+            "origen": item.get("origen"), "de_pago": item.get("de_pago"), "privado": item.get("privado"),
+            "traido": bool(ver and remote.en_cache(item["editor"], item["id"], ver)),
+        })
+    return {
+        "sesion": data.get("tipo") == "sesion", "usuario": data.get("usuario"), "sistemas": systems,
+        **{k: _SYNC_STATE[k] for k in ("en_curso", "cuando", "resultado", "error")},
+    }
+
+
+def _library_sync(payload: dict) -> dict:
+    if remote.sesion().get("tipo") != "sesion":
+        raise PermissionError("sin sesi\u00f3n: inicia sesi\u00f3n en la tarjeta \u00abCuenta\u00bb para sincronizar tu biblioteca")
+    sync_in_background(wait=bool(payload.get("esperar")))
+    return _library_status(payload)
+
+
+def _creator_sync(action: str, payload: dict) -> dict:
     import creador
+
+    keep = payload.get("conservar") or None
+    if keep not in (None, "web", "local"):
+        raise ValueError("conservar: web o local")
+    try:
+        return (creador.bajar if action == "bajar" else creador.subir)(_require_field(payload, "slug", str), keep)
+    except creador.Conflicto as exc:
+        return {"conflicto": True, "slug": exc.slug, "revision_web": exc.revision_web, "diferencias": exc.diferencias}
+
+
+def _ai_params(payload: dict) -> tuple[str, str]:
+    return _require_field(payload, "proveedor", str), str(payload.get("modelo") or "")
+
+
+def _creator_improve(payload: dict) -> dict:
+    import ia_local
+
+    system_id, rel = _require_field(payload, "id", str), _require_field(payload, "rel", str)
+    original = payload["contenido"] if isinstance(payload.get("contenido"), str) else catalog.leer_archivo(system_id, rel)
+    res = ia_local.mejorar(*_ai_params(payload), rel, original, str(payload.get("instruccion") or ""))
+    return {"id": system_id, "rel": rel, "original": original, "propuesta": res["propuesta"], "modelo": res["modelo"]}
+
+
+def _improve_fragment(payload: dict) -> dict:
+    """Rewrite a selected file fragment using AI with the full file as context."""
+    import ia_local
+
+    system_id = _require_field(payload, "id", str)
+    rel = _require_field(payload, "rel", str)
+    fragment = _require_field(payload, "fragmento", str)
+    provider, model = _ai_params(payload)
+    if provider == "agente":
+        provider, model = "servidor", ""
+    res = ia_local.mejorar_fragmento(
+        provider, model, rel, catalog.leer_archivo(system_id, rel), fragment, str(payload.get("instruccion") or ""),
+    )
+    return {"id": system_id, "rel": rel, "fragmento": fragment, "propuesta": res["propuesta"], "modelo": res["modelo"]}
+
+
+def _creator_review(payload: dict) -> dict:
+    import creador
+    import ia_local
+
+    system_id = _require_field(payload, "id", str)
+    return ia_local.revisar(*_ai_params(payload), creador.leer(catalog.catalogo(), system_id))
+
+
+def _creator_chat(payload: dict) -> dict:
+    import creador
+    import ia_local
+
+    system_id = _require_field(payload, "id", str)
+    files = creador.leer(catalog.catalogo(), system_id)
+    context = "\n\n".join(f"=== {rel} ===\n{txt}" for rel, txt in sorted(files.items()))[:60_000]
+    if payload.get("simulador"):
+        sys_prompt = (
+            "Act\u00faa como el agente que trabaja con este sistema de gobernanza: sigue sus reglas, l\u00edmites y "
+            "permisos al pie de la letra y dilo cuando algo no te lo permite."
+        )
+    else:
+        sys_prompt = "Ayudas a escribir este sistema de gobernanza de uxyngraphar. Responde en espa\u00f1ol, breve y concreto."
+    provider, model = _ai_params(payload)
+    return ia_local.completar(
+        provider, list(_require_field(payload, "mensajes", list)),
+        f"{sys_prompt}\n\nArchivos del sistema:\n{context}", model,
+    )
+
+
+def _conflict_payload(exc) -> dict:
+    return {"conflicto": True, "slug": exc.slug, "revision_web": exc.revision_web, "diferencias": exc.diferencias}
+
+
+def _uxyn_retired(_payload: dict | None = None) -> dict:
+    """Stable error for legacy clients still calling retired /api/agente/* routes."""
+    raise ValueError(UXYN_ON_WEB)
+
+
+def _agent_turn(payload: dict) -> dict:
+    return _uxyn_retired(payload)
+
+
+def _agent_decide(payload: dict) -> dict:
+    return _uxyn_retired(payload)
+
+
+def _web_draft(slug: str) -> dict:
+    """Fetch a web draft with all its files for read-only inspection in Workshop."""
+    import creador
+
     if not __import__("uxyn_base").ID_VALIDO.match(slug):
-        raise ValueError(f"borrador inválido «{slug}»")
-    revision, archivos = creador._web(slug)
-    return {"slug": slug, "revision": revision, "rutas": sorted(archivos), "archivos": archivos}
+        raise ValueError(f"borrador inv\u00e1lido \u00ab{slug}\u00bb")
+    revision, files = creador._web(slug)
+    return {"slug": slug, "revision": revision, "rutas": sorted(files), "archivos": files}
 
 
-def _importar(d: dict) -> dict:
-    """Crea un sistema con el esqueleto completo a partir de un zip, varios archivos o una carpeta del equipo."""
+def _import_system(payload: dict) -> dict:
+    """Create or adapt a governance system from a zip, file list, or local folder."""
     import base64
     import importar
-    if d.get("zip"):
+
+    if payload.get("zip"):
         try:
-            archivos = importar.desde_zip(base64.b64decode(str(d["zip"]), validate=True))
-        except ValueError as e:
-            raise ValueError(f"zip: {e}") from None
-    elif d.get("archivos"):
-        archivos = importar.desde_lista(_campo(d, "archivos", list))
-    elif d.get("carpeta"):
-        archivos = importar.desde_carpeta(Path(_campo(d, "carpeta", str)))
+            files = importar.desde_zip(base64.b64decode(str(payload["zip"]), validate=True))
+        except ValueError as exc:
+            raise ValueError(f"zip: {exc}") from None
+    elif payload.get("archivos"):
+        files = importar.desde_lista(_require_field(payload, "archivos", list))
+    elif payload.get("carpeta"):
+        files = importar.desde_carpeta(Path(_require_field(payload, "carpeta", str)))
     else:
-        raise ValueError("manda «zip», «archivos» o «carpeta»")
-    return importar.importar(archivos, pid=str(d.get("id") or "").strip(), titulo=str(d.get("titulo") or "").strip(),
-                             descripcion=str(d.get("descripcion") or "").strip(), familia=str(d.get("familia") or ""),
-                             aplicar=d.get("aplicar", True) is not False, nombre_origen=str(d.get("nombre") or ""),
-                             modo=str(d.get("modo") or "auto"))
+        raise ValueError("manda \u00abzip\u00bb, \u00abarchivos\u00bb o \u00abcarpeta\u00bb")
+    return importar.importar(
+        files, pid=str(payload.get("id") or "").strip(), titulo=str(payload.get("titulo") or "").strip(),
+        descripcion=str(payload.get("descripcion") or "").strip(), familia=str(payload.get("familia") or ""),
+        aplicar=payload.get("aplicar", True) is not False, nombre_origen=str(payload.get("nombre") or ""),
+        modo=str(payload.get("modo") or "auto"),
+    )
 
 
-def _flujos_mercado() -> dict:
+def _market_flows() -> dict:
     try:
-        r = remoto._json("/flujos")  # noqa: SLF001 - cliente HTTP del propio kit
-        return {"flujos": r.get("flujos", []) if isinstance(r, dict) else []}
-    except (remoto.SinServidor, remoto.NoEncontrado, OSError, ValueError) as e:
-        return {"flujos": [], "error": str(e)}
+        res = remote._json("/flujos")  # noqa: SLF001
+        return {"flujos": res.get("flujos", []) if isinstance(res, dict) else []}
+    except (remote.SinServidor, remote.NoEncontrado, OSError, ValueError) as exc:
+        return {"flujos": [], "error": str(exc)}
+
+
+def _report_action(payload: dict, send: bool) -> dict:
+    """Build report preview or send it to the system author."""
+    import reportes
+
+    data = reportes.armar(
+        _require_field(payload, "ref", str), _require_field(payload, "tipo", str),
+        _require_field(payload, "texto", str), _repo_root(payload) if payload.get("repo") else None,
+    )
+    out = {"datos": data, "vista_previa": reportes.vista_previa(data)}
+    return {**out, **reportes.enviar(data)} if send else out
+
+
+def _install_into(path: str, ids: list[str]) -> dict:
+    """Install missing systems from the list into a registered project."""
+    row = {"ruta": path, "instalados": [], "error": ""}
+    try:
+        root = _repo_root({"repo": path}, writable=True)
+        missing = [sid for sid in ids if not repo.carpeta_instalada(root, sid).exists()]
+        row["instalados"] = repo.instalar(root, missing) if missing else []
+    except USER_ERRORS + CONFLICT_ERRORS as exc:
+        row["error"] = str(exc)
+    return row
+
+
+def _diagnostics(payload: dict) -> dict:
+    import diagnostico
+
+    data = diagnostico.informe()
+    return diagnostico.anonimizar(data) if payload.get("anonimizar") else data
+
+
+def _integration_action(payload: dict) -> dict:
+    import integracion
+
+    root = _writable_root(payload)
+    kind, action = _require_field(payload, "tipo", str), _require_field(payload, "accion", str)
+    if action not in ("agregar", "quitar"):
+        raise ValueError("accion: agregar o quitar")
+    integracion.agregar(root, kind) if action == "agregar" else integracion.quitar(root, kind)
+    return integracion.estado(root)
+
+
+def _registered_paths(paths: list) -> list[str]:
+    """Validate that every path in the list is a registered writable project."""
+    return [str(_repo_root({"repo": p}, writable=True)) for p in paths]
+
+
+def _add_projects(payload: dict) -> list[str]:
+    paths = list(payload.get("rutas") or ([payload["ruta"]] if payload.get("ruta") else []))
+    if not paths:
+        raise MissingField("falta el campo \u00abrutas\u00bb")
+    for raw in paths:
+        path = Path(str(raw or "")).expanduser()
+        if path.is_dir():
+            check_project_folder(path.resolve(), payload if len(paths) == 1 else None)
+    return projects_mod.agregar(paths)
+
+
+# 1.x compatibility aliases
+UXYN_EN_LA_WEB = UXYN_ON_WEB
+_cuenta, _cuenta_consultar, _sincronizar = _account_status, _account_poll, _sync_worker
+_biblioteca, _biblioteca_sincronizar, _creador_sincronizar = _library_status, _library_sync, _creator_sync
+_ia, _creador_mejorar, _mejorar_fragmento = _ai_params, _creator_improve, _improve_fragment
+_creador_revisar, _creador_chat, _conflicto = _creator_review, _creator_chat, _conflict_payload
+_uxyn_retirado, _agente_turno, _agente_decidir = _uxyn_retired, _agent_turn, _agent_decide
+_borrador_web, _importar, _flujos_mercado = _web_draft, _import_system, _market_flows
+_instalar_en, _diagnostico, _integracion, _registrados, _agregar = (
+    _install_into, _diagnostics, _integration_action, _registered_paths, _add_projects,
+)
+
+
+def sincronizar_en_fondo(esperar: bool = False) -> bool:
+    return sync_in_background(wait=esperar)
 
 
 def _reporte(d: dict, enviar: bool) -> dict:
-    """Vista previa (lo que saldría del equipo) o envío de exactamente eso; ver `reportes`."""
-    import reportes
-    datos = reportes.armar(_campo(d, "ref", str), _campo(d, "tipo", str), _campo(d, "texto", str),
-                           _raiz(d) if d.get("repo") else None)
-    salida = {"datos": datos, "vista_previa": reportes.vista_previa(datos)}
-    return {**salida, **reportes.enviar(datos)} if enviar else salida
-
-
-def _instalar_en(ruta: str, ids: list[str]) -> dict:
-    """Instala en un proyecto los sistemas que aún no tenga (para instalar desde el catálogo en varios a la vez)."""
-    fila = {"ruta": ruta, "instalados": [], "error": ""}
-    try:
-        raiz = _raiz({"repo": ruta}, escribir=True)
-        faltan = [p for p in ids if not repo.carpeta_instalada(raiz, p).exists()]
-        fila["instalados"] = repo.instalar(raiz, faltan) if faltan else []
-    except ERRORES_USUARIO + ERRORES_CONFLICTO as e:
-        fila["error"] = str(e)
-    return fila
-
-
-def _diagnostico(d: dict) -> dict:
-    import diagnostico
-    datos = diagnostico.informe()
-    return diagnostico.anonimizar(datos) if d.get("anonimizar") else datos
-
-
-def _integracion(d: dict) -> dict:
-    import integracion
-    raiz = _escribible(d)
-    tipo, accion = _campo(d, "tipo", str), _campo(d, "accion", str)
-    if accion not in ("agregar", "quitar"):
-        raise ValueError("accion: agregar o quitar")
-    integracion.agregar(raiz, tipo) if accion == "agregar" else integracion.quitar(raiz, tipo)
-    return integracion.estado(raiz)
-
-
-def _registrados(rutas: list) -> list[str]:
-    """Solo proyectos registrados: aplicar un flujo instala sistemas y escribe flujo.uxyn.json."""
-    return [str(_raiz({"repo": r}, escribir=True)) for r in rutas]
-
-
-def _agregar(d: dict) -> list[str]:
-    rutas = list(d.get("rutas") or ([d["ruta"]] if d.get("ruta") else []))
-    if not rutas:
-        raise FaltaCampo("falta el campo «rutas»")
-    for r in rutas:
-        ruta = Path(str(r or "")).expanduser()
-        if ruta.is_dir():
-            comprobar_carpeta(ruta.resolve(), d if len(rutas) == 1 else None)
-    return proyectos.agregar(rutas)
-
+    return _report_action(d, send=enviar)
