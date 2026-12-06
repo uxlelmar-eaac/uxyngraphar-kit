@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.9.6
+
+- **i18n / ADR-0017 — migración de código completada:** renombra a inglés ASCII los identificadores internos restantes (catálogo, repo, distribución, CLI, panel y dispositivo Python; módulos núcleo JS) y las vistas JS del panel (logs, home, bienvenida, cuenta, editor de archivos, editor de código, flujos, my-systems, proyectos, explorer, creator, workshop, tool/connect/MCP/agentes), con sus fachadas, helpers y mapas de pasos. Alias `1.x` en todos los contratos públicos: sin cambios de comportamiento ni de API. Incluye el ajuste de la aserción `csw.load_failed` a la nueva firma del renombre.
+
 ## 1.9.5
 
 - **CI / publicar**: el test de `--familia` inválida acepta el texto de argparse de Python 3.10 (`argument --familia`) y el de 3.13+ (`--familia`), que bloqueaba la release de 1.9.4.
