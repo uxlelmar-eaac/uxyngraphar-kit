@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.9.11
+
+- **Panel / Mis sistemas (`cardFn is not a function`):** `my-systems.view.js` destructuraba `tarjeta` del resultado de `createSystemCard()`, que desde la migración a inglés devuelve `{ card }`; al abrir **Sistemas** la vista quedaba en blanco con el error en el banner. Ahora destructura `card` (`const { card: cardFn }`).
+- **Pruebas:** añade `test_la_vista_destructura_lo_que_la_tarjeta_devuelve` en `test_mis_sistemas.py`: comprueba que las claves que la vista destructura de `createSystemCard()` existen entre lo que la fábrica devuelve (el barrido del resto del frontend no encontró más desajustes de este tipo).
+
 ## 1.9.10
 
 - **Panel / imports faltantes (`t is not defined` y `button is not defined`):** agrega `import { t } from "../i18n/index.js";` en `project.js`, `project-memories.js`, `project-tabs.js`, `remove-project.js` y `github.js`, e importa `button` en `my-systems.actions.js`.

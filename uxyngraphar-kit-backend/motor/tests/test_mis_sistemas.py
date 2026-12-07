@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -319,6 +320,18 @@ class TestWeb(unittest.TestCase):
         for ruta in ("/api/my-systems/move", "/api/my-systems/delete", "/api/my-systems/restore", "/api/my-systems/duplicate",
                      "/api/my-systems/rename", "/api/my-systems/empty-trash", "my_systems.delete.undo", "my_systems.card.move_to"):
             self.assertIn(ruta, js)
+
+    def test_la_vista_destructura_lo_que_la_tarjeta_devuelve(self):
+        """Regresión «cardFn is not a function» (1.9.10): la vista debe destructurar claves que createSystemCard devuelve."""
+        tarjeta = (WEB / "js" / "views" / "my-systems.card.js").read_text(encoding="utf-8")
+        vista = _rutas.texto_vista(WEB / "js" / "views" / "my-systems.view.js")
+        pedidos = re.search(r"const\s*\{([^}]+)\}\s*=\s*createSystemCard\(", vista)
+        self.assertIsNotNone(pedidos, "la vista ya no usa createSystemCard")
+        devueltos = {p.strip().split(":")[-1].strip() for m in re.findall(r"return\s*\{([^}]+)\}", tarjeta)
+                     for p in m.split(",") if re.fullmatch(r"[A-Za-z_$][\w$]*", p.strip().split(":")[-1].strip())}
+        pedidas = [p.split(":")[0].strip().split(" as ")[0].strip() for p in pedidos.group(1).split(",")]
+        faltan = sorted({p for p in pedidas if p and p not in devueltos})
+        self.assertEqual(faltan, [], f"createSystemCard no devuelve: {faltan}")
 
     def test_js_valido_y_slug_cumple_la_nomenclatura(self):
         if not shutil.which("node"):

@@ -153,7 +153,7 @@ export async function vista(params, { ir: go }) {
       button(t("my_systems.view.clear_selection"), () => { picked.clear(); render(); }, { class: "fantasma pequeno" }));
   }
 
-  const { tarjeta: cardFn } = createSystemCard({
+  const { card: cardFn } = createSystemCard({
     getActive: () => active, filters, path: folderPath, installedIn, picked, renderSelection, draggable, droppable, idsOf,
     move, moveDialog, mainAction: actions.accionPrincipal, systemMenu: actions.opcionesSistema,
     go, fetchFromWeb: actions.traer, openInEditor: actions.editarEnEditor, notify,
