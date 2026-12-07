@@ -100,7 +100,7 @@ Aunque el refactor de backend/frontend/landing no es el objetivo de este plan, *
 | Gobernanza propia del kit | 9 sistemas en `.uxyngraphar/` | `calidad-de-codigo` (`limite_lineas: 350`), `idiomas-del-codigo` (`ascii_estricto: true`, `raices: ["spanish/motor"]`), `documentacion-espejo`, `instrucciones-aprobadas` (`INS-20261202-adopcion-kit-en`), `arquitectura-monolitica-por-capas`. |
 | CI del kit | `pruebas.yml`, `publicar.yml`, `pyproject.toml`, `cobertura.py` | Matriz Ubuntu + **Windows** (Python 3.10–3.14) con `-W error::ResourceWarning`; **suelo de cobertura 69 %**; lista explícita de 18 archivos `.py` en `mypy`; `working-directory: spanish`. |
 
-**Doc obsoleta a corregir:** [`spanish/motor/docs/NOMENCLATURA.md`](motor/docs/NOMENCLATURA.md) aún habla de `ñ` / `espa%C3%B1ol`, y `pyproject.toml` L38 aún apunta `mypy_path` a `_base/scripts/comun` en vez de `_base/scripts/uxyn`.
+**Doc obsoleta a corregir:** [`spanish/motor/docs/NOMENCLATURA.md`](uxyngraphar-kit-backend/motor/docs/NOMENCLATURA.md) aún habla de `ñ` / `espa%C3%B1ol`, y `pyproject.toml` L38 aún apunta `mypy_path` a `_base/scripts/comun` en vez de `_base/scripts/uxyn`.
 
 ---
 

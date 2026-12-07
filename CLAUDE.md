@@ -1,10 +1,10 @@
 # CLAUDE.md — repositorio del kit uxyngraphar
 
-Este repositorio es el **kit**: motor y catálogo fuente en `motor/` y `governance-systems/`, y además tiene sistemas de gobernanza **instalados** en `.uxyngraphar/` (`flujo.uxyn.json` en modo `secuencia`). Antes de cambiar el producto:
+Este repositorio es el **kit**: motor y catálogo fuente en `uxyngraphar-kit-backend/` (`motor/`, `governance-systems/`, `locales/` y las herramientas de desarrollo) y el panel web en `uxyngraphar-kit-frontend/`; además tiene sistemas de gobernanza **instalados** en `.uxyngraphar/` (`flujo.uxyn.json` en modo `secuencia`). Antes de cambiar el producto:
 
 1. Lee `.uxyngraphar/flujo.uxyn.json` y recorre la secuencia (bloque de abajo).
-2. Lee [`locales/es/docs/AGENTES.md`](locales/es/docs/AGENTES.md): cómo tocar catálogo fuente y motor.
-3. Para crear o cambiar un sistema del catálogo, sigue [`motor/docs/GUIA-PARA-AGENTES.md`](motor/docs/GUIA-PARA-AGENTES.md): siempre con el generador, nunca copiando a mano.
+2. Lee [`uxyngraphar-kit-backend/locales/es/docs/AGENTES.md`](uxyngraphar-kit-backend/locales/es/docs/AGENTES.md): cómo tocar catálogo fuente y motor.
+3. Para crear o cambiar un sistema del catálogo, sigue [`uxyngraphar-kit-backend/motor/docs/GUIA-PARA-AGENTES.md`](uxyngraphar-kit-backend/motor/docs/GUIA-PARA-AGENTES.md): siempre con el generador, nunca copiando a mano.
 4. Para contribuir al motor, [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 <!-- uxyngraphar:inicio -->

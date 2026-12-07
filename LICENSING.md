@@ -16,13 +16,13 @@ Puedes compartir y adaptar el material, incluso con fines comerciales, **si atri
 
 ## Componentes de terceros
 
-El panel incluye las fuentes de marca en `spanish/motor/web/fuentes/` (subconjunto latino, `woff2`). No están bajo CC BY 4.0: cada una conserva su licencia **SIL Open Font License 1.1**, cuyo texto acompaña a los archivos.
+El panel incluye las fuentes de marca en `uxyngraphar-kit-frontend/fonts/` (subconjunto latino, `woff2`). No están bajo CC BY 4.0: cada una conserva su licencia **SIL Open Font License 1.1**, cuyo texto acompaña a los archivos.
 
 | Fuente | Copyright | Licencia |
 |---|---|---|
-| Inter | The Inter Project Authors | [`OFL-inter.txt`](./motor/web/fonts/OFL-inter.txt) |
-| Poppins | The Poppins Project Authors | [`OFL-poppins.txt`](./motor/web/fonts/OFL-poppins.txt) |
-| Montserrat | The Montserrat Project Authors | [`OFL-montserrat.txt`](./motor/web/fonts/OFL-montserrat.txt) |
+| Inter | The Inter Project Authors | [`OFL-inter.txt`](./uxyngraphar-kit-frontend/fonts/OFL-inter.txt) |
+| Poppins | The Poppins Project Authors | [`OFL-poppins.txt`](./uxyngraphar-kit-frontend/fonts/OFL-poppins.txt) |
+| Montserrat | The Montserrat Project Authors | [`OFL-montserrat.txt`](./uxyngraphar-kit-frontend/fonts/OFL-montserrat.txt) |
 
 ## Software hermano (código de producto)
 

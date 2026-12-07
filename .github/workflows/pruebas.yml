@@ -45,9 +45,9 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Catálogo de sistemas válido
-        run: python motor/uxyngraphar.py validate
+        run: python uxyngraphar-kit-backend/motor/uxyngraphar.py validate
       - name: Pruebas del kit (motor, sistemas, migración, instalador); un ResourceWarning hace fallar
-        run: python -W error::ResourceWarning -m unittest discover -s motor/tests -t motor/tests
+        run: python -W error::ResourceWarning -m unittest discover -s uxyngraphar-kit-backend/motor/tests -t uxyngraphar-kit-backend/motor/tests
 
   calidad:
     name: lint y tipos
@@ -61,9 +61,9 @@ jobs:
       - name: Herramientas (solo en CI; el kit no tiene dependencias)
         run: python -m pip install --disable-pip-version-check "ruff==0.17.4" "mypy==2.4.1"
       - name: ruff
-        run: ruff check motor governance-systems/_base
+        run: ruff check uxyngraphar-kit-backend/motor uxyngraphar-kit-backend/governance-systems/_base
       - name: mypy (módulos incorporados; la lista crece de forma gradual)
-        working-directory: motor
+        working-directory: uxyngraphar-kit-backend/motor
         run: >-
           mypy --config-file ../pyproject.toml
           i18n.py env_aliases.py api_aliases.py cli_aliases.py mcp_aliases.py
@@ -82,8 +82,10 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install --disable-pip-version-check "coverage==7.17.2"
       - name: Pruebas con cobertura
+        working-directory: uxyngraphar-kit-backend
         run: coverage run --rcfile=pyproject.toml -m unittest discover -s motor/tests -t motor/tests
       - name: Informe y suelo (motor/tests/cobertura.py)
+        working-directory: uxyngraphar-kit-backend
         run: |
           coverage report --rcfile=pyproject.toml > cobertura.txt || true
           coverage html --rcfile=pyproject.toml -d cobertura-html
@@ -94,5 +96,5 @@ jobs:
         with:
           name: cobertura
           path: |
-            cobertura.txt
-            cobertura-html
+            uxyngraphar-kit-backend/cobertura.txt
+            uxyngraphar-kit-backend/cobertura-html
