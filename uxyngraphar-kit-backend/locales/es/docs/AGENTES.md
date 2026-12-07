@@ -10,7 +10,7 @@ Esta carpeta contiene el **motor** (`motor/`) y el **catálogo fuente** (`sistem
   Cierra con `python3 motor/uxyngraphar.py generar pendientes <id> --json` en «listo», su `CHANGELOG.md` y su versión.
 - **Al empezar:** `python3 motor/uxyngraphar.py sincronizar-comun` (copias locales de `scripts/uxyn/`, que git no versiona).
 - **Antes de terminar:** `python3 motor/uxyngraphar.py validar --json` sin errores y, si tocaste el motor,
-  `python3 -m unittest discover -s motor/pruebas -t motor/pruebas` (o `./probar` desde `spanish/`).
+  `python3 -W error::ResourceWarning -m unittest discover -s motor/tests -t motor/tests` desde `uxyngraphar-kit-backend/`.
 - **`sistemas-de-gobernanza/_base/`** es el protocolo del que nacen los sistemas, no un sistema: cambiarlo cambia todos los sistemas nuevos.
 - Las normas: [`motor/docs/ESPECIFICACION.md`](../../../motor/docs/ESPECIFICACION.md), [`motor/docs/NOMENCLATURA.md`](../../../motor/docs/NOMENCLATURA.md),
   [`motor/docs/GUIA-DE-SISTEMAS.md`](../../../motor/docs/GUIA-DE-SISTEMAS.md), [`motor/docs/GENERADOR.md`](../../../motor/docs/GENERADOR.md) y

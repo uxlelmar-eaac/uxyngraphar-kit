@@ -20,9 +20,8 @@ spanish/
 
 ## Empezar
 
-- Panel: `./panel`
-- Pruebas: `./probar`
-- Parar panel: `./parar`
+- Panel: `python3 motor/uxyngraphar.py panel` (cerrar con `python3 motor/uxyngraphar.py panel --cerrar`)
+- Pruebas: `python3 -W error::ResourceWarning -m unittest discover -s motor/tests -t motor/tests`
 - Agentes: [`AGENTES.md`](AGENTES.md)
 - Motor (contrato, instalación, catálogo): [`motor/readme.uxyn.md`](../../../motor/readme.uxyn.md)
 - Arquitectura del código: [`motor/ARQUITECTURA.md`](../../../motor/ARQUITECTURA.md)

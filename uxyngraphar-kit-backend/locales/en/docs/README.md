@@ -4,8 +4,8 @@ Single shared engine in `motor/`, governance protocol base in `governance-system
 
 ## Quick Commands
 
-- Launch panel from repo: `./panel` (stop with `./parar`)
-- Run test suite: `./probar`
+- Launch panel from repo: `python3 motor/uxyngraphar.py panel` (stop with `python3 motor/uxyngraphar.py panel --close`)
+- Run test suite: `python3 -W error::ResourceWarning -m unittest discover -s motor/tests -t motor/tests`
 - CLI (canonical English, with Spanish 1.x aliases):
   - `python3 motor/uxyngraphar.py version`
   - `python3 motor/uxyngraphar.py validate`

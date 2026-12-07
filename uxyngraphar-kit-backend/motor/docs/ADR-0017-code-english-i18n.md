@@ -1,7 +1,6 @@
 # ADR 0017 — Code in English ASCII + Runtime i18n with Locale Packs
 
-- **Status:** accepted (kit 1.9.0)
-- **Reference plan:** [`PLAN-CODIGO-EN-E-I18N.md`](../../../PLAN-CODIGO-EN-E-I18N.md)
+- **Status:** accepted (kit 1.9.0; completed in 1.9.6)
 
 ## Context
 
