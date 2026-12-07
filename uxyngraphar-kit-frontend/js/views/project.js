@@ -1,6 +1,7 @@
 // One project: its systems (install, update, repair, remove) and the memories, flow, health and options tabs.
 
 import { get, post, catalog, baseName } from "../api.js";
+import { t } from "../i18n/index.js";
 import { h, clear, button, badge, confirm, notify, dialog, tabs, empty } from "../ui.js";
 import { pestanaFlujo as flowTab, pestanaSalud as healthTab, pestanaOpciones as optionsTab } from "./project-tabs.js";
 import { pestanaMemorias as memoriesTab } from "./project-memories.js";

@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.9.10
+
+- **Panel / imports faltantes (`t is not defined` y `button is not defined`):** agrega `import { t } from "../i18n/index.js";` en `project.js`, `project-memories.js`, `project-tabs.js`, `remove-project.js` y `github.js`, e importa `button` en `my-systems.actions.js`.
+- **Panel / referencias rotas tras migración ES/EN:** corrige `modoImportar`/`leerJSON` en `creator-editor.create.js`, `ORIGIN_IDEA_MAX` en `creator-state.js`, `clear`/`icon`/`badge`/`insigniasDonde` en `creator-systems.{agent,list,path}.js`, `s.temporizadorPrevia`/`s.alGuardado` en `file-editor.edit.js`, y `s.alCambiarArchivos`/`initial` en `file-editor.tree.js`.
+- **Pruebas:** agrega `test_panel_frontend_t_imports_and_keys` y `test_panel_frontend_es_module_imports` en `test_i18n.py` para evitar regresiones de raíz.
+
 ## 1.9.9
 
 - **Panel / arranque ES (`flows.view.js` + `flows.preferences.js`):** corrige el `SyntaxError` de enlazado ES (`flows.view.js` importaba `guardarPreferencia`, eliminado tras la migración a `savePref` en `flows.preferences.js`), que impedía ejecutar `app.js` y dejaba todas las secciones del panel en blanco (sin iconos ni contenido). `flows.view.js` importa `savePref` directamente y `flows.preferences.js` exporta además los alias `leerPreferencia`/`guardarPreferencia`.

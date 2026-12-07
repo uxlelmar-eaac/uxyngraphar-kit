@@ -3,8 +3,11 @@
 import { obtener, enviar } from "../api.js";
 import { h, clear, button, notify, dialog, icon } from "../ui.js";
 import { inicioConAgente } from "./creator-home.js";
+import { modoImportar } from "./import-system.js";
 import { t } from "../i18n/index.js";
 import { FAMILIAS, PIEZAS } from "./creator-editor.js";
+
+const leerJSON = (texto) => { try { return JSON.parse(texto); } catch { return null; } };
 
 
 export async function formularioBasico(id, alGuardar) {

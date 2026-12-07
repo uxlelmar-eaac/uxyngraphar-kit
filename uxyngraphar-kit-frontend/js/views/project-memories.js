@@ -2,6 +2,7 @@
 // The assistant only proposes; here the person approves, archives or creates active memories.
 
 import { get, post } from "../api.js";
+import { t } from "../i18n/index.js";
 import { h, button, badge, notify, askFor, empty } from "../ui.js";
 
 const STATUS_LABELS = { propuesta: ["memories.status.propuesta", "aviso"], vigente: ["memories.status.vigente", "bien"], archivada: ["memories.status.archivada", ""] };

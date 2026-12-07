@@ -154,6 +154,60 @@ class TestI18nPacks(unittest.TestCase):
             os.environ.pop("UXYNGRAPHAR_HUMAN", None)
             self.assertFalse(mod.es_humano())
 
+    def test_panel_frontend_t_imports_and_keys(self):
+        js_root = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend" / "js"
+        es_panel = i18n.load_domain("es", "panel")
+        en_panel = i18n.load_domain("en", "panel")
+        for path in sorted(js_root.rglob("*.js")):
+            src = path.read_text(encoding="utf-8")
+            uses_t = bool(re.search(r"(?<![.\w$])t\s*\(", src))
+            has_t_import = bool(re.search(r"\bimport\b[^;]*\bt\b", src))
+            has_t_def = bool(re.search(r"\b(?:function|const|let|var)\s+t\b", src))
+            if uses_t:
+                self.assertTrue(
+                    has_t_import or has_t_def,
+                    f"{path.relative_to(js_root)} calls t(...) without importing or defining t",
+                )
+            for match in re.finditer(r'(?<![.\w$])t\(\s*"([a-zA-Z0-9_.-]+)"', src):
+                key = match.group(1)
+                self.assertIn(key, es_panel, f"{path.relative_to(js_root)} uses missing es panel key: {key}")
+                self.assertIn(key, en_panel, f"{path.relative_to(js_root)} uses missing en panel key: {key}")
+
+    def test_panel_frontend_es_module_imports(self):
+        js_root = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend" / "js"
+        exports_map: dict[Path, set[str]] = {}
+        for path in sorted(js_root.rglob("*.js")):
+            src = path.read_text(encoding="utf-8")
+            exps: set[str] = set()
+            for match in re.finditer(r"\bexport\s+(?:async\s+)?(?:function|const|let|var|class)\s+([a-zA-Z0-9_$]+)", src):
+                exps.add(match.group(1))
+            for match in re.finditer(r"\bexport\s*\{([^}]+)\}", src):
+                for item in match.group(1).split(","):
+                    item = item.strip()
+                    if not item:
+                        continue
+                    exps.add(item.split(" as ")[1].strip() if " as " in item else item)
+            exports_map[path.resolve()] = exps
+
+        for path in sorted(js_root.rglob("*.js")):
+            src = path.read_text(encoding="utf-8")
+            for match in re.finditer(r"""\bimport\s+([^;]+?)\s+from\s+["'](\.[^"']+)["']""", src, re.S):
+                clause, rel = match.group(1), match.group(2)
+                target = (path.parent / rel).resolve()
+                self.assertTrue(target.exists(), f"{path.relative_to(js_root)} imports missing file: {rel}")
+                if "{" in clause:
+                    inner = re.search(r"\{([^}]+)\}", clause).group(1)
+                    for item in inner.split(","):
+                        item = item.strip()
+                        if not item:
+                            continue
+                        orig = item.split(" as ")[0].strip()
+                        self.assertIn(
+                            orig,
+                            exports_map.get(target, set()),
+                            f"{path.relative_to(js_root)} imports missing export '{orig}' from {rel}",
+                        )
+
 
 if __name__ == "__main__":
     unittest.main()

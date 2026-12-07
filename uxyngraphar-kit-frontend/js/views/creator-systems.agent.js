@@ -20,7 +20,7 @@ function pintarInicio() {
       try { window.open("https://app.uxyngraphar.com", "_blank", "noopener,noreferrer"); } catch { /* */ }
       notify(t("csw.uxyn_on_web_notice"));
     };
-    vaciar(s.zonaSistema,
+    clear(s.zonaSistema,
       h("section", { class: "taller-empezar", "aria-label": t("csg.new_system_aria") },
         h("div", { class: "tarjeta" },
           h("div", { class: "empezar-cabecera" },
@@ -75,7 +75,7 @@ async function pintarSistema() {
           h("a", { class: "volver-taller tenue", href: "#/creador", text: t("csl.back_to_workshop") }),
           h("h1", { text: s.idAbierto })),
         h("div", { class: "fila cabecera-sistema-acciones" }, s.interruptorAgente));
-      vaciar(s.zonaSistema,
+      clear(s.zonaSistema,
         h("div", { class: "tarjeta pila solo-web" },
           h("h2", { text: donde.enWeb ? t("csg.web_not_device", { id: s.idAbierto }) : t("csg.not_device", { id: s.idAbierto }) }),
           h("p", { text: donde.enWeb
@@ -116,7 +116,7 @@ async function pintarSistema() {
     });
     if (s.pagina && !s.pagina.isConnected) return;
     s.zonaRuta.hidden = false;
-    vaciar(s.zonaSistema, s.zonaAhora, s.huecoSugerencias, s.zonaGuia, s.zonaTrabajo);
+    clear(s.zonaSistema, s.zonaAhora, s.huecoSugerencias, s.zonaGuia, s.zonaTrabajo);
     // "Open system" from the Systems structure: jumps to the step of that file and opens it.
     const pedido = typeof s.params.archivo === "string" && s.params.archivo ? s.params.archivo : null;
     if (pedido) {

@@ -3,7 +3,7 @@
 // Without a new token the stored one is kept.
 
 import { get, post } from "../api.js";
-import { getLocale } from "../i18n/index.js";
+import { getLocale, t } from "../i18n/index.js";
 import { h, button, badge, notify, confirm, dialog, clear } from "../ui.js";
 
 const formatDate = (iso) => (iso ? new Date(iso).toLocaleString(getLocale(), { dateStyle: "medium", timeStyle: "short" }) : "");

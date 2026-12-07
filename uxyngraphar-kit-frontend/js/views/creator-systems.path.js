@@ -146,7 +146,7 @@ async function elegirPaso(id, { desdeArchivo = false } = {}) {
 
 function pintarRuta() {
     if (!s.estadoPasos) return;
-    vaciar(s.zonaRuta, h("ol", { class: "ruta-pasos" }, PASOS.map((p, i) => {
+    clear(s.zonaRuta, h("ol", { class: "ruta-pasos" }, PASOS.map((p, i) => {
       const e = s.estadoPasos.pasos[p.id];
       const activo = p.id === s.pasoActual;
       return h("li", {},
@@ -156,7 +156,7 @@ function pintarRuta() {
           "aria-current": activo ? "step" : null,
           onclick: () => s.elegirPaso(p.id),
         },
-          h("span", { class: "ruta-numero", "aria-hidden": "true" }, e.hecho ? icono("check") : String(i + 1)),
+          h("span", { class: "ruta-numero", "aria-hidden": "true" }, e.hecho ? icon("check") : String(i + 1)),
           h("span", { class: "ruta-texto" },
             h("b", { texto: p.titulo }),
             h("span", { class: "ruta-estado", texto: textoEstadoPaso(p.id, e) }))));
@@ -205,7 +205,7 @@ function pintarAhora() {
         acciones.push(button(t("al.open_systems") === "Abrir en Sistemas" ? t("csp.open_sim") : t("csp.open_sim"), s.abrirSimulador, { class: "primario", icono: "chat" }));
       }
     }
-    vaciar(s.zonaAhora,
+    clear(s.zonaAhora,
       h("div", { class: `ahora${tono ? ` ahora-${tono}` : ""}` },
         h("div", { class: "ahora-texto" },
           h("span", { class: "ahora-etiqueta", text: t("csp.now_label") }),
@@ -227,7 +227,7 @@ function listaArchivosPaso(id) {
       const info = e.archivos.get(rel);
       const n = info ? info.huecos || 1 : 0;
       return h("li", { class: `guia-archivo${n ? "" : " completo"}` },
-        h("span", { class: "guia-archivo-marca", "aria-hidden": "true" }, n ? String(n) : icono("check")),
+        h("span", { class: "guia-archivo-marca", "aria-hidden": "true" }, n ? String(n) : icon("check")),
         h("span", { class: "guia-archivo-texto" },
           h("code", { texto: rel }),
           h("span", { class: "tenue", text: info?.texto && n ? info.texto : (ROL_ARCHIVO[rel] || t("csp.file_complete")) })),
@@ -250,12 +250,12 @@ function pintarGuia() {
       acciones.push(button(t("csp.let_uxyn_step"), () => s.pedirAUxyn(paso.pedido), { class: "pequeno", icono: "creador" }));
     }
     if (siguiente) acciones.push(button(`${t("csp.next_step")} ${siguiente.titulo}`, () => s.elegirPaso(siguiente.id), { class: `pequeno${e.hecho ? " primario" : ""}`, icono: "flecha" }));
-    vaciar(s.zonaGuia,
+    clear(s.zonaGuia,
       h("section", { class: "tarjeta guia-paso", "aria-label": `${t("csw.step_word")} ${idx + 1}: ${paso.titulo}` },
         h("div", { class: "guia-cabecera" },
           h("span", { class: "guia-numero", text: `${t("csp.step_of", { n: idx + 1, total: PASOS.length })}` }),
           h("h2", { texto: paso.titulo }),
-          e.hecho ? insignia(textoEstadoPaso(s.pasoActual, e), "bien") : null),
+          e.hecho ? badge(textoEstadoPaso(s.pasoActual, e), "bien") : null),
         h("p", { class: "guia-texto", texto: paso.guia }),
         ...extra,
         acciones.length ? h("div", { class: "fila guia-acciones" }, acciones) : null));

@@ -139,7 +139,7 @@ function pintarEstado() {
   }
   s.pintarEstado = pintarEstado;
 
-function programarPrevia() { clearTimeout(s.temporizadorPrevia); temporizadorPrevia = setTimeout(s.pintarPrevia, 180); }
+function programarPrevia() { clearTimeout(s.temporizadorPrevia); s.temporizadorPrevia = setTimeout(s.pintarPrevia, 180); }
   s.programarPrevia = programarPrevia;
 
 function pintarPrevia() { if (!s.previa.hidden && s.activa?.tipo === "archivo") clear(s.previa, markdownANodos(s.editor.valor())); }
@@ -189,7 +189,7 @@ async function guardar(p = s.activa) {
     await s.refrescarErrores(r.errores);
     notify(notSaved ? r.errores.join("; ") : (r.errores || []).length ? t("fe_edit.saved_partial", { rel: p.rel }) : t("fe_edit.saved", { rel: p.rel }),
       notSaved || (r.errores || []).length ? "mal" : "");
-    await alGuardado(p.rel);
+    await s.alGuardado(p.rel);
   }
   s.guardar = guardar;
 

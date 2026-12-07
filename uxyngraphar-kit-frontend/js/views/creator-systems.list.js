@@ -9,7 +9,7 @@ import { sincronizarBorrador } from "./creator.js";
 import { crearSistema } from "./creator-editor.create.js";
 import { leerOrigen } from "./creator-state.js";
 import { t } from "../i18n/index.js";
-import { ARCHIVOS_PROPOSITO, ARCHIVOS_REGLAS, PASO, CLAVE_ARCHIVADOS, pasoDeArchivo } from "./creator-systems.steps.js";
+import { ARCHIVOS_PROPOSITO, ARCHIVOS_REGLAS, PASO, CLAVE_ARCHIVADOS, pasoDeArchivo, insigniasDonde } from "./creator-systems.steps.js";
 
 export function instalar_lista(s) {
 
@@ -33,7 +33,7 @@ async function trabajoEntregar() {
       });
     };
     const opcion = (ic, titulo, texto, accion, clase = "") => h("div", { class: `salida-opcion${clase ? ` ${clase}` : ""}` },
-      h("span", { class: "salida-opcion-icono", "aria-hidden": "true" }, icono(ic)),
+      h("span", { class: "salida-opcion-icono", "aria-hidden": "true" }, icon(ic)),
       h("div", { class: "salida-opcion-texto" }, h("b", { texto: titulo }), h("span", { class: "tenue", texto })),
       accion);
     const enProyecto = donde.enProyecto || [];
@@ -147,7 +147,7 @@ function pintarCabecera(donde) {
         { text: t("csl.all_systems"), icono: "lista", action: () => s.abrir("") },
       ].filter(Boolean));
     });
-    vaciar(s.zonaCabecera,
+    clear(s.zonaCabecera,
       h("div", { class: "cabecera-sistema-titulo" },
         h("a", { class: "volver-taller tenue", href: "#/creador", text: t("csl.back_to_workshop") }),
         h("h1", { text: meta.titulo || s.idAbierto }),
@@ -236,7 +236,7 @@ async function pintarLista() {
       const t = filtro.value.trim().toLowerCase();
       const visibles = items.filter((m) => (!t || `${m.titulo} ${m.id}`.toLowerCase().includes(t))
         && (mostrarArchivados || !oculto(m)));
-      vaciar(lista, visibles.map((m) => h("li", { class: "tarjeta-sistema" + (m.archivado ? " archivado" : "") },
+      clear(lista, visibles.map((m) => h("li", { class: "tarjeta-sistema" + (m.archivado ? " archivado" : "") },
         h("a", { href: `#/creador?id=${encodeURIComponent(m.id)}`, class: "tarjeta-sistema-enlace" },
           h("b", { texto: m.titulo || m.id }),
           h("span", { class: "tenue", texto: m.id }),
@@ -256,7 +256,7 @@ async function pintarLista() {
     };
     filtro.addEventListener("input", pintar);
     pintar();
-    vaciar(s.zonaLista,
+    clear(s.zonaLista,
       h("div", { class: "fila separada taller-mis-sistemas-cabecera" },
         h("h2", { text: t("csl.continue_with") }),
         items.length > 4 ? filtro : null),

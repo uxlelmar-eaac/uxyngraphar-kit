@@ -97,7 +97,7 @@ function coreGap({ errores = [], marcadores = [] }) {
 export function resumenOrigen(entrada = {}) {
   const rawIdea = String(entrada.idea || "").trim();
   const idea = rawIdea
-    ? (rawIdea.length > ORIGEN_IDEA_MAX ? `${rawIdea.slice(0, ORIGEN_IDEA_MAX - 1)}...` : rawIdea)
+    ? (rawIdea.length > ORIGIN_IDEA_MAX ? `${rawIdea.slice(0, ORIGIN_IDEA_MAX - 1)}...` : rawIdea)
     : null;
   const adjuntos = (entrada.adjuntos || [])
     .map((a) => (typeof a === "string" ? a : (a?.nombre || "")).trim())

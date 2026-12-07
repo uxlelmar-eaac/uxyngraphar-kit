@@ -4,6 +4,7 @@
 // uxyngraphar did not create is not touched.
 
 import { get, post } from "../api.js";
+import { t } from "../i18n/index.js";
 import { h, notify, dialog, badge } from "../ui.js";
 
 const group = (title, rows, cls = "") => (rows.length

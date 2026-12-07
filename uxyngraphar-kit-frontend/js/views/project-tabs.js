@@ -1,6 +1,7 @@
 // Tabs of a project: assistant flow, review and more options.
 
 import { get, post } from "../api.js";
+import { t } from "../i18n/index.js";
 import { h, clear, button, badge, confirm, notify, askFor } from "../ui.js";
 import { quitarProyecto as removeProjectFlow } from "./remove-project.js";
 import { editorFlujo as flowEditor } from "../flow.js";

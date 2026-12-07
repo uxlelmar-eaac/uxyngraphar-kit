@@ -1,7 +1,7 @@
 // Per-system actions and option menus.
 
 import { get, post } from "../api.js";
-import { h, notify, notifyWithAction, dialog } from "../ui.js";
+import { h, button, notify, notifyWithAction, dialog } from "../ui.js";
 import { descargarZipSistema as downloadZip, instalarEnProyecto as installIntoProject } from "./creator-editor.js"; // creator-editor.js: later batch
 import { dialogoGithubSistema as systemGithubDialog } from "./github.js";
 import { slugOf } from "./my-systems.prefs.js";

@@ -94,11 +94,11 @@ async function nuevoArchivo(carpeta = "") {
     if (!rel || rel.endsWith("/")) return;
     if (s.rutas.includes(rel)) return s.abrirArchivo(rel);
     const initial = rel.endsWith(".md") ? `# ${rel.split("/").pop().replace(/\.md$/, "")}\n` : rel.endsWith(".json") ? "{}\n" : "";
-    await enviar("/api/catalog/file", { id: s.id, rel, contenido: s.inicial });
+    await enviar("/api/catalog/file", { id: s.id, rel, contenido: initial });
     await s.cargarLista();
     await s.abrirArchivo(rel);
     await s.refrescarErrores();
-    await alCambiarArchivos();
+    await s.alCambiarArchivos();
   }
   s.nuevoArchivo = nuevoArchivo;
 
@@ -134,7 +134,7 @@ async function renombrar(rel, carpeta) {
     s.pintarPestanas();
     await s.refrescarErrores(hecho.errores);
     notify(t("fe_tree.moved", { from: rel, to: a }));
-    await alCambiarArchivos();
+    await s.alCambiarArchivos();
   }
   s.renombrar = renombrar;
 
@@ -151,7 +151,7 @@ async function borrar(rel, carpeta) {
     await s.refrescarErrores(hecho.errores);
     s.mostrarActiva();
     notify(carpeta ? t("fe_tree.folder_deleted", { rel: rel }) : t("fe_tree.file_deleted", { rel: rel }));
-    await alCambiarArchivos();
+    await s.alCambiarArchivos();
   }
   s.borrar = borrar;
 

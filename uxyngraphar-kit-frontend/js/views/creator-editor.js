@@ -6,7 +6,6 @@ import { h, clear, button, notify, dialog, tabs, confirm, askFor, badge, pickMan
 import { inicioConAgente } from "./creator-home.js";
 import { buildZip, downloadBlob } from "./system-zip.js";
 import { explorador } from "./file-editor.js";
-import { modoImportar } from "./import-system.js";
 import { crearSistema, formularioBasico } from './creator-editor.create.js';
 import { t } from "../i18n/index.js";
 
@@ -117,8 +116,6 @@ export async function publicarEnMercado(id, zona, { alPublicar = null } = {}) {
         button(t("common.cancel"), () => clear(destino), { class: "pequeno fantasma" }),
         button(t("ce.publish_btn"), confirmarYSubir, { class: "pequeno primario" }))));
 }
-
-const leerJSON = (texto) => { try { return JSON.parse(texto); } catch { return null; } };
 
 /** Form for the basics of sistema.uxyn.json: title, what it solves, type, problems and what is left out. */
 
