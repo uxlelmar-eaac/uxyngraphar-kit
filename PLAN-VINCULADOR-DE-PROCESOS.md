@@ -1,6 +1,6 @@
 # Plan: vinculador de procesos, sistema planificador y conjunto base (`kit-base`)
 
-**Estado:** plan técnico v3 (revisado contra el motor `1.9.7`, `ADR-0017`, `ESPECIFICACION.md` v1 y el catálogo real del autor; listo para redactar y aprobar instrucción `INS-*` antes de implementar).  
+**Estado:** fases A–E y flujos guardados (`kit-base-esencial`, `kit-base`) completados y validados (`--implementado`, 0 errores); fases F–G listas a espera de confirmación explícita de la persona (frases MCP de instalación/flujo en `.uxyngraphar/` y publicación en el Mercado).  
 **Versión base auditada:** motor `1.9.7` (últimos ADRs: [`ADR-0016`](./uxyngraphar-kit-backend/motor/docs/ADR-0016-kit-agentes-y-nucleo.md) y [`ADR-0017`](./uxyngraphar-kit-backend/motor/docs/ADR-0017-code-english-i18n.md)).  
 **Alcance:** [`uxyngraphar-kit`](.) y catálogo de sistemas del autor.  
 **Antepasado analizado:** pack documental v1.1.0 de [`uxconstructar-frontend/docs`](../../uxconstructar/uxconstructar-frontend/docs) (`PROTOCOLO.md`, `AGENTES.md`, `REGLAS.md`, `00-nucleo/*`, `05-instrucciones/_PLANTILLA.md`, `10-guias/ciclo-integral-actos.md`, `35-herramientas/autorizadas/decisiones-pendientes.md`, `ESTADO.md`, `scripts/validar-documentacion.sh`).  
@@ -464,16 +464,16 @@ Los 6 sistemas de disciplina ya instalados en el dogfood del kit permanecen inst
 
 ## 8. Fases de implementación (posteriores a este documento)
 
-| Fase | Objetivo | Cómo | Criterio de salida |
+| Fase | Objetivo | Estado | Criterio de salida |
 |---|---|---|---|
-| **A** | Autorizar el trabajo | Redactar y aprobar `INS-*` en `.uxyngraphar/trabajo/instrucciones-aprobadas/` citando este plan, alcance y anclas (sin tocar protocolo v1); opcionalmente partir en 2 instrucciones hermanas (`vinculador` y `planificador`) para respetar el límite de archivos | Instrucción(es) `aprobada` |
-| **B** | Crear `vinculador-de-procesos` (`0.1.0` → `1.0.0`) | Generar con `uxyngraphar generar desde` en el catálogo de autor; completar núcleo, 5 fases, 4 skills, `COMPONENTES.md`, `referencia/` (`tabla-enrutadora.md`, `jerarquia-normativa.md`), 3 ejemplos y `CHANGELOG.md` | `listo: true` y `--implementado` con 0 errores |
-| **C** | Herramientas y pruebas del vinculador | Implementar `scripts/vinculador.py` (`mapa`, `ruta`), `scripts/verificar-vinculos.py`, `HERRAMIENTAS.md` y `pruebas/test_vinculador.py` | `unittest` y `validar --implementado` en verde |
-| **D** | Crear `planes-de-implementacion` (`0.1.0` → `1.0.0`) + herramientas y pruebas | Generar con `uxyngraphar generar desde` en el catálogo de autor; completar núcleo, 6 fases, 4 skills, `plantillas/plan.md` (+ variante `compacto`), `referencia/` (guía de granularidad por perfil de modelo y handoff), 2–3 ejemplos, `scripts/planificador.py`, `scripts/verificar-planes.py`, `HERRAMIENTAS.md` y `pruebas/test_planificador.py` | `listo: true`, `unittest` y `--implementado` con 0 errores |
-| **E** | Evolución menor de vecinos | (1) `instrucciones-aprobadas` `1.1.0 → 1.2.0`: añadir campos `acto`, `plan_id`, `vinculos_entrada`, `vinculos_salida` en plantillas y comprobación en `verificar-ciclo.py`, citando `vinculador-de-procesos` y `planes-de-implementacion`; (2) actualizar `fuera_de_alcance` / complementarios de `herramientas-autorizadas`, `preguntas-de-clarificacion` y `revision-humana` + `CHANGELOG.md` | Citas coherentes y pruebas de vecinos en verde |
-| **F** | Dogfood y presets en el kit | Persona instala los sistemas faltantes de `kit-base` (`vinculador-de-procesos`, `planes-de-implementacion`, `preguntas-de-clarificacion`, `revision-humana`, `mapa-de-modulos`, `deuda-y-mejoras`, `evolucion-del-sistema`, `decisiones-de-arquitectura`); guarda `.uxyngraphar/flujos/kit-base.json` (`modo: "trabajar_con"`) y activa el preset | Flujo dogfood operativo y checklist §10 en verde |
-| **G** | Flujos guardados y publicación | Publicar `vinculador-de-procesos` (`1.0.0`), `planes-de-implementacion` (`1.0.0`) y los vecinos actualizados en el Mercado; guardar y publicar los flujos `kit-base-esencial` (6) y `kit-base` (11) con `uxyngraphar flujos-guardados guardar` / `publicar` | Cualquier repo adopta el conjunto con `flujos-guardados traer` |
-| **H** | Cierre con vínculos | Cerrar la(s) `INS-*` con `vinculos_salida`, actualizar `ESTADO.md` y registrar cualquier `MEJ-*` o `EVO-*` detectada | Ciclo completo validado por sus propios verificadores |
+| **A** | Autorizar el trabajo | **Completada** (`INS-20261207-vinculador-de-procesos`, `INS-20261207-planes-de-implementacion`, `INS-20261207-vecinos-y-flujos-base`) | Instrucciones aprobadas y cerradas |
+| **B** | Crear `vinculador-de-procesos` (`1.0.0`) | **Completada** en `~/.uxyngraphar/catalogo/vinculador-de-procesos/` | `errores: []`, `avisos: []`, `--implementado: true` |
+| **C** | Herramientas y pruebas del vinculador | **Completada** (`scripts/vinculador.py`, `scripts/verificar-vinculos.py`, `test_vinculador.py`) | 4/4 pruebas en verde |
+| **D** | Crear `planes-de-implementacion` (`1.0.0`) + herramientas y pruebas | **Completada** en `~/.uxyngraphar/catalogo/planes-de-implementacion/` (`scripts/planificador.py`, `scripts/verificar-planes.py`, `test_planificador.py`) | `errores: []`, `avisos: []`, 3/3 pruebas en verde, `--implementado: true` |
+| **E** | Evolución menor de vecinos | **Completada** (`instrucciones-aprobadas` `1.2.0`, `herramientas-autorizadas` `1.0.1`, `preguntas-de-clarificacion` `1.0.1`, `revision-humana` `1.0.1`, `mapa-de-modulos` `1.0.1`) | 43/43 pruebas en verde y 11/11 sistemas de `kit-base` validados contra motor `1.9.6` y `1.9.7` |
+| **F** | Dogfood y presets en el kit | **Pendiente de confirmación humana** (MCP `install_system` / `update_system` / `change_flow`); validado end-to-end en repo temporal con `kit-base` (20/20 verificaciones en código 0) | Confirmación de la persona sobre las frases MCP y ejecución del checklist §10 |
+| **G** | Flujos guardados y publicación | **Parcial:** `kit-base-esencial` y `kit-base` guardados en `~/.uxyngraphar/flujos/` + `publicar --simular` en verde para los 7 paquetes; **pendiente** publicación en vivo en el Mercado | Confirmación de la persona para `uxyngraphar publicar` y `flujos-guardados publicar` |
+| **H** | Cierre con vínculos | **Parcial:** cerradas las `INS-*` de catálogo; pendiente cierre final tras dogfood F | Ciclo completo validado en `.uxyngraphar/` |
 
 **Orden estricto:** `A → B → C → D → E → F → G → H` (sin `INS-*` aprobada no se modifica el catálogo).
 
