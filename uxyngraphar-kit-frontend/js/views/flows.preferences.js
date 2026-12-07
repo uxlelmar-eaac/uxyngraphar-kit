@@ -33,4 +33,10 @@ export const formatDate = (text) => {
 };
 
 // Spanish aliases (1.x compatibility): still imported by unmigrated views.
-export { systemsText as sistemasTexto, projectsText as proyectosTexto, formatDate as fecha };
+export {
+  readPref as leerPreferencia,
+  savePref as guardarPreferencia,
+  systemsText as sistemasTexto,
+  projectsText as proyectosTexto,
+  formatDate as fecha,
+};

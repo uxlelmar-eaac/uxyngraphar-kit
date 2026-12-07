@@ -4,7 +4,7 @@ import { get, post, catalog } from "../api.js";
 import { h, clear, button, notify, icon } from "../ui.js";
 import { t } from "../i18n/index.js";
 import { MODOS } from "../flow.js";
-import { estado as viewState, guardarPreferencia as savePref } from "./flows.preferences.js";
+import { estado as viewState, savePref } from "./flows.preferences.js";
 import { aplicar as apply, desdeProyecto } from "./flows.apply.js";
 import { crearListaFlujos as createFlowsList } from "./flows.list.js";
 import { crearDetalleFlujos as createFlowsDetail } from "./flows.detail.js";

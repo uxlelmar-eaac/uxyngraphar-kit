@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.9.9
+
+- **Panel / arranque ES (`flows.view.js` + `flows.preferences.js`):** corrige el `SyntaxError` de enlazado ES (`flows.view.js` importaba `guardarPreferencia`, eliminado tras la migración a `savePref` en `flows.preferences.js`), que impedía ejecutar `app.js` y dejaba todas las secciones del panel en blanco (sin iconos ni contenido). `flows.view.js` importa `savePref` directamente y `flows.preferences.js` exporta además los alias `leerPreferencia`/`guardarPreferencia`.
+- **Panel / textos e i18n:** traduce las familias en `my-systems.view.js` y `my-systems.card.js` vía `t(FAMILIAS[...])` (evita mostrar claves crudas `flows.family.*`) y añade las claves faltantes `review.add_note`, `review.highlight` y `csl.all_systems` en `locales/{es,en}/panel.json`.
+- **Pruebas:** añade `test_js_del_panel_enlaza_modulos_es` en `test_estilos.py` para verificar el enlazado completo del grafo ES de `app.js` (más allá de `node --check`).
+
 ## 1.9.8
 
 - **Panel / versión instalada (`WEB`):** `panel.py` resuelve `uxyngraphar-kit-frontend/` buscando primero en `parents[4]` (raíz de cada versión instalada en `~/.uxyngraphar/versiones/X.Y.Z/`) y luego en `parents[5]` (raíz del repositorio). Corrige el `404 no encontrado` al abrir el panel desde una instalación en `1.9.7`. Añade comprobación en `test_instalador` y en el smoke test de `publicar.yml`.

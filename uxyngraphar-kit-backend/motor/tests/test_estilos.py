@@ -90,6 +90,64 @@ class EstilosDelPanel(unittest.TestCase):
                 malos.append(f"{ruta.relative_to(WEB)}: {(r.stderr or r.stdout).strip().splitlines()[-1]}")
         self.assertEqual(malos, [], "JS inválido:\n" + "\n".join(malos))
 
+    def test_js_del_panel_enlaza_modulos_es(self):
+        """Un export faltante rompe el grafo ES de app.js y deja todas las secciones en blanco."""
+        import_re = re.compile(r"(?:import|export)\s*\{([^}]+)\}\s*from\s*['\"](\.[^'\"]+)['\"]")
+        decl_re = re.compile(r"export\s+(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z0-9_$]+)")
+        list_re = re.compile(r"export\s*\{([^}]+)\}(?!\s*from)")
+        reexport_re = re.compile(r"export\s*\{([^}]+)\}\s*from\s*['\"][^'\"]+['\"]")
+
+        exports_por_archivo: dict[Path, set[str]] = {}
+        archivos = sorted((WEB / "js").rglob("*.js"))
+        for ruta in archivos:
+            src = ruta.read_text(encoding="utf-8")
+            ex = set(decl_re.findall(src))
+            for bloque in list_re.findall(src) + reexport_re.findall(src):
+                for parte in bloque.split(","):
+                    limpio = parte.strip()
+                    if not limpio:
+                        continue
+                    ex.add(limpio.split(" as ")[-1].strip())
+            exports_por_archivo[ruta.resolve()] = ex
+
+        rotos = []
+        for ruta in archivos:
+            src = ruta.read_text(encoding="utf-8")
+            for bloque, rel in import_re.findall(src):
+                destino = (ruta.parent / rel).resolve()
+                if destino not in exports_por_archivo:
+                    rotos.append(f"{ruta.relative_to(WEB)} -> destino inexistente {rel}")
+                    continue
+                for parte in bloque.split(","):
+                    limpio = parte.strip()
+                    if not limpio:
+                        continue
+                    nombre = limpio.split(" as ")[0].strip()
+                    if nombre not in exports_por_archivo[destino]:
+                        rotos.append(f"{ruta.relative_to(WEB)} importa '{nombre}' que no exporta {destino.relative_to(WEB)}")
+        self.assertEqual(rotos, [], "Imports ES rotos:\n" + "\n".join(rotos))
+
+        if shutil.which("node"):
+            programa = (
+                "class FakeNode {}\n"
+                "const el = () => ({ addEventListener: () => {}, querySelectorAll: () => [], "
+                "querySelector: () => null, prepend: () => {}, replaceChildren: () => {}, "
+                "classList: { toggle: () => {}, contains: () => false }, setAttribute: () => {}, "
+                "removeAttribute: () => {}, append: () => {}, dataset: {} });\n"
+                "globalThis.Node = FakeNode;\n"
+                "globalThis.document = { getElementById: el, querySelector: () => null, querySelectorAll: () => [], "
+                "addEventListener: () => {}, documentElement: {}, createElement: el, createElementNS: el, "
+                "createTextNode: () => new FakeNode() };\n"
+                "globalThis.window = { addEventListener: () => {}, scrollTo: () => {} };\n"
+                "globalThis.location = { hash: '#/conectar', pathname: '/' };\n"
+                "globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };\n"
+                "globalThis.history = { replaceState: () => {} };\n"
+                "globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({}) });\n"
+                f"await import({(WEB / 'js' / 'app.js').resolve().as_uri()!r});\n"
+            )
+            r = subprocess.run(["node", "--input-type=module", "-e", programa], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r.returncode, 0, r.stderr or r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

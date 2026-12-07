@@ -36,7 +36,7 @@ export function createSystemCard(ctx) {
         s.estado === "local" && s.implementado === true ? badge(t("my_systems.card.implemented"), "bien") : null,
         s.estado === "local" && s.implementado === false && !s.errores.length ? badge(t("my_systems.card.skeleton"), "aviso") : null,
         s.archivado ? badge(t("my_systems.card.archived"), "nota") : null,
-        s.familia ? badge(FAMILIAS[s.familia] || s.familia) : null,
+        s.familia ? badge(FAMILIAS[s.familia] ? t(FAMILIAS[s.familia]) : s.familia) : null,
         s.version ? h("span", { class: "tenue", text: `v${s.version}` }) : null),
       s.descripcion ? h("p", { class: "tenue descripcion-corta", text: s.descripcion }) : null,
       h("div", { class: "tenue detalle-sistema" },

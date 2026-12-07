@@ -175,7 +175,7 @@ export async function vista(params, { ir: go }) {
   const search = h("input", { type: "search", class: "sistemas-buscar", placeholder: t("my_systems.view.search_placeholder"), "aria-label": t("my_systems.view.search_aria") });
   search.addEventListener("input", () => { filters.texto = search.value.trim().toLowerCase(); render(); });
   const familySelect = h("select", { class: "sistemas-sel", "aria-label": t("my_systems.view.family_aria") }, h("option", { value: "", text: t("my_systems.view.families") }),
-    Object.entries(FAMILIAS).map(([v, label]) => h("option", { value: v, text: label })));
+    Object.entries(FAMILIAS).map(([v, key]) => h("option", { value: v, text: t(key) })));
   familySelect.addEventListener("change", () => { filters.familia = familySelect.value; render(); });
   const sortSelect = h("select", { class: "sistemas-sel", "aria-label": t("projects.sort_aria") },
     [["manual", "projects.sort.manual"], ["titulo", "my_systems.view.sort.title"], ["estado", "my_systems.view.sort.pending"], ["familia", "my_systems.view.sort.family"]]
