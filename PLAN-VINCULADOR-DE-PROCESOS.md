@@ -115,6 +115,7 @@ flowchart TD
   C1 -->|consultar - solo lectura| R0["Lectura minima: ESTADO + area (sin editar)"]
   C1 -->|usar-herramienta| HA["herramientas-autorizadas (HER vigente)"]
   C1 -->|revisar-pendientes| RH["revision-humana (REVISION.md)"]
+  C1 -->|crear-sistema| SDG["sistemas-de-gobernanza-nuevos (SDG rondas + --implementado)"]
   C1 -->|auditar| AT["auditorias-tecnicas / verificaciones-vivas"]
   C1 -->|operar| MO["manuales-operativos + HER o INS"]
   C1 -->|planificar o cambio complejo >5 archivos / multi-sesion| PRE1{"¿Decision abierta?"}
@@ -179,6 +180,7 @@ Diseñado para superar la compuerta **`uxyngraphar validar vinculador-de-proceso
 | Mantener fichas espejo 1:1 del código | `documentacion-espejo` |
 | Contrastar documentación viva contra el código | `verificaciones-vivas` |
 | Ejecutar runbooks o procedimientos de operación | `manuales-operativos` |
+| Entrevistar, especificar y materializar un nuevo sistema de gobernanza v1 (`SDG-*`) | `sistemas-de-gobernanza-nuevos` |
 | Cambiar `flujo.uxyn.json` o instalar/actualizar sistemas en el repositorio | `null` |
 
 ### 4.3 Modelo de vinculación en dos capas (`referencia/tabla-enrutadora.md`)
@@ -201,6 +203,7 @@ Diseñado para superar la compuerta **`uxyngraphar validar vinculador-de-proceso
 | `adoptar` | Incorporar gobernanza o crear mapa inicial en un repo | `planes-de-implementacion` (si es multi-fase) o `instrucciones-aprobadas` (variante `adopcion`) | Secuencia acordada con la persona | Guías de adopción + índice | Áreas, ajustes, `MATRIZ-COBERTURA.md`, `EVO` si gaps |
 | `operar` | Despliegue, migración operativa o incidente | `manuales-operativos` + `herramientas-autorizadas` o `instrucciones-aprobadas` | Confirmar runbook con la persona | Solo el manual citado | Evidencia operativa + actualización del manual si cambió |
 | `revisar-pendientes` | Decidir fichas abiertas en uno o varios sistemas | `revision-humana` | Listar pendientes del sistema pedido | `REVISION.md` / resumen de pendientes | Decisiones aplicadas vía comandos de cada sistema dueño |
+| `crear-sistema` | Diseñar e implementar un nuevo sistema de gobernanza v1 | `sistemas-de-gobernanza-nuevos` | Entrevista acotada (≤5 preguntas) + `uxyngraphar crear` / `--implementado` | `ajustes.uxyn.json` + catálogo + `protocolo-v1.md` | Ficha `SDG-*` cerrada + sistema validado (`--implementado`, 0 errores) |
 
 #### Capa 2 — Activación transversal por momento (vinculación con todos los sistemas instalados)
 
@@ -417,16 +420,17 @@ El ciclo mínimo completo para contextualizar, planificar con rigor, delegar a m
 | `preguntas-de-clarificacion` | Resuelve decisiones abiertas antes de planificar o redactar instrucciones (`PRE-*`) | Existe en catálogo; instalar en dogfood |
 | `revision-humana` | Bandeja única de pendientes humanos de todos los sistemas (`REVISION.md`) | Existe en catálogo; instalar en dogfood |
 
-### 6.2 Nivel 2 — Conjunto base completo (`kit-base`, +5 sistemas = 11 sistemas)
-Suma toda la esencia restante del antepasado:
+### 6.2 Nivel 2 — Conjunto base completo (`kit-base`, +6 sistemas = 12 sistemas)
+Suma toda la esencia restante del antepasado y la capacidad de diseñar sistemas nuevos fieles al protocolo v1:
 
-| Sistema | Esencia del antepasado que cubre | Estado en catálogo |
+| Sistema | Esencia del antepasado / capacidad que cubre | Estado en catálogo |
 |---|---|---|
-| `mapa-de-modulos` | Sucesor de `25-areas/<id>/CONTEXTO.md` (contexto por dominio, mapa de lectura, `depends_on` sin ciclos) | Existe en catálogo; instalar en dogfood |
-| `deuda-y-mejoras` | Sucesor de cola `45-mejoras-propuestas/` (anti-desvío de producto, ≤3 al cerrar) | Existe en catálogo; instalar en dogfood |
-| `evolucion-del-sistema` | Sucesor de cola `46-evolucion-documentacion/` (gaps de gobernanza y `MATRIZ-COBERTURA.md`, ≤2 al cerrar) | Existe en catálogo; instalar en dogfood |
-| `documentacion-espejo` | Sucesor de `50-sistema-integral/` (lectura 0 por defecto, sync incremental al cerrar) | Instalado en dogfood (`1.0.0`) |
-| `decisiones-de-arquitectura` | Sucesor de `20-decisiones/` (ADRs `aceptada` con precedencia en su dominio) | Existe en catálogo; instalar en dogfood |
+| `mapa-de-modulos` | Sucesor de `25-areas/<id>/CONTEXTO.md` (contexto por dominio, mapa de lectura, `depends_on` sin ciclos) | Listo en catálogo (`1.0.1`); pendiente dogfood F |
+| `deuda-y-mejoras` | Sucesor de cola `45-mejoras-propuestas/` (anti-desvío de producto, ≤3 al cerrar) | Listo en catálogo (`1.0.0`); pendiente dogfood F |
+| `evolucion-del-sistema` | Sucesor de cola `46-evolucion-documentacion/` (gaps de gobernanza y `MATRIZ-COBERTURA.md`, ≤2 al cerrar) | Listo en catálogo (`1.0.1`); pendiente dogfood F |
+| `documentacion-espejo` | Sucesor de `50-sistema-integral/` (lectura 0 por defecto, sync incremental al cerrar) | Listo en catálogo (`1.0.0`); pendiente dogfood F |
+| `decisiones-de-arquitectura` | Sucesor de `20-decisiones/` (ADRs `aceptada` con precedencia en su dominio) | Listo en catálogo (`1.0.0`); pendiente dogfood F |
+| `sistemas-de-gobernanza-nuevos` | Diseña y materializa nuevos sistemas v1 (`SDG-*`) en 1–5 rondas progresivas + `--implementado` | Listo en catálogo (`1.0.0`); integrado en `kit-base` y acto `crear-sistema` |
 
 ### 6.3 Nivel 3 — Extensiones opcionales (vinculadas automáticamente en Capa 2 si están instaladas)
 - **Salud, investigación y operación:** `auditorias-tecnicas` (R-05), `verificaciones-vivas` (contraste docs ↔ código), `manuales-operativos` (acto `operar`), `documentos-archivados`.
@@ -470,7 +474,7 @@ Los 6 sistemas de disciplina ya instalados en el dogfood del kit permanecen inst
 | **B** | Crear `vinculador-de-procesos` (`1.0.0`) | **Completada** en `~/.uxyngraphar/catalogo/vinculador-de-procesos/` | `errores: []`, `avisos: []`, `--implementado: true` |
 | **C** | Herramientas y pruebas del vinculador | **Completada** (`scripts/vinculador.py`, `scripts/verificar-vinculos.py`, `test_vinculador.py`) | 4/4 pruebas en verde |
 | **D** | Crear `planes-de-implementacion` (`1.0.0`) + herramientas y pruebas | **Completada** en `~/.uxyngraphar/catalogo/planes-de-implementacion/` (`scripts/planificador.py`, `scripts/verificar-planes.py`, `test_planificador.py`) | `errores: []`, `avisos: []`, 3/3 pruebas en verde, `--implementado: true` |
-| **E** | Evolución menor de vecinos | **Completada** (`instrucciones-aprobadas` `1.2.0`, `herramientas-autorizadas` `1.0.1`, `preguntas-de-clarificacion` `1.0.1`, `revision-humana` `1.0.1`, `mapa-de-modulos` `1.0.1`) | 43/43 pruebas en verde y 11/11 sistemas de `kit-base` validados contra motor `1.9.6` y `1.9.7` |
+| **E** | Evolución menor de vecinos e integración de creador de sistemas | **Completada** (`vinculador-de-procesos` `1.0.1`, `instrucciones-aprobadas` `1.2.1`, `evolucion-del-sistema` `1.0.1`, `sistemas-de-gobernanza-nuevos` `1.0.0`, `herramientas-autorizadas` `1.0.1`, `preguntas-de-clarificacion` `1.0.1`, `revision-humana` `1.0.1`, `mapa-de-modulos` `1.0.1`) | Pruebas en verde y 12/12 sistemas de `kit-base` validados (`--implementado`, 0 errores) |
 | **F** | Dogfood y presets en el kit | **Pendiente de confirmación humana** (MCP `install_system` / `update_system` / `change_flow`); validado end-to-end en repo temporal con `kit-base` (20/20 verificaciones en código 0) | Confirmación de la persona sobre las frases MCP y ejecución del checklist §10 |
 | **G** | Flujos guardados y publicación | **Parcial:** `kit-base-esencial` y `kit-base` guardados en `~/.uxyngraphar/flujos/` + `publicar --simular` en verde para los 7 paquetes; **pendiente** publicación en vivo en el Mercado | Confirmación de la persona para `uxyngraphar publicar` y `flujos-guardados publicar` |
 | **H** | Cierre con vínculos | **Parcial:** cerradas las `INS-*` de catálogo; pendiente cierre final tras dogfood F | Ciclo completo validado en `.uxyngraphar/` |
@@ -497,7 +501,7 @@ Los 6 sistemas de disciplina ya instalados en el dogfood del kit permanecen inst
 - [ ] `vinculador-de-procesos` creado por generador, con `scripts/vinculador.py`, `scripts/verificar-vinculos.py`, pruebas y `--implementado` en verde (fases B–C).
 - [ ] `planes-de-implementacion` creado por generador, con `scripts/planificador.py`, `scripts/verificar-planes.py`, pruebas y `--implementado` en verde (fase D).
 - [ ] `instrucciones-aprobadas` actualizado a `1.2.0` con `acto`, `plan_id`, `vinculos_entrada`, `vinculos_salida` (fase E).
-- [ ] Instalados en el dogfood todos los sistemas de `kit-base` (11 sistemas + los 6 de disciplina ya instalados).
+- [ ] Instalados en el dogfood todos los sistemas de `kit-base` (12 sistemas, incluyendo `sistemas-de-gobernanza-nuevos`, más los 6 de disciplina ya instalados).
 - [ ] Preset `.uxyngraphar/flujos/kit-base.json` guardado por la persona con `modo: "trabajar_con"` y `trabajar_con: "vinculador-de-procesos"`.
 - [ ] Prueba 1 — pregunta de solo lectura (`consultar`): responde sin editar ni abrir instrucción.
 - [ ] Prueba 2 — pedido vago de cambio: clasifica `acto`, abre `preguntas-de-clarificacion` antes de planificar o redactar `INS-*`, no edita código.
