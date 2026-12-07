@@ -1,6 +1,0 @@
-#!/usr/bin/env bash
-# Cierra el panel abierto (el de este árbol o el que use la misma UXYNGRAPHAR_HOME).
-# Misma casa que ./panel: ~/.uxyngraphar por defecto.
-set -euo pipefail
-cd "$(dirname "$0")"
-exec python3 motor/uxyngraphar.py panel --cerrar "$@"

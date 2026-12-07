@@ -1,7 +1,0 @@
-#!/usr/bin/env bash
-# Abre el panel (GUI) desde el código del repo, sin reinstalar.
-# Usa tu ~/.uxyngraphar por defecto. Para una casa aislada:
-#   UXYNGRAPHAR_HOME=/tmp/uxyn-dev ./panel
-set -euo pipefail
-cd "$(dirname "$0")"
-exec python3 motor/uxyngraphar.py panel "$@"
