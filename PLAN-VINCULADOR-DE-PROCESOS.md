@@ -3,7 +3,7 @@
 **Estado:** fases A–E y flujos guardados (`kit-base-esencial`, `kit-base`) completados y validados (`--implementado`, 0 errores); fases F–G listas a espera de confirmación explícita de la persona (frases MCP de instalación/flujo en `.uxyngraphar/` y publicación en el Mercado).  
 **Versión base auditada:** motor `1.9.7` (últimos ADRs: [`ADR-0016`](./uxyngraphar-kit-backend/motor/docs/ADR-0016-kit-agentes-y-nucleo.md) y [`ADR-0017`](./uxyngraphar-kit-backend/motor/docs/ADR-0017-code-english-i18n.md)).  
 **Alcance:** [`uxyngraphar-kit`](.) y catálogo de sistemas del autor.  
-**Antepasado analizado:** pack documental v1.1.0 de [`uxconstructar-frontend/docs`](../../uxconstructar/uxconstructar-frontend/docs) (`PROTOCOLO.md`, `AGENTES.md`, `REGLAS.md`, `00-nucleo/*`, `05-instrucciones/_PLANTILLA.md`, `10-guias/ciclo-integral-actos.md`, `35-herramientas/autorizadas/decisiones-pendientes.md`, `ESTADO.md`, `scripts/validar-documentacion.sh`).  
+**Antepasado analizado:** pack documental v1.1.0 de `uxconstructar-frontend/docs` (`../../uxconstructar/uxconstructar-frontend/docs`: `PROTOCOLO.md`, `AGENTES.md`, `REGLAS.md`, `00-nucleo/*`, `05-instrucciones/_PLANTILLA.md`, `10-guias/ciclo-integral-actos.md`, `35-herramientas/autorizadas/decisiones-pendientes.md`, `ESTADO.md`, `scripts/validar-documentacion.sh`).  
 **Este documento:** fija (1) la esencia extraída del antepasado, (2) el contrato completo del sistema fundamental `vinculador-de-procesos`, (3) el contrato completo del sistema planificador `planes-de-implementacion` (diseñado para continuidad entre sesiones y separación *modelo superior planifica → modelo ligero ejecuta*), y (4) la arquitectura del conjunto base (`kit-base`) como preset de proyecto y flujo publicable. **No implementa** todavía sistemas ni modifica `.uxyngraphar/`; la ejecución ocurre tras `INS-*` aprobada (fases A–H).
 
 ---
@@ -13,7 +13,7 @@
 Antes de tocar el catálogo o el dogfood del kit, el agente que ejecute las fases A–H debe:
 
 1. Leer [`AGENTS.md`](./AGENTS.md) y [`uxyngraphar-kit-backend/locales/es/docs/AGENTES.md`](./uxyngraphar-kit-backend/locales/es/docs/AGENTES.md).
-2. Leer [`.uxyngraphar/flujo.uxyn.json`](./.uxyngraphar/flujo.uxyn.json) e [`.uxyngraphar/indice.uxyn.md`](./.uxyngraphar/indice.uxyn.md).
+2. Leer `.uxyngraphar/flujo.uxyn.json` e `.uxyngraphar/indice.uxyn.md`.
 3. Seguir [`uxyngraphar-kit-backend/motor/docs/GUIA-PARA-AGENTES.md`](./uxyngraphar-kit-backend/motor/docs/GUIA-PARA-AGENTES.md): **siempre con el generador** (`uxyngraphar generar …` o `crear`), nunca copiando `_base/` ni otro sistema a mano.
 4. Cumplir [`ESPECIFICACION.md`](./uxyngraphar-kit-backend/motor/docs/ESPECIFICACION.md) (§2.6 compuerta `--implementado`, §5–6 `flujo.uxyn.json` y activación), [`NOMENCLATURA.md`](./uxyngraphar-kit-backend/motor/docs/NOMENCLATURA.md), [`GUIA-DE-SISTEMAS.md`](./uxyngraphar-kit-backend/motor/docs/GUIA-DE-SISTEMAS.md) y [`CALIDAD-DE-SKILLS.md`](./uxyngraphar-kit-backend/motor/docs/CALIDAD-DE-SKILLS.md).
 5. Respetar las seis fronteras congeladas `1.x` de [`ADR-0017-code-english-i18n.md`](./uxyngraphar-kit-backend/motor/docs/ADR-0017-code-english-i18n.md) §4 (protocolo v1, sellos `*.uxyn.*`, `manifiesto_formato == 1`, `_base/scripts/uxyn/`).
@@ -515,8 +515,8 @@ Los 6 sistemas de disciplina ya instalados en el dogfood del kit permanecen inst
 |---|---|
 | [`AGENTS.md`](./AGENTS.md) | Entrada de agentes en el repositorio del kit |
 | [`uxyngraphar-kit-backend/locales/es/docs/AGENTES.md`](./uxyngraphar-kit-backend/locales/es/docs/AGENTES.md) | Reglas para tocar catálogo fuente y motor |
-| [`.uxyngraphar/flujo.uxyn.json`](./.uxyngraphar/flujo.uxyn.json) | Flujo dogfood actual del kit |
-| [`.uxyngraphar/indice.uxyn.md`](./.uxyngraphar/indice.uxyn.md) | Sistemas instalados hoy en el kit |
+| `.uxyngraphar/flujo.uxyn.json` | Flujo dogfood actual del kit |
+| `.uxyngraphar/indice.uxyn.md` | Sistemas instalados hoy en el kit |
 | [`ADR-0016-kit-agentes-y-nucleo.md`](./uxyngraphar-kit-backend/motor/docs/ADR-0016-kit-agentes-y-nucleo.md) | Agentes locales, núcleo inmutable y MCP |
 | [`ADR-0017-code-english-i18n.md`](./uxyngraphar-kit-backend/motor/docs/ADR-0017-code-english-i18n.md) | Seis fronteras congeladas `1.x` e i18n |
 | [`ESPECIFICACION.md`](./uxyngraphar-kit-backend/motor/docs/ESPECIFICACION.md) | Protocolo v1, compuerta `--implementado`, `flujo.uxyn.json` y `flujos-guardados` |
@@ -525,9 +525,9 @@ Los 6 sistemas de disciplina ya instalados en el dogfood del kit permanecen inst
 | [`NOMENCLATURA.md`](./uxyngraphar-kit-backend/motor/docs/NOMENCLATURA.md) | Ids, status en español, activación y nombres de scripts |
 | [`CALIDAD-DE-SKILLS.md`](./uxyngraphar-kit-backend/motor/docs/CALIDAD-DE-SKILLS.md) | Estándar de calidad para `SKILL.md` |
 | [`vocabulario.json`](./uxyngraphar-kit-backend/motor/common/config/vocabulario.json) | Mapa de status heredados → vocabulario ES |
-| [`ciclo-vinculante.md`](../../uxconstructar/uxconstructar-frontend/docs/00-nucleo/ciclo-vinculante.md) | Grafo de actos original del antepasado |
-| [`PROTOCOLO.md`](../../uxconstructar/uxconstructar-frontend/docs/PROTOCOLO.md) | Reglas R-01–R-18 y jerarquía normativa del antepasado |
-| [`eficiencia-ia.md`](../../uxconstructar/uxconstructar-frontend/docs/00-nucleo/eficiencia-ia.md) | Presupuesto mínimo de lectura y fases del antepasado |
+| `../../uxconstructar/uxconstructar-frontend/docs/00-nucleo/ciclo-vinculante.md` | Grafo de actos original del antepasado |
+| `../../uxconstructar/uxconstructar-frontend/docs/PROTOCOLO.md` | Reglas R-01–R-18 y jerarquía normativa del antepasado |
+| `../../uxconstructar/uxconstructar-frontend/docs/00-nucleo/eficiencia-ia.md` | Presupuesto mínimo de lectura y fases del antepasado |
 
 ---
 
