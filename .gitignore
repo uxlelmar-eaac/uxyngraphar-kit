@@ -21,3 +21,4 @@ spanish/sistemas-de-gobernanza/*/scripts/comun/
 # >>> uxyngraphar (no subir a git: lo gestiona «uxyngraphar git»)
 /.uxyngraphar/
 # <<< uxyngraphar
+/!entorno-simulado/
