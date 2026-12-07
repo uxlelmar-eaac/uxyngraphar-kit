@@ -169,6 +169,16 @@ class TestInstalacion(Entorno):
         v = self.uxyngraphar("version")
         self.assertEqual(v.returncode, 0, v.stderr)
         self.assertIn(VERSION, v.stdout)
+        # El panel instalado debe encontrar uxyngraphar-kit-frontend/ junto a motor/ (parents[4]).
+        motor_instalado = self.uxy / "versiones" / VERSION / "motor"
+        chk = subprocess.run(
+            [sys.executable, "-c",
+             "import sys; sys.path.insert(0, sys.argv[1]); import path_motor, panel; "
+             "assert panel.WEB.is_dir(), panel.WEB; assert panel.static_file('/') is not None",
+             str(motor_instalado)],
+            capture_output=True, text=True, env=self.env, encoding="utf-8",
+        )
+        self.assertEqual(chk.returncode, 0, chk.stdout + chk.stderr)
         if not WINDOWS:
             self.assertTrue(os.access(self.lanzador(), os.X_OK))
             self.assertIn(arranque.BLOQUE_INI, self.perfil().read_text())

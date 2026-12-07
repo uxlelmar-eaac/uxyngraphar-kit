@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.9.8
+
+- **Panel / versión instalada (`WEB`):** `panel.py` resuelve `uxyngraphar-kit-frontend/` buscando primero en `parents[4]` (raíz de cada versión instalada en `~/.uxyngraphar/versiones/X.Y.Z/`) y luego en `parents[5]` (raíz del repositorio). Corrige el `404 no encontrado` al abrir el panel desde una instalación en `1.9.7`. Añade comprobación en `test_instalador` y en el smoke test de `publicar.yml`.
+
 ## 1.9.7
 
 - **Repo / distribución — separación backend y frontend:** el motor (`motor/`), el catálogo fuente (`governance-systems/`), los textos (`locales/`) y la configuración de desarrollo (`pyproject.toml`) viven en `uxyngraphar-kit-backend/` y el panel web (antes `motor/web/`) en `uxyngraphar-kit-frontend/`, en la raíz del repo; se retiran los scripts heredados `panel`, `parar` y `probar`. El panel sirve el frontend desde la carpeta propia (`parents[5]`) y el zip de release lo empaqueta junto a `motor/` (mismo diseño dentro de cada versión instalada); el icono de accesos directos lee la nueva ruta con respaldo de la antigua (`motor/web/`) para versiones previas. Ajusta `_is_publishable`/`publish_arcname`, CI (`pruebas.yml`, `publicar.yml`), pruebas que leían `motor/web`, `ADR-0017` y la documentación de raíz. Sin cambios de API ni de comportamiento.

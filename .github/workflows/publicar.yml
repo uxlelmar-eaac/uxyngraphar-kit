@@ -70,7 +70,8 @@ jobs:
           url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/instalar-uxyngraphar.py"
           if curl -fsSL --retry 5 --retry-delay 5 "$url" \
                | UXYNGRAPHAR_HOME="$casa" UXYNGRAPHAR_CONSOLE=1 UXYNGRAPHAR_NO_SHORTCUTS=1 UXYNGRAPHAR_NO_PATH=1 python3 - --version "$version" \
-             && "$casa/bin/uxyngraphar" version | grep -q "uxyngraphar ${version}"; then
+             && "$casa/bin/uxyngraphar" version | grep -q "uxyngraphar ${version}" \
+             && python3 -c "import sys; sys.path.insert(0, sys.argv[1]); import path_motor, panel; assert panel.static_file('/') is not None" "$casa/versiones/${version}/motor"; then
             echo "Release ${version} installs and boots cleanly."
           else
             gh release edit "$GITHUB_REF_NAME" --draft=true

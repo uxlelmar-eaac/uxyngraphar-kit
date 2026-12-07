@@ -21,8 +21,19 @@ import casa as home_mod
 import procesos as procs
 import rutas_panel as panel_routes
 
-# Frontend del panel: carpeta propia del kit (junto a uxyngraphar-kit-backend en el repo y en cada versión instalada).
-WEB = Path(__file__).resolve().parents[5] / "uxyngraphar-kit-frontend"
+def _frontend_dir() -> Path:
+    """Locate `uxyngraphar-kit-frontend/` in an installed version (`parents[4]`) or repo checkout (`parents[5]`)."""
+    here = Path(__file__).resolve()
+    for ancestor in (here.parents[4], here.parents[5]):
+        candidate = ancestor / "uxyngraphar-kit-frontend"
+        if candidate.is_dir():
+            return candidate
+    legacy = here.parents[3] / "web"
+    return legacy if legacy.is_dir() else here.parents[4] / "uxyngraphar-kit-frontend"
+
+
+# Frontend del panel: carpeta propia del kit (en versiones instaladas en parents[4] y en el repo en parents[5]).
+WEB = _frontend_dir()
 STATE_FILE = "panel.json"
 IDLE_TIMEOUT = 120
 MAX_BODY = 1024 * 1024
