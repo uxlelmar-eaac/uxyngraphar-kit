@@ -13,11 +13,11 @@ import specification as spec
 import fuentes as sources_mod
 import generate
 import tool as tool_mod
-import protections as protections
+import protections
 import projects as projects_mod
 import repo
 import transaction
-import vocabulary as vocabulary
+import vocabulary
 import core
 nucleo = core
 

@@ -5,7 +5,7 @@ import argparse
 
 import catalog  # noqa: E402
 import specification as spec  # noqa: E402
-import naming as naming  # noqa: E402
+import naming  # noqa: E402
 import repo  # noqa: E402
 
 

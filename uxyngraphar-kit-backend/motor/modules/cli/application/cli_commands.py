@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-import scaffolding as scaffolding  # noqa: E402
+import scaffolding  # noqa: E402
 import kit_home as home_mod  # noqa: E402
 import catalog  # noqa: E402
 import generator  # noqa: E402
@@ -337,7 +337,8 @@ def cmd_vocabulary(args) -> int:
         print(f"{len(changes)} fichas por migrar{suffix}")
         return 0
     res = vocabulario.aplicar(root)
-    backup_note = f"; respaldo en {res.get('respaldo') or res.get('backup') or ''}" if (res.get("backup") or res.get("respaldo")) else ""
+    bk = res.get("respaldo") or res.get("backup") or ""
+    backup_note = f"; respaldo en {bk}" if bk else ""
     print(f"{len(res['cambios'])} fichas migradas{backup_note}")
     return 0
 

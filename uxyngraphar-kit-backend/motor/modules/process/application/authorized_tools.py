@@ -116,7 +116,7 @@ def match_request(app_root: Path, texto: str) -> dict[str, Any] | None:
     best_score = 0
     for path in sorted(wp.tools_vigentes(app_root).glob("HER-*.md")):
         meta, body = cards.read_card(path)
-        blob = f"{meta.get('titulo', '')} {meta.get('alcance', '')} {body}".lower()
+        f"{meta.get('titulo', '')} {meta.get('alcance', '')} {body}".lower()
         tokens = [t for t in cards.slugify(meta.get("titulo") or path.stem).split("-") if len(t) > 2]
         score = sum(1 for t in tokens if t in text)
         for word in (meta.get("alcance") or "").lower().replace(",", " ").split():

@@ -15,7 +15,7 @@ import webbrowser
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-import audit as audit
+import audit
 import kit_home as home_mod
 import procesos as procs
 import rutas_panel as panel_routes

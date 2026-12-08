@@ -194,7 +194,8 @@ def _dispatch(args) -> int:
         if args.cmd == "create":
             path = catalog.crear(args.id, args.title, args.description, familia=args.family, piezas=_lista(args.pieces))
             if args.json:
-                pend = generator.pendientes(args.id); _json({"ruta": str(path), "pending": pend, "pendientes": pend, "id": args.id})
+                pend = generator.pendientes(args.id)
+                _json({"ruta": str(path), "pending": pend, "pendientes": pend, "id": args.id})
             else:
                 print(path)
                 print(f"Rellena los marcadores {{{{\u2026}}}}; \u00abuxyngraphar generar pendientes {args.id}\u00bb dice d\u00f3nde y qu\u00e9 sigue.")
@@ -202,9 +203,10 @@ def _dispatch(args) -> int:
             return cmd_importar(args)
         elif args.cmd == "piece":
             action_fn = catalog.agregar_pieza if args.action == "add" else catalog.quitar_pieza
-            errors = action_fn(args.id, getattr(args, "piece", getattr(args, "pieza", None)))
+            piece = getattr(args, "piece", getattr(args, "pieza", None))
+            errors = action_fn(args.id, piece)
             verb = "agregada" if args.action == "add" else "quitada"
-            print(f"{args.id}: pieza \u00ab{getattr(args, "piece", getattr(args, "pieza", None))}\u00bb {verb}" + "".join(f"\n  pendiente: {e}" for e in errors))
+            print(f"{args.id}: pieza \u00ab{piece}\u00bb {verb}" + "".join(f"\n  pendiente: {e}" for e in errors))
         elif args.cmd == "extension":
             errors = catalog.declarar_extension(args.id, args.carpeta, args.frase)
             clean_folder = args.carpeta.strip().strip("/")

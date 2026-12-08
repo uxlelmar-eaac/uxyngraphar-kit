@@ -139,13 +139,12 @@ def route(app_root: Path, act: str) -> dict[str, Any]:
     elif kind == "motor" or (isinstance(primary, str) and primary.startswith("motor:")):
         destination = _motor_dest(str(primary)) or {"type": "motor", "id": "unknown", "label": str(primary)}
         reason = _motor_reason(str(primary))
+    elif primary in installed:
+        destination = {"type": "system", "id": primary, "label": primary}
+        reason = f"sistema instalado: {primary}"
     else:
-        if primary in installed:
-            destination = {"type": "system", "id": primary, "label": primary}
-            reason = f"sistema instalado: {primary}"
-        else:
-            used_fallback = True
-            destination, reason = _resolve_fallback(fallback, installed, str(primary))
+        used_fallback = True
+        destination, reason = _resolve_fallback(fallback, installed, str(primary))
 
     moments = []
     for moment_id in entry.get("moments") or []:

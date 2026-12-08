@@ -16,4 +16,5 @@ from modules.distribution.application import publish as _mod  # noqa: E402
 globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
 
 if __name__ == "__main__":
+    from modules.distribution.application.publish import main
     raise SystemExit(main())

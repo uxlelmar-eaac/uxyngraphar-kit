@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import linker as linker
-import planner as planner
-import instructions as instructions
-import clarify as clarify
-import session_state as session_state
-import close_check as close_check
-import inbox as inbox
+import linker
+import planner
+import instructions
+import clarify
+import session_state
+import close_check
+import inbox
 import authorized_tools as auth_tools
 import areas
 

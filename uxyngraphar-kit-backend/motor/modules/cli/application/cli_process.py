@@ -12,7 +12,7 @@ def _json(data) -> None:
 
 
 def cmd_linker(args) -> int:
-    import linker as linker
+    import linker
 
     root = Path(args.repo).resolve()
     action = args.linker_action
@@ -63,7 +63,7 @@ def cmd_linker(args) -> int:
 
 
 def cmd_plan(args) -> int:
-    import planner as planner
+    import planner
 
     root = Path(args.repo).resolve()
     action = args.plan_action
@@ -149,7 +149,7 @@ def cmd_plan(args) -> int:
 
 
 def cmd_instruction(args) -> int:
-    import instructions as instructions
+    import instructions
 
     root = Path(args.repo).resolve()
     action = args.instruction_action
@@ -209,7 +209,7 @@ def cmd_instruction(args) -> int:
 
 
 def cmd_question(args) -> int:
-    import clarify as clarify
+    import clarify
 
     root = Path(args.repo).resolve()
     action = args.question_action
@@ -252,7 +252,7 @@ def cmd_question(args) -> int:
 
 
 def cmd_session_state(args) -> int:
-    import session_state as session_state
+    import session_state
 
     root = Path(args.repo).resolve()
     if args.write:
@@ -271,7 +271,7 @@ def cmd_session_state(args) -> int:
 
 
 def cmd_close_check(args) -> int:
-    import close_check as close_check
+    import close_check
 
     root = Path(args.repo).resolve()
     data = close_check.verify(root)
@@ -289,7 +289,7 @@ def cmd_close_check(args) -> int:
 
 
 def cmd_inbox(args) -> int:
-    import inbox as inbox
+    import inbox
 
     root = Path(args.repo).resolve()
     if getattr(args, "write", False):

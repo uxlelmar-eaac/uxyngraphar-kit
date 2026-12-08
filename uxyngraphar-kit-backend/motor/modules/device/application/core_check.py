@@ -5,7 +5,7 @@ from pathlib import Path
 
 import specification as spec
 import generate
-import protections as protections
+import protections
 
 from .core import _editor_de, _sha_indice, _sha_integridad, leer_recibo, registrar_alerta
 

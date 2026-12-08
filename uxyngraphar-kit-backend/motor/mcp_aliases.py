@@ -70,7 +70,6 @@ ARG_EN_TO_ES: dict[str, str] = {
     "act": "acto",
     "write": "escribir",
     "reason": "motivo",
-    "force": "forzar",
     "answer": "respuesta",
     "open_only": "abiertas",
 }

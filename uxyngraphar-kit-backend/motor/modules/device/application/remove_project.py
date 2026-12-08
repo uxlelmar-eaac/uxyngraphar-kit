@@ -11,7 +11,7 @@ import kit_home as home_mod
 import specification as spec
 import generate
 import groups as groups_mod
-import protections as protections
+import protections
 import projects as projects_mod
 import repo
 import connections

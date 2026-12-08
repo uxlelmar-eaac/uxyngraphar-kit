@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-import audit as audit
+import audit
 import kit_home as home_mod
 import procesos as procs
 import rutas_panel as panel_routes
@@ -182,7 +182,7 @@ def make_handler(server_ref: dict):
             builtins = {
                 "GET /api/session": lambda _d: srv.sesion(),
                 "POST /api/heartbeat": lambda _d: srv.estado_latido(),
-                "POST /api/code": lambda _d: (lambda c: {"codigo": c, "code": c})(srv.nuevo_codigo()),
+                "POST /api/code": lambda _d: (lambda c: {"codigo": c, "code": c})(srv.nuevo_codigo()),  # noqa: PLC3002
                 "POST /api/settings/lang": _set_lang,
                 "POST /api/close": lambda _d: srv.cerrar(),
                 "POST /api/restart": lambda _d: srv.cerrar(reiniciar=True),

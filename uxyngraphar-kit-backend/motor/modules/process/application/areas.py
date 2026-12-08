@@ -91,7 +91,7 @@ def refresh_index(app_root: Path) -> Path:
     wp.ensure_layout(app_root)
     areas = list_areas(app_root)
     lines = [
-        f"# AREAS\n",
+        "# AREAS\n",
         f"> Mapa mínimo del repo (motor). Actualizado: {cards.today_iso()}\n",
     ]
     if not areas:

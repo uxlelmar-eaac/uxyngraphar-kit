@@ -277,7 +277,7 @@ def normalize_argv(argv: list[str]) -> list[str]:
             if mapped_flag not in FLAG_EN_TO_ES and flag in FLAG_EN_TO_ES:
                 mapped_flag = flag
             # choice value ES→EN under EN flag
-            choice = CHOICE_EN_TO_ES.get(FLAG_EN_TO_ES.get(mapped_flag, mapped_flag), {})
+            CHOICE_EN_TO_ES.get(FLAG_EN_TO_ES.get(mapped_flag, mapped_flag), {})
             # build reverse for the ES flag key historically used
             choice_rev = {}
             for en_flag, mapping in CHOICE_EN_TO_ES.items():
