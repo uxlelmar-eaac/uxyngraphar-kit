@@ -15,7 +15,7 @@ import repo  # noqa: E402
 
 REPO_REQUIRED_COMMANDS = {
     "instalar", "actualizar", "quitar", "estado", "verificar", "indice", "flujo",
-    "retirar", "deshacer", "andamiar", "integracion",
+    "retirar", "deshacer", "andamiar", "integracion", "vinculador", "plan",
 }
 
 

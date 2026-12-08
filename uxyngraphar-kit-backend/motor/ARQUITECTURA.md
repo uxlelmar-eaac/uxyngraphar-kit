@@ -9,7 +9,7 @@ motor/
   uxyngraphar.py · path_motor.py   entrada CLI + sys.path de la API plana
   fachadas/<área>/*.py             reexportan modules/… (import catalogo, panel, …)
   distribucion/*.py                fachadas del instalador (arranque, accesos, …)
-  modules/<área>/…                 código: cli, panel, catalogo, repo, equipo, distribucion
+  modules/<área>/…                 código: cli, panel, catalog, repo, device, distribution, process
   common/config/                   nomenclatura.json · vocabulario.json
   docs/                            normas y guías
   web/ · pruebas/ · skills/
@@ -41,6 +41,7 @@ El código de negocio vive en `modules/<área>/{application,shared,integrations}
 - **Entrada.** `uxyngraphar.py` atiende las órdenes de la herramienta (versión, actualizar, usar, reparar, desinstalar) y pasa el resto a `cli.py`. El panel (`panel.py`) sirve `web/` y la API de `rutas_panel.py`; las dos vías llaman a las mismas funciones.
 - **Proyecto.** `repo.py` es el único que cambia `.uxyngraphar/sistemas-de-gobernanza/`; todo cambio pasa por `transaccion.transaccion()`. `generar.py` escribe lo generado (indice.uxyn.md, bloque de agentes, flujo.uxyn.json inicial) y `protecciones.py` las barreras pasivas.
 - **Catálogo.** `catalogo.py` lista, crea, edita, versiona y construye sistemas (con `scripts/uxyn/` copiado de `_base`). La validación está en `especificacion.py` (estructura), `piezas.py` (una función por pieza) y `nomenclatura.py` (nombres y vocabulario).
+- **Proceso (núcleo motor, ADR-0018).** `modules/process/` aporta el vinculador de actos y el planificador (`vinculador` / `plan` en CLI; tools MCP `route_act`…); artefactos en `.uxyngraphar/proceso/`. No son sistemas de catálogo.
 - **Equipo.** `casa.py` es la carpeta de datos (`~/.uxyngraphar` o `UXYNGRAPHAR_HOME`): proyectos, grupos, flujos guardados, respaldos, registros y huellas. Nada de esto vive en los repos.
 
 ## Ciclo de vida de una transacción

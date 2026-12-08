@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.10.0
+
+- **Núcleo de proceso en el motor (ADR-0018):** el vinculador de actos y el planificador de implementación dejan de ser sistemas de gobernanza instalables y pasan al motor (`modules/process/`). Siempre activos vía bloque de agentes (paso 0), CLI (`uxyngraphar vinculador`, `uxyngraphar plan`) y MCP (`route_act`, `link_map`, `list_plans`, `plan_status`, `next_plan_step`, `approve_plan`, `advance_plan`). Artefactos en `.uxyngraphar/proceso/` (mapa, `PLN-*`, índice, ajustes), protegidos como núcleo. Los ids de catálogo `vinculador-de-procesos` y `planes-de-implementacion` quedan obsoletos como sistemas. `trabajar_con` pasa a ser sistema de catálogo adicional, no el «base del kit».
+
 ## 1.9.11
 
 - **Panel / Mis sistemas (`cardFn is not a function`):** `my-systems.view.js` destructuraba `tarjeta` del resultado de `createSystemCard()`, que desde la migración a inglés devuelve `{ card }`; al abrir **Sistemas** la vista quedaba en blanco con el error en el banner. Ahora destructura `card` (`const { card: cardFn }`).

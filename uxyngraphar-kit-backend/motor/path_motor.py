@@ -6,7 +6,7 @@ import types
 from pathlib import Path
 
 MOTOR = Path(__file__).resolve().parent
-_AREAS = ("cli", "panel", "catalog", "repo", "device", "distribution")
+_AREAS = ("cli", "panel", "catalog", "repo", "device", "distribution", "process")
 
 
 def poner() -> None:

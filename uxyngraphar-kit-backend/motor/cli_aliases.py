@@ -67,6 +67,8 @@ CMD_EN_TO_ES: dict[str, str] = {
     "git": "git",
     "backup": "respaldo",
     "panel": "panel",
+    "linker": "vinculador",
+    "plan": "plan",
 }
 
 ALL_EN_TO_ES: dict[str, str] = {**TOOL_EN_TO_ES, **CMD_EN_TO_ES}
@@ -122,6 +124,11 @@ FLAG_EN_TO_ES: dict[str, str] = {
     "--projects": "--proyectos",
     "--no-download": "--sin-descargar",
     "--repair": "--reparar",
+    "--act": "--acto",
+    "--write": "--escribir",
+    "--slug": "--slug",
+    "--human": "--humano",
+    "--reason": "--motivo",
 }
 
 SUBACTION_EN_TO_ES: dict[str, dict[str, str]] = {
@@ -159,6 +166,12 @@ SUBACTION_EN_TO_ES: dict[str, dict[str, str]] = {
     },
     "usar": {"previous": "anterior"},
     "_casa": {"migrate": "migrar"},
+    "vinculador": {"route": "ruta", "map": "mapa"},
+    "plan": {
+        "new": "nuevo", "approve": "aprobar", "list": "listar", "status": "estado",
+        "next": "siguiente", "advance": "avanzar", "block": "bloquear",
+        "derive-batch": "derivar-lote", "close": "cerrar", "index": "indice",
+    },
 }
 
 CHOICE_EN_TO_ES: dict[str, dict[str, str]] = {

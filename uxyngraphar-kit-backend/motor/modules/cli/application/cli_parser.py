@@ -264,6 +264,53 @@ def build_parser() -> argparse.ArgumentParser:
     bkp_cmd.add_argument("--repo", help="URL del repositorio de GitHub")
     bkp_cmd.add_argument("--frecuencia", choices=("cambio", "diaria", "semanal", "manual"))
     bkp_cmd.add_argument("--rama", help="rama (por defecto, la principal del repositorio)")
+    link_cmd = sub.add_parser(
+        "vinculador",
+        help="núcleo motor: clasifica un acto y enruta a planificador o sistemas instalados",
+    )
+    link_sub = link_cmd.add_subparsers(dest="accion_vinculador", required=True)
+    link_route = link_sub.add_parser("ruta", help="enruta un acto canónico")
+    link_route.add_argument("--acto", required=True, help="acto canónico (crear, planificar, …)")
+    link_route.add_argument("--repo", default=".")
+    link_route.add_argument("--json", action="store_true")
+    link_map = link_sub.add_parser("mapa", help="mapa de vínculos del proyecto")
+    link_map.add_argument("--escribir", action="store_true", help="escribe .uxyngraphar/proceso/MAPA-DE-VINCULOS.md")
+    link_map.add_argument("--repo", default=".")
+    link_map.add_argument("--json", action="store_true")
+    plan_cmd = sub.add_parser(
+        "plan",
+        help="núcleo motor: planes de implementación PLN-* con continuidad entre sesiones",
+    )
+    plan_sub = plan_cmd.add_subparsers(dest="accion_plan", required=True)
+    plan_new = plan_sub.add_parser("nuevo")
+    plan_new.add_argument("titulo")
+    plan_new.add_argument("--slug", default="")
+    plan_new.add_argument("--repo", default=".")
+    plan_new.add_argument("--json", action="store_true")
+    plan_approve = plan_sub.add_parser("aprobar")
+    plan_approve.add_argument("id")
+    plan_approve.add_argument("--humano", action="store_true", help="confirmación explícita de la persona")
+    plan_approve.add_argument("--repo", default=".")
+    plan_approve.add_argument("--json", action="store_true")
+    for name, need_id in (
+        ("listar", False),
+        ("estado", True),
+        ("siguiente", True),
+        ("avanzar", True),
+        ("derivar-lote", True),
+        ("cerrar", True),
+        ("indice", False),
+    ):
+        p = plan_sub.add_parser(name)
+        if need_id:
+            p.add_argument("id")
+        p.add_argument("--repo", default=".")
+        p.add_argument("--json", action="store_true")
+    plan_block = plan_sub.add_parser("bloquear")
+    plan_block.add_argument("id")
+    plan_block.add_argument("--motivo", default="")
+    plan_block.add_argument("--repo", default=".")
+    plan_block.add_argument("--json", action="store_true")
     panel_cmd = sub.add_parser("panel")
     parser.comandos = list(sub.choices)
     panel_cmd.add_argument("--puerto", type=int, default=0)

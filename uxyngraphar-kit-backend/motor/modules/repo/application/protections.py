@@ -18,7 +18,16 @@ EXCLUDE_START = "# >>> uxyngraphar (sistemas): fuera del alcance de la IA"
 EXCLUDE_END = "# <<< uxyngraphar (sistemas)"
 EXCLUSION_FILES = (".cursorignore", ".geminiignore", ".aiexclude")
 ALWAYS_CREATED = (".cursorignore",)
-FIXED_PATHS = ("sistemas-de-gobernanza/**", "flujo.uxyn.json", "flujos/**", "indice.uxyn.md")
+FIXED_PATHS = (
+    "sistemas-de-gobernanza/**",
+    "flujo.uxyn.json",
+    "flujos/**",
+    "indice.uxyn.md",
+    "proceso/MAPA-DE-VINCULOS.md",
+    "proceso/PLANES.md",
+    "proceso/ajustes.uxyn.json",
+    "proceso/planes/**",
+)
 _LEGACY_FIXED = ("trabajo/*/ajustes.uxyn.json",)
 _HUMAN_VARS = (base.VARIABLE_HUMANO, "UXYNGRAPHAR_HUMAN")
 BASH_HUMAN_RULES = tuple(
@@ -26,7 +35,16 @@ BASH_HUMAN_RULES = tuple(
     for var in _HUMAN_VARS
     for rule in (f"Bash({var}=1:*)", f"Bash(export {var}:*)")
 )
-_SHELL_PATHS = ("sistemas-de-gobernanza", "flujo.uxyn.json", "flujos", "indice.uxyn.md")
+_SHELL_PATHS = (
+    "sistemas-de-gobernanza",
+    "flujo.uxyn.json",
+    "flujos",
+    "indice.uxyn.md",
+    "proceso/MAPA-DE-VINCULOS.md",
+    "proceso/PLANES.md",
+    "proceso/ajustes.uxyn.json",
+    "proceso/planes",
+)
 BASH_WRITE_RULES = tuple(
     f"Bash({cmd} {base.CARPETA_RAIZ}/{path}:*)"
     for path in _SHELL_PATHS
@@ -54,12 +72,11 @@ def _is_engine_rule(rule: str, known: set[str] | None = None) -> bool:
 
 
 def deny_rules(manifests: list[dict]) -> list[str]:
-    if not manifests:
-        return []
+    """Always protect fixed core paths (incl. proceso/); add per-system paths when installed."""
     paths = [f"{base.CARPETA_RAIZ}/{rel}" for rel in FIXED_PATHS]
-    for manifest in manifests:
+    for manifest in manifests or []:
         paths += [f"{base.CARPETA_TRABAJO}/{manifest['id']}/{rel}" for rel in base.rutas_permiso(manifest, "protegidas")]
-    read_rules = [f"Read({path})" for path in excluded_ai_paths(manifests)]
+    read_rules = [f"Read({path})" for path in excluded_ai_paths(manifests or [])]
     return [f"{action}({path})" for path in paths for action in ("Edit", "Write")] + read_rules + list(BASH_HUMAN_RULES) + list(BASH_WRITE_RULES)
 
 

@@ -69,6 +69,7 @@ Al desinstalar, el trabajo de cada proyecto (`.uxyngraphar/trabajo/`) se conserv
 - [`motor/ARQUITECTURA.md`](./uxyngraphar-kit-backend/motor/ARQUITECTURA.md): módulos del motor y ciclo de vida de una transacción.
 - [`motor/docs/SOLUCION-DE-PROBLEMAS.md`](./uxyngraphar-kit-backend/motor/docs/SOLUCION-DE-PROBLEMAS.md): certificados, proxy, Windows, candados, `reparar`, `deshacer` y `diagnostico`.
 - [`motor/docs/CALIDAD-DE-SKILLS.md`](./uxyngraphar-kit-backend/motor/docs/CALIDAD-DE-SKILLS.md): contrato y checklist de skills dentro de un sistema.
+- [`motor/docs/PROCESO-NUCLEO.md`](./uxyngraphar-kit-backend/motor/docs/PROCESO-NUCLEO.md): vinculador de actos + planificador siempre activos en el motor (ADR-0018); no son sistemas instalables.
 
 ## Licencia
 

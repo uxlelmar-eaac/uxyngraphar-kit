@@ -108,6 +108,7 @@ from .cli_device import (  # noqa: E402, F401
 from .cli_server import (  # noqa: E402, F401
     CAMBIAN, cmd_iniciar_sesion, cmd_mis_sistemas, cmd_reportar, cmd_servidor, cmd_sesion_ver, cmd_sincronizar,
 )
+from .cli_process import cmd_linker, cmd_plan  # noqa: E402, F401
 
 NO_AUTO_BACKUP = {
     "respaldo", "mcp", "panel", "completado", "version", "autoactualizar", "usar", "reparar", "desinstalar",
@@ -300,6 +301,7 @@ def _dispatch(args) -> int:
                 "verificar": cmd_verificar, "flujo": cmd_flujo, "andamiar": cmd_andamiar, "panel": cmd_panel,
                 "proyectos": cmd_proyectos, "mcp": cmd_mcp, "conexiones": cmd_conexiones, "git": cmd_git,
                 "respaldo": cmd_respaldo, "flujos-guardados": cmd_flujos_guardados, "accesos": cmd_accesos,
+                "vinculador": cmd_linker, "plan": cmd_plan,
             }
             return handlers[args.cmd](args)
     except (ValueError, FileNotFoundError, FileExistsError, transaction.ProyectoOcupado,

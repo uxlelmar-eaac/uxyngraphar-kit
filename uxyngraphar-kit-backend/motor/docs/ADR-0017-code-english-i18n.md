@@ -19,7 +19,7 @@
    - Release asset `instalar-uxyngraphar.py`, integration marker `uxyngraphar-integracion`, and `uxyngraphar version` / `_autocomprobar` / `_casa migrar` contracts.
    - Existing CLI `--json` schemas and `pieza` stdout `pendiente:` prefix consumed by `uxyngraphar-backend`.
 5. **Security sequencing (`UXYNGRAPHAR_HUMANO` / `UXYNGRAPHAR_HUMAN`):** `protecciones.py` emits `deny` rules for both env vars before any code accepts `UXYNGRAPHAR_HUMAN=1`; `uxyn_base.py` keeps `UXYNGRAPHAR_HUMANO` as sole v1 human token.
-6. **MCP `tools/list`:** exposes the 21 canonical EN tools by default; `tools/call` accepts both EN and ES tool names/arguments/confirmation phrases; `UXYNGRAPHAR_MCP_LEGACY_TOOLS=1` opts in to listing ES aliases.
+6. **MCP `tools/list`:** exposes the canonical EN tools by default (governance tools plus process-core tools from ADR-0018); `tools/call` accepts both EN and ES tool names/arguments/confirmation phrases; `UXYNGRAPHAR_MCP_LEGACY_TOOLS=1` opts in to listing ES aliases.
 7. **`flujo.uxyn.json`:** dual-read (ES + EN keys and enum values) without silent rewrite on open; explicit migration updates `~/.uxyngraphar/huellas/` atomically.
 
 ## Consequences

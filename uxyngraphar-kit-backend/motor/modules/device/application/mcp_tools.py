@@ -16,6 +16,9 @@ from .mcp_tools_write import (
     _change_flow, _install_system, _mark_alerts_seen, _regenerate_index, _remove_system,
     _repair_project, _update_system,
 )
+from .mcp_tools_process import (
+    _advance_plan, _approve_plan, _link_map, _list_plans, _next_plan_step, _plan_status, _route_act,
+)
 
 _HANDLERS = {
     "buscar_sistemas": _buscar_sistemas,
@@ -32,6 +35,13 @@ _HANDLERS = {
     "memorias_vigentes": _memorias_vigentes,
     "diagnostico": _diagnostico,
     "guia_mcp": _guia_mcp,
+    "enrutar_acto": _route_act,
+    "mapa_vinculos": _link_map,
+    "listar_planes": _list_plans,
+    "estado_plan": _plan_status,
+    "siguiente_paso_plan": _next_plan_step,
+    "aprobar_plan": _approve_plan,
+    "avanzar_plan": _advance_plan,
     "instalar_sistema": _install_system,
     "actualizar_sistema": _update_system,
     "quitar_sistema": _remove_system,

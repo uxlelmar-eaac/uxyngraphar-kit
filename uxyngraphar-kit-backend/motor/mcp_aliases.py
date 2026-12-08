@@ -24,6 +24,13 @@ TOOL_EN_TO_ES: dict[str, str] = {
     "change_flow": "cambiar_flujo",
     "regenerate_index": "regenerar_indice",
     "mark_alerts_seen": "marcar_alertas_vistas",
+    "route_act": "enrutar_acto",
+    "link_map": "mapa_vinculos",
+    "list_plans": "listar_planes",
+    "plan_status": "estado_plan",
+    "next_plan_step": "siguiente_paso_plan",
+    "approve_plan": "aprobar_plan",
+    "advance_plan": "avanzar_plan",
 }
 
 TOOL_ES_TO_EN: dict[str, str] = {v: k for k, v in TOOL_EN_TO_ES.items()}
@@ -49,6 +56,9 @@ ARG_EN_TO_ES: dict[str, str] = {
     "mode": "modo",
     "confirmed_by_human": "confirmado_por_persona",
     "confirmation_phrase": "frase_confirmacion",
+    "act": "acto",
+    "write": "escribir",
+    "reason": "motivo",
 }
 
 ARG_ES_TO_EN: dict[str, str] = {v: k for k, v in ARG_EN_TO_ES.items()}
@@ -67,6 +77,7 @@ PHRASE_PREFIX_EN_TO_ES: dict[str, str] = {
     "CHANGE_FLOW ": "CAMBIAR_FLUJO ",
     "REGENERATE_INDEX": "REGENERAR_INDICE",
     "MARK_ALERTS": "MARCAR_ALERTAS",
+    "APPROVE_PLAN ": "APROBAR_PLAN ",
 }
 
 

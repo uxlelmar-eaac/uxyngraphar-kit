@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "obsolete_system_ids": [
+    "vinculador-de-procesos",
+    "planes-de-implementacion"
+  ],
+  "settings_defaults": {
+    "require_exit_links": true,
+    "require_act_on_instructions": true,
+    "plan_file_threshold": 5,
+    "max_improvements_on_close": 3,
+    "max_evolutions_on_close": 2
+  },
+  "planner_defaults": {
+    "max_archivos_por_paso": 3,
+    "max_archivos_por_lote": 5,
+    "max_docs_arranque": 6,
+    "exigir_verificacion_por_paso": true,
+    "exigir_aprobacion_humana": true,
+    "perfil_ejecutor_por_defecto": "modelo-ligero"
+  },
+  "acts": {
+    "consultar": {
+      "when": "Read-only question with no changes",
+      "primary": null,
+      "kind": "exception",
+      "fallback": null,
+      "moments": ["orient", "clarify"]
+    },
+    "usar-herramienta": {
+      "when": "Matches a current HER-* authorized tool card",
+      "primary": "herramientas-autorizadas",
+      "kind": "system",
+      "fallback": "editar",
+      "moments": ["orient", "authorize"]
+    },
+    "planificar": {
+      "when": "Complex initiative (>5 files, multi-module, multi-session, or light-model delegation)",
+      "primary": "motor:planner",
+      "kind": "motor",
+      "fallback": "crear",
+      "moments": ["orient", "clarify", "plan"]
+    },
+    "continuar-plan": {
+      "when": "Resume an in-progress PLN-* plan",
+      "primary": "motor:planner",
+      "kind": "motor",
+      "fallback": "crear",
+      "moments": ["orient", "plan", "implement", "close"]
+    },
+    "crear": {
+      "when": "New bounded feature or artifact (<=5 files)",
+      "primary": "instrucciones-aprobadas",
+      "kind": "system",
+      "fallback": "motor:planner",
+      "moments": ["orient", "clarify", "authorize", "implement", "close"]
+    },
+    "editar": {
+      "when": "Change existing bounded behavior",
+      "primary": "instrucciones-aprobadas",
+      "kind": "system",
+      "fallback": "motor:planner",
+      "moments": ["orient", "clarify", "authorize", "implement", "close"]
+    },
+    "corregir": {
+      "when": "Fix a known defect",
+      "primary": "instrucciones-aprobadas",
+      "kind": "system",
+      "fallback": "motor:planner",
+      "moments": ["orient", "clarify", "authorize", "implement", "close"]
+    },
+    "mejorar-docs": {
+      "when": "Documentation only (no code)",
+      "primary": "instrucciones-aprobadas",
+      "kind": "system",
+      "fallback": null,
+      "moments": ["orient", "authorize", "close"]
+    },
+    "auditar": {
+      "when": "Investigate cause, evaluate a module, or contrast docs vs code",
+      "primary": "auditorias-tecnicas",
+      "kind": "system",
+      "fallback": "verificaciones-vivas",
+      "moments": ["orient", "clarify", "health"]
+    },
+    "adoptar": {
+      "when": "Adopt governance or create an initial map in a repo",
+      "primary": "motor:planner",
+      "kind": "motor",
+      "fallback": "instrucciones-aprobadas",
+      "moments": ["orient", "clarify", "plan", "authorize", "close"]
+    },
+    "operar": {
+      "when": "Deploy, operational migration, or incident",
+      "primary": "manuales-operativos",
+      "kind": "system",
+      "fallback": "instrucciones-aprobadas",
+      "moments": ["orient", "authorize", "close"]
+    },
+    "revisar-pendientes": {
+      "when": "Decide open cards across one or more systems",
+      "primary": "revision-humana",
+      "kind": "system",
+      "fallback": null,
+      "moments": ["orient", "health"]
+    },
+    "crear-sistema": {
+      "when": "Design and implement a new governance system v1",
+      "primary": "sistemas-de-gobernanza-nuevos",
+      "kind": "system",
+      "fallback": null,
+      "moments": ["orient", "clarify", "authorize", "close"]
+    }
+  },
+  "moments": {
+    "orient": {
+      "label": "Orient",
+      "systems": [],
+      "note": "ESTADO.md / PLANES.md / active memories when present"
+    },
+    "clarify": {
+      "label": "Clarify and locate",
+      "systems": [
+        "preguntas-de-clarificacion",
+        "mapa-de-modulos",
+        "decisiones-de-arquitectura",
+        "rutas-de-api",
+        "paginas-de-interfaz",
+        "contratos-entre-repositorios"
+      ]
+    },
+    "plan": {
+      "label": "Plan and authorize",
+      "systems": ["instrucciones-aprobadas", "herramientas-autorizadas"],
+      "motor": ["planner"]
+    },
+    "authorize": {
+      "label": "Authorize bounded work",
+      "systems": ["instrucciones-aprobadas", "herramientas-autorizadas"]
+    },
+    "implement": {
+      "label": "Implement with discipline",
+      "systems": [
+        "arquitectura-monolitica-por-capas",
+        "reglas-del-proyecto",
+        "calidad-de-codigo",
+        "idiomas-del-codigo",
+        "secretos-y-credenciales",
+        "pautas-de-accesibilidad",
+        "licencias-de-terceros"
+      ]
+    },
+    "close": {
+      "label": "Close with links",
+      "systems": [
+        "documentacion-espejo",
+        "deuda-y-mejoras",
+        "evolucion-del-sistema",
+        "mensajes-de-commit"
+      ],
+      "motor": ["planner"]
+    },
+    "health": {
+      "label": "Periodic health",
+      "systems": [
+        "revision-humana",
+        "verificaciones-vivas",
+        "auditorias-tecnicas",
+        "documentos-archivados"
+      ]
+    }
+  }
+}
