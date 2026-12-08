@@ -6,16 +6,16 @@ import os
 import sys
 from pathlib import Path
 
-import andamiaje as scaffolding  # noqa: E402
-import casa as home_mod  # noqa: E402
-import catalogo as catalog  # noqa: E402
-import generador as generator  # noqa: E402
-import generar as generate  # noqa: E402
+import scaffolding as scaffolding  # noqa: E402
+import kit_home as home_mod  # noqa: E402
+import catalog  # noqa: E402
+import generator  # noqa: E402
+import generate  # noqa: E402
 import repo  # noqa: E402
 
 REPO_REQUIRED_COMMANDS = {
-    "instalar", "actualizar", "quitar", "estado", "verificar", "indice", "flujo",
-    "retirar", "deshacer", "andamiar", "integracion", "vinculador", "plan",
+    "install", "update", "remove", "status", "verify", "index", "flow",
+    "detach", "undo", "scaffold", "integration", "linker", "plan",
 }
 
 
@@ -27,8 +27,8 @@ def _missing_repo_error(args) -> str:
     """Return error message if the command's --repo does not exist as a directory."""
     needed = (
         args.cmd in REPO_REQUIRED_COMMANDS
-        or (args.cmd == "nomenclatura" and args.accion == "migrar")
-        or (args.cmd == "flujos-guardados" and args.accion == "guardar")
+        or (args.cmd == "naming" and args.action == "migrate")
+        or (args.cmd == "saved-flows" and args.action == "guardar")
     )
     path = Path(str(getattr(args, "repo", "") or ".")).expanduser()
     if not needed or os.path.isdir(path):
@@ -36,11 +36,22 @@ def _missing_repo_error(args) -> str:
     return f"no existe la carpeta del proyecto: {path}" + (" (es un archivo)" if os.path.isfile(path) else "")
 
 
+_FLOW_MODE_EN_TO_ES = {
+    "manual": "manual",
+    "read_by_default": "leer_por_defecto",
+    "work_with": "trabajar_con",
+    "sequence": "secuencia",
+    "leer_por_defecto": "leer_por_defecto",
+    "trabajar_con": "trabajar_con",
+    "secuencia": "secuencia",
+}
+
+
 def cmd_flow(args) -> int:
     root = Path(args.repo).resolve()
     generate.flujo_inicial(root)
-    action = getattr(args, "accion_flujo", None) or None
-    if action == "listar-presets":
+    action = getattr(args, "flow_action", None) or None
+    if action == "list-presets":
         presets = generate.listar_flujos_proyecto(root)
         if not presets:
             print("(sin presets de flujo en este proyecto; guarda uno con \u00abuxyngraphar flujo guardar-como NOMBRE\u00bb)")
@@ -49,28 +60,41 @@ def cmd_flow(args) -> int:
             mark = "*" if item.get("activo") else "-"
             print(f"{mark}\t{item['id']}\t{item.get('nombre', '')}\t{item.get('flujo', {}).get('modo', '')}")
         return 0
-    if action == "guardar-como":
+    if action == "save-as":
         if not args.nombre_o_id:
-            raise ValueError("flujo guardar-como NOMBRE")
-        fid = generate.guardar_flujo_proyecto(root, args.nombre_o_id, getattr(args, "descripcion", "") or "")
+            raise ValueError("flow save-as NAME")
+        fid = generate.guardar_flujo_proyecto(
+            root, args.nombre_o_id, getattr(args, "description", None) or getattr(args, "descripcion", "") or "",
+        )
         print(fid)
         return 0
-    if action == "activar":
+    if action == "activate":
         if not args.nombre_o_id:
-            raise ValueError("flujo activar ID")
+            raise ValueError("flow activate ID")
         flow = generate.activar_flujo_proyecto(root, args.nombre_o_id)
         print(json.dumps(flow, ensure_ascii=False, indent=2))
         return 0
-    if action == "borrar":
+    if action == "delete":
         if not args.nombre_o_id:
-            raise ValueError("flujo borrar ID")
+            raise ValueError("flow delete ID")
         generate.borrar_flujo_proyecto(root, args.nombre_o_id)
-        print(f"preset borrado: {args.nombre_o_id}")
+        print(f"preset deleted: {args.nombre_o_id}")
         return 0
     flow = generate.leer_flujo(root)
-    changes = {"modo": args.modo, "leer_por_defecto": _parse_csv(args.leer), "secuencia": _parse_csv(args.secuencia)}
-    if args.trabajar_con is not None:
-        changes["trabajar_con"] = None if args.trabajar_con == "-" else args.trabajar_con
+    mode = getattr(args, "mode", None) or getattr(args, "modo", None)
+    mode_es = _FLOW_MODE_EN_TO_ES.get(mode, mode) if mode else None
+    read = getattr(args, "read", None) or getattr(args, "leer", None)
+    sequence = getattr(args, "sequence", None) or getattr(args, "secuencia", None)
+    work_with = getattr(args, "work_with", None)
+    if work_with is None:
+        work_with = getattr(args, "trabajar_con", None)
+    changes = {
+        "modo": mode_es,
+        "leer_por_defecto": _parse_csv(read),
+        "secuencia": _parse_csv(sequence),
+    }
+    if work_with is not None:
+        changes["trabajar_con"] = None if work_with == "-" else work_with
     changes = {k: v for k, v in changes.items() if v is not None}
     if changes:
         errors = generate.guardar_flujo(root, {**{k: v for k, v in flow.items() if k != "preset"}, **changes})
@@ -97,9 +121,9 @@ def cmd_status(args) -> int:
 
 def cmd_verify(args) -> int:
     root = Path(args.repo).resolve()
-    results = repo.verificar(root, args.segundos, max(1, args.trabajos))
+    results = repo.verificar(root, args.segundos, max(1, args.jobs))
     code = repo.codigo_verificacion(results)
-    if args.formato == "json":
+    if args.format == "json":
         _print_json({"formato": 1, "repo": str(root), "codigo": code, "resultados": results})
         return code
     if not results:
@@ -159,10 +183,10 @@ def _print_pending(report: dict) -> None:
 
 
 def cmd_generate(args) -> int:
-    if args.accion == "plantilla":
-        _print_json(generator.plantilla_spec(args.id, args.familia))
+    if args.action == "plantilla":
+        _print_json(generator.plantilla_spec(args.id, args.family))
         return 0
-    if args.accion == "pendientes":
+    if args.action == "pending":
         report = generator.pendientes(args.id)
         _print_json(report) if args.json else _print_pending(report)
         return 0 if report["listo"] else 1
@@ -190,6 +214,8 @@ def cmd_generate(args) -> int:
 
 
 from .cli_commands_creator import cmd_creador, cmd_creator  # noqa: E402, F401
+import vocabulary
+vocabulario = vocabulary
 
 
 def _check_implemented(sid: str) -> dict:
@@ -199,7 +225,7 @@ def _check_implemented(sid: str) -> dict:
 
 
 def cmd_validate(args) -> int:
-    rows = [m for m in catalog.listar() if args.cmd == "catalogo" or not args.ids or m["id"] in args.ids]
+    rows = [m for m in catalog.listar() if args.cmd == "catalog" or not args.ids or m["id"] in args.ids]
     require_impl = getattr(args, "implementado", False)
     impl_map = {m["id"]: _check_implemented(m["id"]) for m in rows} if require_impl else {}
     failed = any(m["errores"] for m in rows) or any(not r["implementado"] for r in impl_map.values())
@@ -214,7 +240,7 @@ def cmd_validate(args) -> int:
             for m in rows
         ])
         return 1 if failed else 0
-    requested = [] if args.cmd == "catalogo" else list(args.ids or [])
+    requested = [] if args.cmd == "catalog" else list(args.ids or [])
     unknown = [sid for sid in requested if sid not in {m["id"] for m in rows}]
     if unknown:
         print(f"no est\u00e1n en el cat\u00e1logo local: {', '.join(unknown)} (m\u00edralos con: uxyngraphar catalogo)", file=sys.stderr)
@@ -243,18 +269,18 @@ def cmd_validate(args) -> int:
 
 
 def cmd_groups(args) -> int:
-    import grupos
+    import groups
 
-    if args.accion and not args.args:
-        raise ValueError(f"grupos {args.accion}: falta el nombre del grupo")
-    if args.accion == "guardar":
+    if args.action and not args.args:
+        raise ValueError(f"grupos {args.action}: falta el nombre del grupo")
+    if args.action == "guardar":
         print("\n".join(f"{args.args[0]}: {r}" for r in grupos.guardar(args.args[0], args.args[1:])))
         return 0
-    if args.accion == "borrar":
+    if args.action == "borrar":
         grupos.borrar(args.args[0])
         print(f"grupo borrado: {args.args[0]}")
         return 0
-    if args.accion == "matriz":
+    if args.action == "matriz":
         matrix = grupos.matriz(args.args[0])
         if args.json:
             _print_json(matrix)
@@ -268,18 +294,18 @@ def cmd_groups(args) -> int:
             ]
             print(sid + "\t" + "\t".join(formatted))
         return 0
-    if args.accion in ("actualizar", "verificar", "aplicar-flujo"):
-        if args.accion == "aplicar-flujo" and len(args.args) < 2:
+    if args.action in ("update", "verify", "aplicar-flujo"):
+        if args.action == "aplicar-flujo" and len(args.args) < 2:
             raise ValueError("grupos aplicar-flujo NOMBRE ID")
         rows = (
-            grupos.actualizar(args.args[0]) if args.accion == "actualizar"
-            else grupos.verificar(args.args[0]) if args.accion == "verificar"
+            grupos.actualizar(args.args[0]) if args.action == "update"
+            else grupos.verificar(args.args[0]) if args.action == "verify"
             else grupos.aplicar_flujo(args.args[0], args.args[1])
         )
         if args.json:
             _print_json(rows)
         for row in rows if not args.json else []:
-            if args.accion == "actualizar":
+            if args.action == "update":
                 detail = row.get("error") or (", ".join(row.get("actualizados", [])) or "al d\u00eda")
             else:
                 contracts = f" \u00b7 contratos {row['contratos']}" if row.get("contratos") else ""
@@ -295,7 +321,7 @@ def cmd_groups(args) -> int:
 
 
 def cmd_vocabulary(args) -> int:
-    import vocabulario
+    import vocabulary
 
     root = Path(args.repo).resolve()
     if not args.aplicar:
@@ -307,7 +333,7 @@ def cmd_vocabulary(args) -> int:
         print(f"{len(changes)} fichas por migrar{suffix}")
         return 0
     res = vocabulario.aplicar(root)
-    backup_note = f"; respaldo en {res['respaldo']}" if res["respaldo"] else ""
+    backup_note = f"; respaldo en {res['respaldo']}" if res["backup"] else ""
     print(f"{len(res['cambios'])} fichas migradas{backup_note}")
     return 0
 

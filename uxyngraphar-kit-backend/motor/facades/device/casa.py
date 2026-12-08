@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.device.application.kit_home (API estable)."""
+"""Spanish 1.x alias facade → `kit_home`."""
 import path_motor
-from modules.device.application import kit_home as _mod
+import kit_home as _mod
+
 path_motor.enlazar(__name__, _mod)

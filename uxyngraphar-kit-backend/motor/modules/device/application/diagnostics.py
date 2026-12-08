@@ -8,16 +8,18 @@ import shutil
 import sys
 from pathlib import Path
 
-import casa as home_mod
-import especificacion as spec
+import kit_home as home_mod
+import specification as spec
 import fuentes as sources_mod
-import generar as generate
-import herramienta as tool_mod
-import protecciones as protections
-import proyectos as projects_mod
+import generate
+import tool as tool_mod
+import protections as protections
+import projects as projects_mod
 import repo
-import transaccion as transaction
-import vocabulario as vocabulary
+import transaction
+import vocabulary as vocabulary
+import core
+nucleo = core
 
 base = spec.base
 
@@ -151,7 +153,7 @@ def format_text(data: dict) -> str:
 
 def build_warnings(network: bool = True) -> list[dict]:
     """Build actionable dashboard warnings: [{tipo, mensaje, accion, ruta}]."""
-    import nucleo
+    import core
 
     data = build_report(network)
     out = []

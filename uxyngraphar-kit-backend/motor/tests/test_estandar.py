@@ -9,20 +9,20 @@ import sys
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
-import catalogo
+import _paths as _rutas  # noqa: F401
+import catalog
 import entrada
-import piezas
+import pieces
 
-base = catalogo.base
-esp = catalogo.esp
+base = catalog.base
+esp = catalog.esp
 
 
 class TestEstandar(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sistemas = {m["id"]: (catalogo.carpeta(m["id"]), base.leer_manifiesto(catalogo.carpeta(m["id"])))
-                        for m in catalogo.listar()}
+        cls.sistemas = {m["id"]: (catalog.carpeta(m["id"]), base.leer_manifiesto(catalog.carpeta(m["id"])))
+                        for m in catalog.listar()}
 
     def test_nucleo_y_formato(self):
         for pid, (c, m) in self.sistemas.items():
@@ -56,12 +56,12 @@ class TestEstandar(unittest.TestCase):
             with self.subTest(sistema=pid):
                 self.assertFalse((c / ".cursor").exists() or (c / ".claude").exists())
                 if "skills" in m["piezas"]:
-                    self.assertTrue(piezas.skills_declaradas(c))
+                    self.assertTrue(pieces.skills_declaradas(c))
 
     def test_especializados(self):
         for pid, (_, m) in self.sistemas.items():
             with self.subTest(sistema=pid):
-                self.assertLessEqual(len(base.ids_problemas(m)), piezas.MAX_PROBLEMAS)
+                self.assertLessEqual(len(base.ids_problemas(m)), pieces.MAX_PROBLEMAS)
 
 
 class TestPruebasDeCadaSistema(unittest.TestCase):
@@ -69,11 +69,11 @@ class TestPruebasDeCadaSistema(unittest.TestCase):
         # sobre el sistema construido (con scripts/uxyn de _base), como se usa instalado: la fuente no versiona comun (M-06)
         entorno = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
         with tempfile.TemporaryDirectory() as t:
-            for m in catalogo.listar():
-                if "pruebas" not in base.leer_manifiesto(catalogo.carpeta(m["id"]))["piezas"]:
+            for m in catalog.listar():
+                if "pruebas" not in base.leer_manifiesto(catalog.carpeta(m["id"]))["piezas"]:
                     continue
                 with self.subTest(sistema=m["id"]):
-                    c = catalogo.construir(m["id"], Path(t))
+                    c = catalog.construir(m["id"], Path(t))
                     r = subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "pruebas", "-t", "pruebas"],
                                        cwd=c, capture_output=True, text=True, stdin=subprocess.DEVNULL, env=entorno)
                     self.assertEqual(r.returncode, 0, r.stderr[-2000:])

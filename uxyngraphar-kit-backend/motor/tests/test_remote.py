@@ -16,16 +16,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-import _rutas  # noqa: F401
-from _sistemas import completar
+import _paths as _rutas  # noqa: F401
+from _systems import completar
 import artefacto
-import catalogo
+import catalog
 import fuentes
-import generar
-import remoto
+import generate
+import remote
 import repo
 
-base = catalogo.base
+base = catalog.base
 TOKEN = "tok_prueba_1234567890abcdef"
 SESION = "uxk_sesion_de_prueba_1234567890abcdefgh"
 
@@ -163,7 +163,7 @@ class TestRemoto(unittest.TestCase):
         self.cat, self.vacio, self.app, self.zips = raiz / "catalogo", raiz / "vacio", raiz / "app", raiz / "zips"
         for c in (self.cat, self.vacio, self.app):
             c.mkdir()
-        completar(catalogo.crear("pruebas-demo", "Pruebas demo", "Sistema de prueba", self.cat))
+        completar(catalog.crear("pruebas-demo", "Pruebas demo", "Sistema de prueba", self.cat))
         self.zip = artefacto.empaquetar("pruebas-demo", self.zips, self.cat)
         self.sha = artefacto.sha256_de(self.zip)
         with tempfile.TemporaryDirectory() as t:
@@ -176,13 +176,13 @@ class TestRemoto(unittest.TestCase):
         os.environ.pop("UXYNGRAPHAR_SIN_RED", None)
         os.environ["UXYNGRAPHAR_SERVIDOR"] = f"http://127.0.0.1:{self.srv.server_address[1]}/v1"
         os.environ["UXYNGRAPHAR_CATALOGO"] = str(self.vacio)     # como el instalador: sin sistemas locales
-        remoto._caido_hasta = 0.0  # noqa: SLF001
-        remoto.limpiar_cache()
+        remote._caido_hasta = 0.0  # noqa: SLF001
+        remote.limpiar_cache()
 
     def tearDown(self):
         for k, v in self.antes.items():
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-        remoto.limpiar_cache()
+        remote.limpiar_cache()
         self.tmp.cleanup()
 
     # artefacto
@@ -214,59 +214,59 @@ class TestRemoto(unittest.TestCase):
 
     # servidor
     def test_indice_y_busqueda(self):
-        self.assertEqual([s["id"] for s in remoto.indice()["sistemas"]], ["pruebas-demo"])
-        remoto.indice(refrescar=True)    # con ETag: 304 y se queda lo guardado
-        self.assertEqual(remoto.versiones_disponibles()["pruebas-demo"]["version"], Falso.fichas[0]["version"])
-        self.assertEqual([s["id"] for s in remoto.buscar("demo")], ["pruebas-demo"])
-        self.assertEqual(remoto.buscar("nada-parecido"), [])
+        self.assertEqual([s["id"] for s in remote.indice()["sistemas"]], ["pruebas-demo"])
+        remote.indice(refrescar=True)    # con ETag: 304 y se queda lo guardado
+        self.assertEqual(remote.versiones_disponibles()["pruebas-demo"]["version"], Falso.fichas[0]["version"])
+        self.assertEqual([s["id"] for s in remote.buscar("demo")], ["pruebas-demo"])
+        self.assertEqual(remote.buscar("nada-parecido"), [])
 
     def test_sin_red_usa_el_indice_guardado(self):
-        remoto.indice()
+        remote.indice()
         os.environ["UXYNGRAPHAR_SERVIDOR"] = "http://127.0.0.1:9/v1"
-        remoto._caido_hasta = 0.0  # noqa: SLF001
-        (remoto.cache() / remoto.ARCHIVO_INDICE).write_text(json.dumps({**remoto._indice_guardado(), "_recibido": 0}),  # noqa: SLF001
+        remote._caido_hasta = 0.0  # noqa: SLF001
+        (remote.cache() / remote.ARCHIVO_INDICE).write_text(json.dumps({**remote._indice_guardado(), "_recibido": 0}),  # noqa: SLF001
                                                              encoding="utf-8")
-        self.assertEqual([s["id"] for s in remoto.buscar("demo")], ["pruebas-demo"])
+        self.assertEqual([s["id"] for s in remote.buscar("demo")], ["pruebas-demo"])
 
     def test_buscar_con_red_deja_el_indice_para_sin_red(self):
-        self.assertEqual([s["id"] for s in remoto.buscar("demo")], ["pruebas-demo"])
-        self.assertTrue((remoto.cache() / remoto.ARCHIVO_INDICE).is_file(), "buscar con red guarda el índice")
+        self.assertEqual([s["id"] for s in remote.buscar("demo")], ["pruebas-demo"])
+        self.assertTrue((remote.cache() / remote.ARCHIVO_INDICE).is_file(), "buscar con red guarda el índice")
         os.environ["UXYNGRAPHAR_SERVIDOR"] = "http://127.0.0.1:9/v1"
-        remoto._caido_hasta = 0.0  # noqa: SLF001
-        (remoto.cache() / remoto.ARCHIVO_INDICE).write_text(json.dumps({**remoto._indice_guardado(), "_recibido": 0}),  # noqa: SLF001
+        remote._caido_hasta = 0.0  # noqa: SLF001
+        (remote.cache() / remote.ARCHIVO_INDICE).write_text(json.dumps({**remote._indice_guardado(), "_recibido": 0}),  # noqa: SLF001
                                                              encoding="utf-8")
-        self.assertEqual([s["id"] for s in remoto.buscar("demo")], ["pruebas-demo"])
-        self.assertEqual(remoto.resolver("pruebas-demo")["version"], Falso.fichas[0]["version"])
+        self.assertEqual([s["id"] for s in remote.buscar("demo")], ["pruebas-demo"])
+        self.assertEqual(remote.resolver("pruebas-demo")["version"], Falso.fichas[0]["version"])
 
     def test_sin_red_y_sin_indice_guardado_lo_explica(self):
         os.environ["UXYNGRAPHAR_SERVIDOR"] = "http://127.0.0.1:9/v1"
-        with self.assertRaisesRegex(remoto.SinServidor, "aún no hay ninguno"):
-            remoto.buscar("demo")
+        with self.assertRaisesRegex(remote.SinServidor, "aún no hay ninguno"):
+            remote.buscar("demo")
 
     def test_resolver(self):
         version = Falso.fichas[0]["version"]
-        self.assertEqual(remoto.resolver("pruebas-demo")["version"], version)
-        self.assertEqual(remoto.resolver(f"uxyngraphar/pruebas-demo@{version}")["sha256"], self.sha)
-        with self.assertRaises(remoto.NoEncontrado):
-            remoto.resolver("pruebas-demo@9.9.9")
+        self.assertEqual(remote.resolver("pruebas-demo")["version"], version)
+        self.assertEqual(remote.resolver(f"uxyngraphar/pruebas-demo@{version}")["sha256"], self.sha)
+        with self.assertRaises(remote.NoEncontrado):
+            remote.resolver("pruebas-demo@9.9.9")
         with self.assertRaises(ValueError):
-            remoto.resolver("Mal Id")
+            remote.resolver("Mal Id")
 
     def test_traer_comprueba_la_huella_y_guarda_en_cache(self):
-        c = remoto.traer("pruebas-demo")
+        c = remote.traer("pruebas-demo")
         self.assertTrue(base.integro(base.comprobar_integridad(c)))
         n = len(Falso.pedidos)
-        self.assertEqual(remoto.traer("pruebas-demo"), c)       # segunda vez: de la caché, sin descargar
+        self.assertEqual(remote.traer("pruebas-demo"), c)       # segunda vez: de la caché, sin descargar
         self.assertFalse([p for p in Falso.pedidos[n:] if p.endswith("/descarga")])
-        remoto.limpiar_cache()
+        remote.limpiar_cache()
         Falso.fichas[0]["sha256"] = "0" * 64
         with self.assertRaises(artefacto.ArtefactoInvalido):
-            remoto.traer("pruebas-demo")
+            remote.traer("pruebas-demo")
 
     def test_instalar_desde_el_servidor_con_el_catalogo_vacio(self):
         self.assertEqual(fuentes.origenes(), {"pruebas-demo": "servidor"})
         repo.instalar(self.app, ["pruebas-demo"])
-        self.assertEqual([m["id"] for m in generar.instalados(self.app)], ["pruebas-demo"])
+        self.assertEqual([m["id"] for m in generate.instalados(self.app)], ["pruebas-demo"])
         (e,) = repo.estado(self.app)
         self.assertTrue(e["integro"])
         self.assertFalse(e["actualizable"])
@@ -274,58 +274,58 @@ class TestRemoto(unittest.TestCase):
     def test_el_catalogo_local_gana_a_igual_version(self):
         os.environ["UXYNGRAPHAR_CATALOGO"] = str(self.cat)
         self.assertEqual(fuentes.origenes(), {"pruebas-demo": "local"})
-        catalogo.versionar("pruebas-demo", "parche", self.cat)
+        catalog.versionar("pruebas-demo", "parche", self.cat)
         self.assertEqual(fuentes.origenes(), {"pruebas-demo": "local"})
 
     def test_el_servidor_gana_si_trae_una_version_mas_alta(self):
         os.environ["UXYNGRAPHAR_CATALOGO"] = str(self.cat)
         Falso.fichas[0]["version"] = "9.0.0"
-        remoto.indice(refrescar=True)
+        remote.indice(refrescar=True)
         self.assertEqual(fuentes.origenes(), {"pruebas-demo": "servidor"})
 
     def test_publicar_con_token(self):
         os.environ.pop("UXYNGRAPHAR_TOKEN", None)
-        remoto.borrar_token()
+        remote.borrar_token()
         with self.assertRaises(PermissionError):
-            remoto.publicar(self.zip)
+            remote.publicar(self.zip)
         with self.assertRaises(PermissionError):
-            remoto.publicar(self.zip, "otro_token_1234567890")
-        r = remoto.publicar(self.zip, TOKEN)
+            remote.publicar(self.zip, "otro_token_1234567890")
+        r = remote.publicar(self.zip, TOKEN)
         self.assertEqual((r["id"], len(Falso.publicados)), ("pruebas-demo", 1))
         self.assertEqual(Falso.publicados[0], self.zip.read_bytes())
 
     def test_iniciar_sesion_por_dispositivo(self):
         os.environ.pop("UXYNGRAPHAR_TOKEN", None)
-        remoto.borrar_token()
+        remote.borrar_token()
         Falso.respuestas_token = ["pendiente", "lento", "aprobado"]
         vistos, esperas = [], []
-        r = remoto.iniciar_sesion("Portátil", avisar=vistos.append, esperar=esperas.append)
+        r = remote.iniciar_sesion("Portátil", avisar=vistos.append, esperar=esperas.append)
         self.assertEqual(r, {"estado": "aprobado", "usuario": "ana"})
         self.assertEqual(vistos[0]["codigo_usuario"], "BCDF-GHJK")
         self.assertEqual(esperas, [1, 1, 6])               # «lento» alarga el intervalo
-        guardada = remoto.sesion()
+        guardada = remote.sesion()
         self.assertEqual((guardada["tipo"], guardada["usuario"], guardada["token"]), ("sesion", "ana", SESION))
-        self.assertEqual(guardada["servidor"], remoto.servidor())
-        self.assertEqual(remoto.quien_soy()["usuario"], "ana")
-        self.assertEqual(remoto.publicar(self.zip)["id"], "pruebas-demo")
-        self.assertEqual(remoto.cerrar_sesion(), {"revocada": True, "borrada": True})
+        self.assertEqual(guardada["servidor"], remote.servidor())
+        self.assertEqual(remote.quien_soy()["usuario"], "ana")
+        self.assertEqual(remote.publicar(self.zip)["id"], "pruebas-demo")
+        self.assertEqual(remote.cerrar_sesion(), {"revocada": True, "borrada": True})
         self.assertEqual(Falso.revocadas, [SESION])
-        self.assertEqual(remoto.sesion(), {})
+        self.assertEqual(remote.sesion(), {})
         with self.assertRaises(PermissionError):
-            remoto.quien_soy()
+            remote.quien_soy()
 
     def test_iniciar_sesion_rechazada(self):
         Falso.respuestas_token = ["pendiente", "denegado"]
-        with self.assertRaises(remoto.SesionRechazada):
-            remoto.iniciar_sesion("x", esperar=lambda _s: None)
-        self.assertEqual(remoto.sesion(), {})
+        with self.assertRaises(remote.SesionRechazada):
+            remote.iniciar_sesion("x", esperar=lambda _s: None)
+        self.assertEqual(remote.sesion(), {})
 
     def test_la_sesion_no_viaja_a_otro_servidor(self):
-        remoto.guardar_token(SESION)
-        self.assertEqual(remoto.token(), SESION)
+        remote.guardar_token(SESION)
+        self.assertEqual(remote.token(), SESION)
         os.environ["UXYNGRAPHAR_SERVIDOR"] = "http://127.0.0.1:9/v1"
-        self.assertIsNone(remoto.token())
-        remoto.borrar_token()
+        self.assertIsNone(remote.token())
+        remote.borrar_token()
 
     # biblioteca sincronizada (ADR 0012)
     def _de_pago(self) -> dict:
@@ -345,59 +345,59 @@ class TestRemoto(unittest.TestCase):
         os.environ.pop("UXYNGRAPHAR_TOKEN", None)
         item = self._de_pago()
         with self.assertRaises(PermissionError):
-            remoto.sincronizar()                          # sin sesión
-        remoto.guardar_token(SESION)
+            remote.sincronizar()                          # sin sesión
+        remote.guardar_token(SESION)
         r = fuentes.sincronizar_biblioteca()
         self.assertEqual((r["total"], r["descargados"], r["fallidos"]), (1, 1, []))
-        self.assertIsNotNone(remoto.en_cache("ana", "pruebas-demo", item["version"]))
+        self.assertIsNotNone(remote.en_cache("ana", "pruebas-demo", item["version"]))
         n = len(Falso.pedidos)
-        self.assertEqual(remoto.sincronizar()["al_dia"], ["ana/pruebas-demo"])   # 304 y ya en caché
+        self.assertEqual(remote.sincronizar()["al_dia"], ["ana/pruebas-demo"])   # 304 y ya en caché
         self.assertFalse([p for p in Falso.pedidos[n:] if p.endswith("/descarga")])
-        self.assertEqual(remoto.resolver("ana/pruebas-demo")["sha256"], self.sha)
+        self.assertEqual(remote.resolver("ana/pruebas-demo")["sha256"], self.sha)
         os.environ["UXYNGRAPHAR_SIN_RED"] = "1"
-        self.assertEqual(remoto._sistemas_biblioteca()[0]["id"], "pruebas-demo")  # noqa: SLF001
+        self.assertEqual(remote._sistemas_biblioteca()[0]["id"], "pruebas-demo")  # noqa: SLF001
         os.environ.pop("UXYNGRAPHAR_SIN_RED")
-        remoto.cerrar_sesion()
-        self.assertEqual(remoto._sistemas_biblioteca(), [])  # noqa: SLF001 - cerrar sesión olvida la lista
+        remote.cerrar_sesion()
+        self.assertEqual(remote._sistemas_biblioteca(), [])  # noqa: SLF001 - cerrar sesión olvida la lista
 
     def test_lo_de_pago_sin_comprar_explica_el_motivo(self):
         os.environ.pop("UXYNGRAPHAR_TOKEN", None)
         self._de_pago()
-        remoto.guardar_token(SESION)
-        remoto.biblioteca()
-        remoto.borrar_token()
-        with self.assertRaises(remoto.DePago) as caso:
-            remoto.traer("ana/pruebas-demo")
+        remote.guardar_token(SESION)
+        remote.biblioteca()
+        remote.borrar_token()
+        with self.assertRaises(remote.DePago) as caso:
+            remote.traer("ana/pruebas-demo")
         self.assertIn("de pago", str(caso.exception))
 
     def test_la_huella_distinta_no_entra_en_la_cache(self):
         os.environ.pop("UXYNGRAPHAR_TOKEN", None)
         self._de_pago()["sha256"] = "0" * 64
-        remoto.guardar_token(SESION)
-        r = remoto.sincronizar()
+        remote.guardar_token(SESION)
+        r = remote.sincronizar()
         self.assertEqual(len(r["fallidos"]), 1)
         self.assertIn("sha256", r["fallidos"][0]["error"])
-        self.assertEqual(remoto.en_cache("ana", "pruebas-demo", Falso.biblioteca[0]["version"]), None)
-        remoto.borrar_token()
+        self.assertEqual(remote.en_cache("ana", "pruebas-demo", Falso.biblioteca[0]["version"]), None)
+        remote.borrar_token()
 
     def test_lo_adquirido_avisa_de_version_nueva_en_el_repo(self):
         os.environ.pop("UXYNGRAPHAR_TOKEN", None)
         self._de_pago()
-        remoto.guardar_token(SESION)
-        remoto.sincronizar()
+        remote.guardar_token(SESION)
+        remote.sincronizar()
         repo.instalar(self.app, ["pruebas-demo"])
         (e,) = repo.estado(self.app)
         self.assertFalse(e["actualizable"])
         Falso.biblioteca[0] = {**Falso.biblioteca[0], "version": "9.0.0"}
-        remoto.biblioteca()
+        remote.biblioteca()
         (e,) = repo.estado(self.app)
         self.assertTrue(e["actualizable"])                 # se avisa; nunca se aplica solo
-        self.assertNotEqual([m["version"] for m in generar.instalados(self.app)], ["9.0.0"])
-        remoto.borrar_token()
+        self.assertNotEqual([m["version"] for m in generate.instalados(self.app)], ["9.0.0"])
+        remote.borrar_token()
 
     # reportes al autor (Fase 8)
     def test_reportar_ensena_lo_que_se_envia_y_envia_eso(self):
-        import reportes
+        import reports
         os.environ.pop("UXYNGRAPHAR_TOKEN", None)
         repo.instalar(self.app, ["pruebas-demo"])
         datos = reportes.armar("pruebas-demo", "Problema", "  El agente se salta la fase 2.\r\n", self.app)
@@ -410,7 +410,7 @@ class TestRemoto(unittest.TestCase):
         self.assertNotIn(str(self.app), previa + json.dumps(datos))       # nunca rutas del proyecto
         with self.assertRaises(PermissionError):
             reportes.enviar(datos)                                        # sin sesión
-        remoto.guardar_token(SESION)
+        remote.guardar_token(SESION)
         self.assertEqual(reportes.enviar(datos), {"id": 1, "repetido": False})
         (recibido,) = Falso.reportes
         self.assertEqual(recibido, {"editor": "uxyngraphar", "id": "pruebas-demo", "tipo": "PROBLEMA",
@@ -419,10 +419,10 @@ class TestRemoto(unittest.TestCase):
         with self.assertRaises(PermissionError) as caso:
             reportes.enviar({**datos, "editor": "ajeno"})
         self.assertIn("biblioteca", str(caso.exception))
-        remoto.borrar_token()
+        remote.borrar_token()
 
     def test_reportar_valida_antes_de_tocar_la_red(self):
-        import reportes
+        import reports
         for ref, tipo, texto in (("../x", "duda", "texto suficiente"), ("pruebas-demo", "queja", "texto suficiente"),
                                  ("pruebas-demo", "duda", "corto"), ("desconocido", "duda", "texto suficiente")):
             with self.subTest(ref=ref, tipo=tipo), self.assertRaises(ValueError):
@@ -434,7 +434,7 @@ class TestRemoto(unittest.TestCase):
         import io
         import cli
         os.environ.pop("UXYNGRAPHAR_TOKEN", None)
-        remoto.guardar_token(SESION)
+        remote.guardar_token(SESION)
         salida = io.StringIO()
         with contextlib.redirect_stdout(salida):
             self.assertEqual(cli.main(["reportar", "pruebas-demo", "--tipo", "duda", "--texto", "¿Qué hago en la fase 3?",
@@ -445,11 +445,11 @@ class TestRemoto(unittest.TestCase):
             self.assertEqual(cli.main(["reportar", "pruebas-demo", "--tipo", "duda", "--texto", "¿Qué hago en la fase 3?",
                                        "--si"]), 0)
         self.assertEqual(len(Falso.reportes), 1)
-        remoto.borrar_token()
+        remote.borrar_token()
 
     def test_sin_red_explicito(self):
         os.environ["UXYNGRAPHAR_SIN_RED"] = "1"
-        self.assertIsNone(remoto.servidor())
+        self.assertIsNone(remote.servidor())
         self.assertEqual(fuentes.versiones(), {})
 
 

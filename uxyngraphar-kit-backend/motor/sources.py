@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `fuentes`."""
-import path_motor as _pm
-import fuentes as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `sources`."""
+import path_motor  # noqa: F401
+from modules.device.application import sources as _mod
+path_motor.enlazar(__name__, _mod)

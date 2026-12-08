@@ -12,8 +12,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
-import especificacion as esp
+import _paths as _rutas  # noqa: F401
+import specification as esp
 
 WEB = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend"
 ESTRUCTURA = WEB / "js" / "views" / "system-structure.js"

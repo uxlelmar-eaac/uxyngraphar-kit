@@ -10,10 +10,12 @@ import threading
 import time
 from pathlib import Path
 
-import casa as home_mod
-import proyectos as projects_mod
+import kit_home as home_mod
+import projects as projects_mod
 import repo as repo_mod
 from .kit_home import ar
+import uninstall
+desinstalacion = uninstall
 
 ENGINE_DIR = Path(__file__).resolve().parents[3]
 LATEST_CACHE_TTL = 3600
@@ -261,7 +263,7 @@ def add_to_path() -> str:
 def uninstall_tool(scope: str = "herramienta", paths: list[str] | None = None, with_work: bool = False,
                    dry_run: bool = False, with_catalog: bool = False) -> dict:
     """Uninstall by scope (see `uninstall.py`)."""
-    import desinstalacion
+    import uninstall
     report = desinstalacion.ejecutar(scope, paths or None, with_work, dry_run, desde_panel_pid=os.getpid(), con_catalogo=with_catalog)
     return {**report, "texto": desinstalacion.texto_informe(report)}
 

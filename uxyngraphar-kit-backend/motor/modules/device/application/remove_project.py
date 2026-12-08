@@ -7,13 +7,21 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-import casa as home_mod
-import especificacion as spec
-import generar as generate
-import grupos as groups_mod
-import protecciones as protections
-import proyectos as projects_mod
+import kit_home as home_mod
+import specification as spec
+import generate
+import groups as groups_mod
+import protections as protections
+import projects as projects_mod
 import repo
+import connections
+conexiones = connections
+import uninstall
+desinstalacion = uninstall
+import integration
+integracion = integration
+import organization
+organizacion = organization
 
 base = spec.base
 
@@ -77,8 +85,8 @@ def build_plan(path: str) -> dict:
     for name in (protections.CLAUDE, *protections.EXCLUSIONES):
         if (root / name).is_file():
             out["editar"].append(f"{name} (solo las reglas de uxyngraphar; si no queda nada m\u00e1s, se borra)")
-    import conexiones
-    import integracion
+    import connections
+    import integration
 
     try:
         integ_state = integracion.estado(root)
@@ -109,7 +117,7 @@ def build_plan(path: str) -> dict:
 
 def unlink_project(path: str) -> dict:
     """Remove project from panel list, organization folders, and groups without touching disk."""
-    import organizacion
+    import organization
 
     inside, disappearing = _project_groups(path)
     all_groups = groups_mod.listar()
@@ -143,7 +151,7 @@ def _prune_empty(root: Path, ids: list[str]) -> None:
 
 def remove_project(path: str, remove_all: bool = False) -> dict:
     """Unlink project (remove_all=False) or detach all uxyngraphar files first (remove_all=True)."""
-    import desinstalacion
+    import uninstall
 
     info = build_plan(path)
     result: dict = {

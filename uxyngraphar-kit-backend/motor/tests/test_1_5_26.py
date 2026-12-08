@@ -16,15 +16,15 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 import artefacto
-import catalogo
-import creador
-import generador
+import catalog
+import creator
+import generator
 import importar
-import mis_sistemas
-from test_creador import ConServidor as ConWeb
-from test_creador import Servidor
+import my_systems
+from test_creator import ConServidor as ConWeb
+from test_creator import Servidor
 from test_panel_api import ConServidor as ConPanel
 
 import uxyn_base as base
@@ -81,21 +81,21 @@ class ConCatalogo(unittest.TestCase):
 
 class TestEsqueletoCompleto(ConCatalogo):
     def test_desde_cero(self):
-        catalogo.crear("contratos-de-pago", "Contratos de pago", raiz=self.cat)
+        catalog.crear("contratos-de-pago", "Contratos de pago", raiz=self.cat)
         self.assertLessEqual(ESQUELETO, self.archivos("contratos-de-pago"))
         m = base.leer_manifiesto(self.cat / "contratos-de-pago")
         self.assertEqual(set(m["extensiones"]), {"prompts", "config"})
-        self.assertEqual(m["piezas"], list(catalogo.PIEZAS_AL_CREAR))
+        self.assertEqual(m["piezas"], list(catalog.PIEZAS_AL_CREAR))
         errores = __import__("especificacion").validar_sistema(self.cat / "contratos-de-pago")
         self.assertTrue(errores and all("marcadores sin rellenar" in e for e in errores), errores)
 
     def test_el_contenido_de_arranque_no_esta_vacio(self):
-        catalogo.crear("contratos-de-pago", "Contratos de pago", raiz=self.cat)
+        catalog.crear("contratos-de-pago", "Contratos de pago", raiz=self.cat)
         for rel in ESQUELETO:
             self.assertGreater((self.cat / "contratos-de-pago" / rel).stat().st_size, 20, rel)
 
     def test_desde_especificacion_tambien_trae_prompts_y_config(self):
-        r = generador.desde_spec(generador.plantilla_spec("contratos-de-pago"), aplicar=True, raiz=self.cat)
+        r = generator.desde_spec(generator.plantilla_spec("contratos-de-pago"), aplicar=True, raiz=self.cat)
         self.assertEqual(r["errores"], [])
         self.assertLessEqual({"prompts/agente.uxyn.md", "config/ajustes.uxyn.json"}, self.archivos("contratos-de-pago"))
 
@@ -216,19 +216,19 @@ class TestTodosLosArchivos(ConCatalogo):
         importar.importar(importar.desde_zip(como_zip(material())), pid="contratos-de-pago", raiz=self.cat)
 
     def test_listado_y_apertura(self):
-        rutas = catalogo.archivos("contratos-de-pago", self.cat)
+        rutas = catalog.archivos("contratos-de-pago", self.cat)
         self.assertIn("kits/datos/anidado/tabla.yaml", rutas)
-        self.assertEqual(catalogo.abrir_archivo("contratos-de-pago", "kits/datos/anidado/tabla.yaml", self.cat), {"contenido": "clave: 1\n"})
-        b = catalogo.abrir_archivo("contratos-de-pago", "referencia/logo.png", self.cat)
+        self.assertEqual(catalog.abrir_archivo("contratos-de-pago", "kits/datos/anidado/tabla.yaml", self.cat), {"contenido": "clave: 1\n"})
+        b = catalog.abrir_archivo("contratos-de-pago", "referencia/logo.png", self.cat)
         self.assertEqual((b["binario"], b["tipo"], b["tamano"]), (True, "image/png", len(PNG)))
         self.assertEqual(base64.b64decode(b["datos"]), PNG)
 
     def test_editar_persiste_y_viaja_en_el_paquete(self):
-        catalogo.guardar_archivo("contratos-de-pago", "kits/datos/anidado/tabla.yaml", "clave: 2\n", self.cat)
-        catalogo.renombrar_archivo("contratos-de-pago", "kits/script.sh", "kits/bin/script.sh", self.cat)
-        catalogo.guardar_archivo("contratos-de-pago", "plantillas/nueva/carta.txt", "Hola\n", self.cat)
+        catalog.guardar_archivo("contratos-de-pago", "kits/datos/anidado/tabla.yaml", "clave: 2\n", self.cat)
+        catalog.renombrar_archivo("contratos-de-pago", "kits/script.sh", "kits/bin/script.sh", self.cat)
+        catalog.guardar_archivo("contratos-de-pago", "plantillas/nueva/carta.txt", "Hola\n", self.cat)
         c = self.cat / "contratos-de-pago"
-        from _sistemas import completar
+        from _systems import completar
         completar(c)
         for rel in ("proceso/preparar.md", "proceso/ejecutar.md", "proceso/cerrar.md", "skills/accion-principal/SKILL.md",
                     "referencia/guia.md", "HERRAMIENTAS.md", "ejemplos/caso.md"):
@@ -246,7 +246,7 @@ class TestTodosLosArchivos(ConCatalogo):
 class TestSincronizacionTodosLosArchivos(ConWeb):
     def test_subir_y_bajar_conservan_lo_anidado_y_no_borran_binarios(self):
         importar.importar(importar.desde_zip(como_zip(material())), pid="contratos-de-pago", raiz=self.cat)
-        r = creador.subir("contratos-de-pago", cat=self.cat)
+        r = creator.subir("contratos-de-pago", cat=self.cat)
         self.assertEqual(r["solo_en_equipo"], ["referencia/logo.png"])
         web = Servidor.borradores["contratos-de-pago"]["archivos"]
         for rel in ("kits/datos/anidado/tabla.yaml", "kits/script.sh", "prompts/base.md", "config/ajustes.uxyn.json", "referencia/notas-de-diseno.txt"):
@@ -254,7 +254,7 @@ class TestSincronizacionTodosLosArchivos(ConWeb):
         web["kits/datos/anidado/tabla.yaml"] = "clave: web\n"
         web["docs-nuevos/otro/leeme.txt"] = "nuevo en la web\n"
         Servidor.borradores["contratos-de-pago"]["revision"] += 1
-        creador.bajar("contratos-de-pago", conservar="web", cat=self.cat)
+        creator.bajar("contratos-de-pago", conservar="web", cat=self.cat)
         c = self.cat / "contratos-de-pago"
         self.assertEqual((c / "kits/datos/anidado/tabla.yaml").read_text(encoding="utf-8"), "clave: web\n")
         self.assertEqual((c / "docs-nuevos/otro/leeme.txt").read_text(encoding="utf-8"), "nuevo en la web\n")
@@ -293,7 +293,7 @@ class TestPanel(ConPanel):
 class TestMismosSistemasEnLosDosSitios(ConCatalogo):
     def setUp(self):
         super().setUp()
-        catalogo.crear("contratos-de-pago", "Contratos de pago", raiz=self.cat)
+        catalog.crear("contratos-de-pago", "Contratos de pago", raiz=self.cat)
         self.casa = mock.patch.dict(os.environ, {"UXYNGRAPHAR_HOME": str(self.t / "casa")})
         self.casa.start()
 
@@ -304,17 +304,17 @@ class TestMismosSistemasEnLosDosSitios(ConCatalogo):
     def test_borradores_solo_en_la_web_aparecen_y_se_organizan(self):
         filas = [{"slug": "revision-de-codigo", "titulo": "Revisión de código", "publicado": False}]
         with mock.patch.object(creador, "borradores", return_value=filas):
-            v = mis_sistemas.vista(self.cat)
-            mis_sistemas.crear_carpeta("Web", raiz=self.cat)
-            cid = mis_sistemas.leer(self.cat)["carpetas"][0]["id"]
-            mis_sistemas.mover(["revision-de-codigo"], cid, raiz=self.cat)
+            v = my_systems.vista(self.cat)
+            my_systems.crear_carpeta("Web", raiz=self.cat)
+            cid = my_systems.leer(self.cat)["carpetas"][0]["id"]
+            my_systems.mover(["revision-de-codigo"], cid, raiz=self.cat)
         ids = {s["id"]: s for s in v["sistemas"]}
         self.assertEqual(set(ids), {"contratos-de-pago", "revision-de-codigo"})
         self.assertEqual(ids["revision-de-codigo"]["estado"], "web")
         self.assertEqual(ids["contratos-de-pago"]["estado"], "local")
         # sin red, la carpeta del borrador web no se pierde: se usa lo recordado
         with mock.patch.object(creador, "borradores", side_effect=OSError("sin red")):
-            v2 = mis_sistemas.vista(self.cat)
+            v2 = my_systems.vista(self.cat)
         self.assertEqual(v2["web"], "recordados")
         self.assertEqual({s["id"]: s["carpeta"] for s in v2["sistemas"]}["revision-de-codigo"], cid)
 

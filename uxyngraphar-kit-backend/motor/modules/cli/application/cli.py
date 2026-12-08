@@ -88,13 +88,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import path_motor  # noqa: E402,F401
 
-import casa as home_mod  # noqa: E402
-import catalogo as catalog  # noqa: E402
-import generador as generator  # noqa: E402
-import generar as generate  # noqa: E402
-import remoto as remote  # noqa: E402
+import kit_home as home_mod  # noqa: E402
+import catalog  # noqa: E402
+import generator  # noqa: E402
+import generate  # noqa: E402
+import remote  # noqa: E402
 import repo  # noqa: E402
-import transaccion as transaction  # noqa: E402
+import transaction  # noqa: E402
 
 from .cli_parser import analizador, build_parser  # noqa: E402, F401
 from .cli_commands import (  # noqa: E402, F401
@@ -113,13 +113,31 @@ from .cli_process import (  # noqa: E402, F401
     cmd_question, cmd_session_state, cmd_tool,
 )
 
+import audit  # noqa: E402
+auditoria = audit
+import uninstall  # noqa: E402
+desinstalacion = uninstall
+import diagnostics  # noqa: E402
+diagnostico = diagnostics
+import integration  # noqa: E402
+integracion = integration
+import vocabulary  # noqa: E402
+vocabulario = vocabulary
+
 NO_AUTO_BACKUP = {
-    "respaldo", "mcp", "panel", "completado", "version", "autoactualizar", "usar", "reparar", "desinstalar",
+    "backup", "mcp", "panel", "completion", "version", "autoactualizar", "usar", "reparar", "desinstalar",
 }
 
 
 def main(argv: list[str] | None = None) -> int:
+    import cli_aliases
+
     argv = list(sys.argv[1:] if argv is None else argv)
+    _lang, argv = cli_aliases.extract_lang_flag(argv)
+    if _lang:
+        import i18n
+        i18n.set_lang(_lang)
+    argv = cli_aliases.normalize_argv(argv)
     parser = build_parser()
     if argv and not argv[0].startswith("-") and argv[0] not in parser.comandos:
         import difflib
@@ -132,12 +150,12 @@ def main(argv: list[str] | None = None) -> int:
     if unknown:
         return _no_reconocidos(parser, args, unknown)
     action = (
-        "nomenclatura migrar" if args.cmd == "nomenclatura" and getattr(args, "accion", None) == "migrar" and args.aplicar
-        else "flujo" if args.cmd == "flujo" and (
-            args.modo or args.leer or args.secuencia or args.trabajar_con
-            or getattr(args, "accion_flujo", None) in ("guardar-como", "activar", "borrar")
+        "naming migrate" if args.cmd == "naming" and getattr(args, "action", None) == "migrate" and args.apply
+        else "flow" if args.cmd == "flow" and (
+            args.mode or args.read or args.sequence or args.work_with
+            or getattr(args, "flow_action", None) in ("save-as", "activate", "delete")
         )
-        else f"git {args.accion}" if args.cmd == "git" and args.accion != "ver"
+        else f"git {args.action}" if args.cmd == "git" and args.action != "show"
         else args.cmd if args.cmd in CAMBIAN else ""
     )
     try:
@@ -150,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
 def _with_audit(args, action: str) -> int:
     if not action:
         return _dispatch(args)
-    import auditoria
+    import audit
 
     project = str(Path(args.repo).resolve()) if getattr(args, "repo", None) else ""
     ids = list(getattr(args, "ids", None) or ([args.id] if getattr(args, "id", None) else []))
@@ -167,23 +185,23 @@ def _dispatch(args) -> int:
     missing = _repo_inexistente(args)
     if missing:
         print(f"error: {missing}", file=sys.stderr)
-        return 2 if args.cmd == "verificar" else 1
+        return 2 if args.cmd == "verify" else 1
     try:
-        if args.cmd in ("catalogo", "validar"):
+        if args.cmd in ("catalog", "validate"):
             return cmd_validar(args)
-        if args.cmd == "crear":
-            path = catalog.crear(args.id, args.titulo, args.descripcion, familia=args.familia, piezas=_lista(args.piezas))
+        if args.cmd == "create":
+            path = catalog.crear(args.id, args.title, args.description, familia=args.family, piezas=_lista(args.pieces))
             if args.json:
-                _json({"ruta": str(path), "pendientes": generator.pendientes(args.id)})
+                _json({"ruta": str(path), "pending": generator.pendientes(args.id)})
             else:
                 print(path)
                 print(f"Rellena los marcadores {{{{\u2026}}}}; \u00abuxyngraphar generar pendientes {args.id}\u00bb dice d\u00f3nde y qu\u00e9 sigue.")
-        elif args.cmd == "importar":
+        elif args.cmd == "import":
             return cmd_importar(args)
-        elif args.cmd == "pieza":
-            action_fn = catalog.agregar_pieza if args.accion == "agregar" else catalog.quitar_pieza
+        elif args.cmd == "piece":
+            action_fn = catalog.agregar_pieza if args.action == "add" else catalog.quitar_pieza
             errors = action_fn(args.id, args.pieza)
-            verb = "agregada" if args.accion == "agregar" else "quitada"
+            verb = "agregada" if args.action == "add" else "quitada"
             print(f"{args.id}: pieza \u00ab{args.pieza}\u00bb {verb}" + "".join(f"\n  pendiente: {e}" for e in errors))
         elif args.cmd == "extension":
             errors = catalog.declarar_extension(args.id, args.carpeta, args.frase)
@@ -193,13 +211,13 @@ def _dispatch(args) -> int:
             else:
                 print(f"{args.id}: \u00ab{clean_folder}\u00bb declarada en \u00abextensiones\u00bb"
                       + "".join(f"\n  pendiente: {e}" for e in errors))
-        elif args.cmd == "indice-sistema":
+        elif args.cmd == "system-index":
             for sid in args.ids or [m["id"] for m in catalog.listar()]:
                 state = "README actualizado" if catalog.indice_sistema(sid) else "al d\u00eda"
                 print(f"{sid}: {state}")
-        elif args.cmd == "nomenclatura" and args.accion == "migrar":
+        elif args.cmd == "naming" and args.action == "migrate":
             return cmd_vocabulario(args)
-        elif args.cmd == "nomenclatura":
+        elif args.cmd == "naming":
             legacy = [(m["id"], h) for m in catalog.listar() for h in m["heredados"]]
             for sid, item in legacy:
                 print(f"{sid}: {item}")
@@ -207,7 +225,7 @@ def _dispatch(args) -> int:
                 import i18n
 
                 print(i18n.t("cli.out.naming_clean", domain="cli"))
-        elif args.cmd == "sincronizar-comun":
+        elif args.cmd == "sync-shared":
             import i18n
 
             changed = catalog.sincronizar_comun()
@@ -216,68 +234,68 @@ def _dispatch(args) -> int:
                 else i18n.t("cli.out.sync_shared_clean", domain="cli")
             )
         elif args.cmd == "version":
-            print(catalog.versionar(args.id, args.nivel, nota=args.nota))
-        elif args.cmd in ("mis-sistemas", "eliminar", "papelera", "restaurar", "duplicar", "renombrar", "archivar", "desarchivar"):
+            print(catalog.versionar(args.id, args.level, nota=args.note))
+        elif args.cmd in ("my-systems", "delete", "trash", "restore", "duplicate", "rename", "archive", "unarchive"):
             return cmd_mis_sistemas(args)
-        elif args.cmd == "construir":
+        elif args.cmd == "build":
             for sid in _ids_o_todos(args):
-                print(catalog.construir(sid, Path(args.destino)))
-        elif args.cmd in ("empaquetar", "buscar", "info", "traer", "publicar", "sesion", "cache",
-                          "iniciar-sesion", "cerrar-sesion", "sincronizar"):
+                print(catalog.construir(sid, Path(args.dest)))
+        elif args.cmd in ("pack", "search", "info", "fetch", "publish", "session", "cache",
+                          "login", "logout", "sync"):
             return cmd_servidor(args)
-        elif args.cmd == "instalar":
+        elif args.cmd == "install":
             import i18n
 
             installed = repo.instalar(Path(args.repo), args.ids, sistema_base=args.base)
             base_note = f" \u00b7 sistema base: {args.base}" if args.base else ""
             print(i18n.t("cli.out.installed", domain="cli", items=", ".join(installed)) + base_note)
-        elif args.cmd == "actualizar":
+        elif args.cmd == "update":
             import i18n
-            import vocabulario
+            import vocabulary
 
-            done = repo.actualizar(Path(args.repo), args.ids or None, forzar=args.forzar)
+            done = repo.actualizar(Path(args.repo), args.ids or None, forzar=args.force)
             print(i18n.t("cli.out.updated", domain="cli", items=", ".join(done) or i18n.t("cli.out.nothing_to_update", domain="cli")))
             pending = vocabulario.pendientes(Path(args.repo).resolve())
             if pending:
                 print(f"aviso: {pending} fichas usan status que los sistemas ya no tienen; para pasarlas al vocabulario nuevo:\n"
                       f"  uxyngraphar nomenclatura migrar --repo {Path(args.repo).resolve()}   (simula; a\u00f1ade --aplicar)")
-        elif args.cmd == "quitar":
+        elif args.cmd == "remove":
             import i18n
 
-            repo.quitar(Path(args.repo), args.id, args.con_trabajo)
-            suffix = i18n.t("cli.out.removed_with_work" if args.con_trabajo else "cli.out.removed_keep_work", domain="cli")
+            repo.quitar(Path(args.repo), args.id, args.with_work)
+            suffix = i18n.t("cli.out.removed_with_work" if args.with_work else "cli.out.removed_keep_work", domain="cli")
             print(i18n.t("cli.out.removed", domain="cli", id=args.id) + suffix)
-        elif args.cmd == "indice":
+        elif args.cmd == "index":
             generate.regenerar(Path(args.repo).resolve())
             print(generate.indice(Path(args.repo).resolve()))
-        elif args.cmd == "grupos":
+        elif args.cmd == "groups":
             return cmd_grupos(args)
-        elif args.cmd == "completado":
-            import completado
+        elif args.cmd == "completion":
+            import completion
 
             print(completado.script(args.shell), end="")
-        elif args.cmd == "diagnostico":
-            import diagnostico
+        elif args.cmd == "diagnostics":
+            import diagnostics
 
-            data = diagnostico.informe(red=not args.sin_red)
-            data = diagnostico.anonimizar(data) if args.anonimizar else data
+            data = diagnostico.informe(red=not args.offline)
+            data = diagnostico.anonimizar(data) if args.anonymize else data
             _json(data) if args.json else print(diagnostico.texto(data), end="")
-        elif args.cmd == "integracion":
-            import integracion
+        elif args.cmd == "integration":
+            import integration
 
             root = Path(args.repo).resolve()
-            if args.accion and not args.tipo:
+            if args.action and not args.tipo:
                 raise ValueError("indica workflow o precommit")
-            if args.accion == "agregar":
+            if args.action == "add":
                 print(f"a\u00f1adido: {integracion.agregar(root, args.tipo)}")
-            elif args.accion == "quitar":
+            elif args.action == "remove":
                 print("quitado" if integracion.quitar(root, args.tipo) else "no estaba (o no es de uxyngraphar)")
             else:
                 for kind, present in integracion.estado(root).items():
                     print(f"{kind}\t{'puesto' if present else '-'}")
-        elif args.cmd == "deshacer":
+        elif args.cmd == "undo":
             root = Path(args.repo).resolve()
-            if args.lista:
+            if args.list_flag:
                 backups = transaction.listar(root)
                 for bkp in backups:
                     print(f"{bkp['nombre']}\t{bkp['fecha']}\tantes de: {bkp['motivo']}")
@@ -286,28 +304,28 @@ def _dispatch(args) -> int:
 
                     print(i18n.t("cli.out.no_undo", domain="cli", root=root))
                 return 0
-            res = transaction.deshacer(root, args.respaldo)
+            res = transaction.deshacer(root, args.backup)
             print(f"deshecho: {res['motivo']} ({res['fecha']}); para volver a como estaba: uxyngraphar deshacer --repo {root}")
-        elif args.cmd == "retirar":
-            import desinstalacion
+        elif args.cmd == "detach":
+            import uninstall
             import i18n
 
-            res = desinstalacion.retirar_de_proyecto(args.repo, args.con_trabajo)
+            res = desinstalacion.retirar_de_proyecto(args.repo, args.with_work)
             print(i18n.t("cli.out.detached", domain="cli"))
             for item in res["hechos"]:
                 print(f"  {item}")
-            if not args.con_trabajo:
+            if not args.with_work:
                 print(i18n.t("cli.out.work_kept", domain="cli"))
         else:
             handlers = {
-                "generar": cmd_generar, "creador": cmd_creador, "reportar": cmd_reportar, "estado": cmd_estado,
-                "verificar": cmd_verificar, "flujo": cmd_flujo, "andamiar": cmd_andamiar, "panel": cmd_panel,
-                "proyectos": cmd_proyectos, "mcp": cmd_mcp, "conexiones": cmd_conexiones, "git": cmd_git,
-                "respaldo": cmd_respaldo, "flujos-guardados": cmd_flujos_guardados, "accesos": cmd_accesos,
-                "vinculador": cmd_linker, "plan": cmd_plan,
-                "instruccion": cmd_instruction, "pregunta": cmd_question,
-                "estado-sesion": cmd_session_state, "verificar-cierre": cmd_close_check,
-                "pendientes": cmd_inbox, "herramienta": cmd_tool, "area": cmd_area,
+                "generate": cmd_generar, "creator": cmd_creador, "report": cmd_reportar, "status": cmd_estado,
+                "verify": cmd_verificar, "flow": cmd_flujo, "scaffold": cmd_andamiar, "panel": cmd_panel,
+                "projects": cmd_proyectos, "mcp": cmd_mcp, "connections": cmd_conexiones, "git": cmd_git,
+                "backup": cmd_respaldo, "saved-flows": cmd_flujos_guardados, "shortcuts": cmd_accesos,
+                "linker": cmd_linker, "plan": cmd_plan,
+                "instruction": cmd_instruction, "question": cmd_question,
+                "session-state": cmd_session_state, "verify-close": cmd_close_check,
+                "pending": cmd_inbox, "tool": cmd_tool, "area": cmd_area,
             }
             return handlers[args.cmd](args)
     except (ValueError, FileNotFoundError, FileExistsError, transaction.ProyectoOcupado,
@@ -319,7 +337,7 @@ def _dispatch(args) -> int:
 
 def _print_error(exc: BaseException) -> None:
     """Print `error: ...` and AI setup hints when applicable."""
-    import ia_local
+    import local_ai
 
     message = home_mod.mensaje_de_error(exc)
     print(f"error: {message}", file=sys.stderr)

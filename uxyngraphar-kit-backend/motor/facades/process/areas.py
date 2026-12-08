@@ -2,4 +2,4 @@
 import path_motor
 from modules.process.application import areas as _mod
 
-path_motor.enlazar(__name__, _mod)
+path_motor.bridge(__name__, _mod)

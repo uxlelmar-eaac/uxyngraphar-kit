@@ -6,11 +6,13 @@ import time
 import unicodedata
 from pathlib import Path
 
-import casa as home_mod
-import especificacion as spec
+import kit_home as home_mod
+import specification as spec
 import fuentes as sources_mod
-import generar as generate
+import generate
 import repo
+import remote
+remoto = remote
 
 FOLDER = "flujos"
 FORMAT = 1
@@ -164,7 +166,7 @@ def import_flow(data: dict) -> str:
 
 def for_publish(flow_id: str) -> dict:
     """Build marketplace publish payload, ensuring every referenced system is published."""
-    import remoto
+    import remote
 
     data = leer(flow_id)
     available = remoto.versiones_disponibles()
@@ -186,7 +188,7 @@ def for_publish(flow_id: str) -> dict:
 
 
 def publish_flow(flow_id: str, dry_run: bool = False) -> dict:
-    import remoto
+    import remote
 
     body = for_publish(flow_id)
     if dry_run:
@@ -203,7 +205,7 @@ def publish_flow(flow_id: str, dry_run: bool = False) -> dict:
 
 def fetch_flow(ref: str) -> str:
     """Fetch a marketplace flow (editor/slug) and its referenced systems."""
-    import remoto
+    import remote
 
     match = re.fullmatch(r"([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)", str(ref or "").strip())
     if not match:

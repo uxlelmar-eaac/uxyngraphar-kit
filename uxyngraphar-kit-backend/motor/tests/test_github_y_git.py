@@ -19,11 +19,11 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import urlparse
 
-import _rutas  # noqa: F401
-import casa
+import _paths as _rutas  # noqa: F401
+import kit_home
 import cli
 import git_ignorar
-import respaldo_github as rg
+import github_backup as rg
 import rutas_panel
 
 WEB = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend"
@@ -277,10 +277,10 @@ class PruebasConfiguracion(ConGitHubFalso):
         self.assertNotIn(TOKEN, json.dumps(c))
         self.assertNotIn(TOKEN, json.dumps(rutas_panel.GET["/api/github"]({})))
         if os.name != "nt":
-            self.assertEqual(stat.S_IMODE((casa.carpeta() / rg.ARCHIVO).stat().st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE((kit_home.carpeta() / rg.ARCHIVO).stat().st_mode), 0o600)
         rg.guardar("general", "https://github.com/yo/respaldo", None, "semanal")   # sin token: conserva el guardado
-        self.assertEqual(casa.leer_json(rg.ARCHIVO, {})["general"]["token"], TOKEN)
-        self.assertNotIn(TOKEN, (casa.carpeta() / rg.ESTADO).read_text(encoding="utf-8") if (casa.carpeta() / rg.ESTADO).exists() else "")
+        self.assertEqual(kit_home.leer_json(rg.ARCHIVO, {})["general"]["token"], TOKEN)
+        self.assertNotIn(TOKEN, (kit_home.carpeta() / rg.ESTADO).read_text(encoding="utf-8") if (kit_home.carpeta() / rg.ESTADO).exists() else "")
 
     def test_sistema_inexistente(self):
         with self.assertRaises((ValueError, FileNotFoundError)):

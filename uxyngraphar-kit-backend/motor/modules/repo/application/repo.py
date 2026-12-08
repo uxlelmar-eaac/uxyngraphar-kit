@@ -187,7 +187,10 @@ def detach_project(app_root: Path, with_work: bool = False) -> list[str]:
                     target.write_text(cleaned, encoding="utf-8")
                 else:
                     target.unlink()
-        protections.apply_protections(app_root, [], previous)
+        # Full detach: strip engine Claude/ignore rules without re-applying FIXED_PATHS
+        # (deny_rules([]) still lists proceso/ core paths for live installs).
+        protections._sync_deny_rules(app_root, [], previous)
+        protections._sync_exclusions(app_root, [])
         claude_path = app_root / protections.CLAUDE_SETTINGS
         if claude_path.is_file() and protections.read_claude_settings(claude_path) in ({}, {"permissions": {}}, {"permissions": {"deny": []}}):
             claude_path.unlink()

@@ -11,10 +11,10 @@ import urllib.error
 import urllib.request
 from unittest import mock
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 import panel
 import repo
-from test_proyectos import Entorno
+from test_projects import Entorno
 
 
 class ConServidor(Entorno):
@@ -185,7 +185,7 @@ class TestPublicarCatalogo(ConServidor):
     """POST /api/catalogo/publicar: simular no sube; sin sesión falla; con servidor falso publica."""
 
     def test_simular_no_llama_publicar(self):
-        with mock.patch("remoto.publicar") as pub:
+        with mock.patch("remote.publicar") as pub:
             r = self.pedir("/api/catalogo/publicar", {"id": "pruebas-demo", "simular": True})
         pub.assert_not_called()
         self.assertTrue(r["simulado"])
@@ -210,7 +210,7 @@ class TestPublicarCatalogo(ConServidor):
     def test_publicar_con_sesion_y_servidor_falso(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         import artefacto
-        import remoto
+        import remote
 
         publicados: list = []
 
@@ -245,12 +245,12 @@ class TestPublicarCatalogo(ConServidor):
             with mock.patch.dict(os.environ, {"UXYNGRAPHAR_SERVIDOR": url}, clear=False):
                 os.environ.pop("UXYNGRAPHAR_SIN_RED", None)
                 os.environ.pop("UXYNGRAPHAR_TOKEN", None)
-                remoto.guardar_token("uxk_sesion_de_prueba_1234567890abcdefgh")
+                remote.guardar_token("uxk_sesion_de_prueba_1234567890abcdefgh")
                 # alinear editor con @ana (el falso responde como ana)
-                import casa
-                s = casa.leer_json("sesion.json", {})
+                import kit_home
+                s = kit_home.leer_json("sesion.json", {})
                 s["usuario"] = "ana"
-                casa.escribir_json("sesion.json", s, privado=True)
+                kit_home.escribir_json("sesion.json", s, privado=True)
                 r = self.pedir("/api/catalogo/publicar", {"id": "pruebas-demo", "simular": False, "alinear_editor": True})
             self.assertEqual((r["editor"], r["id"]), ("ana", "pruebas-demo"))
             self.assertTrue(publicados)

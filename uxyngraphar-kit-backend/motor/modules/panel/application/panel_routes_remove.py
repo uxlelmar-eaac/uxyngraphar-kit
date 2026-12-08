@@ -1,7 +1,7 @@
 """Panel API handlers for project removal, folders, tags, and trash actions."""
 from __future__ import annotations
 
-import catalogo as catalog
+import catalog
 
 from . import panel_routes_helpers as _helpers
 from .panel_routes_helpers import MissingConfirmation, _require_field

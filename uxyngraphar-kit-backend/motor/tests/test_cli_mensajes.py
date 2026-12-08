@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-import catalogo
+import _paths as _rutas  # noqa: F401
+import catalog
 import cli
 
 
@@ -26,7 +26,7 @@ class TestMensajesDelCli(unittest.TestCase):
     def correr(self, *argv: str) -> tuple[int, str, str]:
         salida, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(err), \
-                mock.patch.object(catalogo.esp, "CATALOGO", self.cat):
+                mock.patch.object(catalog.esp, "CATALOGO", self.cat):
             codigo = cli.main(list(argv))
         return codigo, salida.getvalue(), err.getvalue()
 
@@ -42,7 +42,7 @@ class TestMensajesDelCli(unittest.TestCase):
         self.assertIn("no están en el catálogo local: no-existe", err)
 
     def test_conexiones_sin_accion_es_ver(self):
-        with mock.patch("conexiones.resumen", return_value=[]):
+        with mock.patch("connections.resumen", return_value=[]):
             codigo, _, err = self.correr("conexiones")
         self.assertEqual(codigo, 0)
         self.assertNotIn("required", err)

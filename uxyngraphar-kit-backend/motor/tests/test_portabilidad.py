@@ -15,12 +15,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
-from _sistemas import completar
-import catalogo
+import _paths as _rutas  # noqa: F401
+from _systems import completar
+import catalog
 import repo
 
-base = catalogo.base
+base = catalog.base
 
 
 def correr(script: Path, *args: str, cwd: Path, persona: bool | None = None) -> subprocess.CompletedProcess:
@@ -44,8 +44,8 @@ class TestPortabilidad(unittest.TestCase):
         # el kit llega sin sistemas: uno de prueba hecho con _base mantiene la prueba aunque el catálogo esté vacío
         cat = Path(cls.tmp.name) / "catalogo"
         cat.mkdir()
-        completar(catalogo.crear("pruebas-portabilidad", "Pruebas portabilidad", "Sistema de prueba", cat))
-        cls.casos = {m["id"]: None for m in catalogo.listar()} | {"pruebas-portabilidad": cat}
+        completar(catalog.crear("pruebas-portabilidad", "Pruebas portabilidad", "Sistema de prueba", cat))
+        cls.casos = {m["id"]: None for m in catalog.listar()} | {"pruebas-portabilidad": cat}
 
     @classmethod
     def tearDownClass(cls):
@@ -53,7 +53,7 @@ class TestPortabilidad(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_catalogo_valida(self):
-        for m in catalogo.listar():
+        for m in catalog.listar():
             self.assertEqual(m["errores"], [], m["id"])
             self.assertEqual(m["avisos"], [], m["id"])
 
@@ -67,7 +67,7 @@ class TestPortabilidad(unittest.TestCase):
         (app / "src").mkdir(parents=True)
         (app / "src" / "index.ts").write_text("export const greeting = 'hello';\n", encoding="utf-8")
         # la construcción (con scripts/uxyn de _base e integridad.uxyn.json), como se instala: la fuente no versiona comun (M-06)
-        sistema = catalogo.construir(pid, app / ".uxyngraphar" / "sistemas-de-gobernanza", cat)
+        sistema = catalog.construir(pid, app / ".uxyngraphar" / "sistemas-de-gobernanza", cat)
         repo.solo_lectura(sistema)
         ajeno = Path(self.tmp.name) / "otro-cwd"
         ajeno.mkdir(exist_ok=True)

@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `grupos`."""
-import path_motor as _pm
-import grupos as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `groups`."""
+import path_motor  # noqa: F401
+from modules.device.application import groups as _mod
+path_motor.enlazar(__name__, _mod)

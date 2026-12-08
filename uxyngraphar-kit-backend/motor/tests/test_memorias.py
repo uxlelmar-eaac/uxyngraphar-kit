@@ -7,16 +7,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
-from _sistemas import completar
+import _paths as _rutas  # noqa: F401
+from _systems import completar
 from test_portabilidad import correr
-import catalogo
+import catalog
 import entrada
 import memorias_repo
-import piezas
+import pieces
 import repo
 
-base = catalogo.base
+base = catalog.base
 
 
 class TestMemorias(unittest.TestCase):
@@ -26,7 +26,7 @@ class TestMemorias(unittest.TestCase):
         self.cat, self.app = raiz / "catalogo", raiz / "app"
         self.cat.mkdir()
         self.app.mkdir()
-        c = completar(catalogo.crear("pruebas-demo", "Pruebas demo", "Sistema de prueba", self.cat))
+        c = completar(catalog.crear("pruebas-demo", "Pruebas demo", "Sistema de prueba", self.cat))
         m = base.leer_manifiesto(c)
         m["fichas"] = {"nota": {"carpeta": ".", "prefijo": "PDN", "plantilla": "plantillas/nota.md", "inicial": "propuesta",
                                 "status_validos": ["propuesta", "vigente"]}}
@@ -118,13 +118,13 @@ class TestReservas(unittest.TestCase):
 
     def test_memorias_md_exige_sus_secciones(self):
         with tempfile.TemporaryDirectory() as tmp:
-            c = completar(catalogo.crear("pruebas-demo", "Pruebas demo", "Sistema de prueba", Path(tmp)))
-            self.assertEqual(piezas.nucleo(c, base.leer_manifiesto(c)), [])
+            c = completar(catalog.crear("pruebas-demo", "Pruebas demo", "Sistema de prueba", Path(tmp)))
+            self.assertEqual(pieces.nucleo(c, base.leer_manifiesto(c)), [])
             (c / base.MEMORIAS).write_text("# Memorias\n\n## Qué recordar\n\n- algo\n", encoding="utf-8")
-            errores = piezas.nucleo(c, base.leer_manifiesto(c))
+            errores = pieces.nucleo(c, base.leer_manifiesto(c))
             self.assertTrue(any("Qué no recordar" in e for e in errores), errores)
             (c / base.MEMORIAS).unlink()
-            self.assertIn(f"falta {base.MEMORIAS}", catalogo.esp.validar_sistema(c))
+            self.assertIn(f"falta {base.MEMORIAS}", catalog.esp.validar_sistema(c))
 
 
 if __name__ == "__main__":

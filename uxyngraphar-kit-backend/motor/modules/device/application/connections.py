@@ -7,8 +7,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-import casa as home_mod
-import generar as generate
+import kit_home as home_mod
+import generate
 
 SERVER_NAME = "uxyngraphar"
 STATE_FILE = "conexiones.json"
@@ -55,7 +55,7 @@ def _is_own_folder(agent: str, folder: Path) -> bool:
 
 def detect(agent: str) -> bool:
     """Return True if the agent's config dir or CLI executable is present on this device."""
-    import ia_local
+    import local_ai
 
     info = AGENTS[agent]
     if any((_agents_home() / c).exists() and not _is_own_folder(agent, _agents_home() / c) for c in info["carpetas"]):

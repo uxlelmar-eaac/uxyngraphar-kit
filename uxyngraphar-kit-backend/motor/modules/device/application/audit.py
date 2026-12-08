@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-import casa as home_mod
+import kit_home as home_mod
 
 LOG_FILE = "registros/acciones.jsonl"
 MAX_BYTES = 1024 * 1024

@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `registros_panel`."""
-import path_motor as _pm
-import registros_panel as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `panel_logs`."""
+import path_motor  # noqa: F401
+from modules.panel.application import panel_logs as _mod
+path_motor.enlazar(__name__, _mod)

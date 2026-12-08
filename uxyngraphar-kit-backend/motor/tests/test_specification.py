@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
-from _sistemas import ALCANCE, DESCRIPCION, LIMITES, MEMORIAS, PERMISOS
+import _paths as _rutas  # noqa: F401
+from _systems import ALCANCE, DESCRIPCION, LIMITES, MEMORIAS, PERMISOS
 import entrada
-import especificacion as esp
+import specification as esp
 import uxyn_permisos
 
 base = esp.base

@@ -13,9 +13,9 @@ import subprocess
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 import cli
-import ia_local
+import local_ai
 import repo
 from test_panel_api import ConServidor
 from test_quitar_y_taller_1_5_21 import ConProyecto

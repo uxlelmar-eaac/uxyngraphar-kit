@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.device.application.connections (API estable)."""
+"""Spanish 1.x alias facade → `connections`."""
 import path_motor
-from modules.device.application import connections as _mod
+import connections as _mod
+
 path_motor.enlazar(__name__, _mod)

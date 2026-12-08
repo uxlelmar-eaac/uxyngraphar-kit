@@ -13,14 +13,14 @@ from unittest import mock
 import urllib.request
 from pathlib import Path
 
-import _rutas  # noqa: F401
-from _sistemas import completar, con_titulo
-import catalogo
-import generar
+import _paths as _rutas  # noqa: F401
+from _systems import completar, con_titulo
+import catalog
+import generate
 import panel
 import repo
 
-base = catalogo.base
+base = catalog.base
 
 
 def huella(carpeta: Path) -> dict[str, str]:
@@ -36,8 +36,8 @@ class Base(unittest.TestCase):
         self.cat.mkdir()
         self.repo = raiz / "repo"
         self.repo.mkdir()
-        completar(catalogo.crear("pruebas-demo", "Pruebas demo", "Sistema de prueba", self.cat))
-        completar(catalogo.crear("pruebas-otras", "Pruebas otras", "Segundo sistema", self.cat))
+        completar(catalog.crear("pruebas-demo", "Pruebas demo", "Sistema de prueba", self.cat))
+        completar(catalog.crear("pruebas-otras", "Pruebas otras", "Segundo sistema", self.cat))
 
     def tearDown(self):
         repo.borrar_arbol(Path(self.tmp.name))
@@ -46,14 +46,14 @@ class Base(unittest.TestCase):
 
 class TestCatalogo(Base):
     def test_listar_y_validar(self):
-        self.assertEqual([(m["id"], m["errores"]) for m in catalogo.listar(self.cat)],
+        self.assertEqual([(m["id"], m["errores"]) for m in catalog.listar(self.cat)],
                          [("pruebas-demo", []), ("pruebas-otras", [])])
 
     def test_recien_creado_no_valida_hasta_rellenar_el_nucleo(self):
-        nuevo = catalogo.crear("pruebas-nuevas", "Pruebas nuevas", "", self.cat)
-        errores = catalogo.esp.validar_sistema(nuevo)
+        nuevo = catalog.crear("pruebas-nuevas", "Pruebas nuevas", "", self.cat)
+        errores = catalog.esp.validar_sistema(nuevo)
         self.assertTrue(any(e.startswith("sistema.uxyn.md: marcadores") for e in errores), errores)
-        self.assertEqual(catalogo.esp.validar_sistema(completar(nuevo)), [])
+        self.assertEqual(catalog.esp.validar_sistema(completar(nuevo)), [])
 
     def test_crear_parte_de_la_plantilla(self):
         demo = self.cat / "pruebas-demo"
@@ -63,33 +63,33 @@ class TestCatalogo(Base):
         self.assertTrue((demo / "scripts" / "uxyn" / "fichas.py").is_file())
 
     def test_construir_es_portatil_e_integro(self):
-        salida = catalogo.construir("pruebas-demo", Path(self.tmp.name) / "dist", self.cat)
+        salida = catalog.construir("pruebas-demo", Path(self.tmp.name) / "dist", self.cat)
         self.assertEqual(set(base.archivos_del_sistema(salida)), set(base.archivos_del_sistema(self.cat / "pruebas-demo")))
         self.assertTrue((salida / base.INTEGRIDAD).is_file())
         self.assertTrue(base.integro(base.comprobar_integridad(salida)))
 
     def test_editar_y_versionar(self):
-        self.assertEqual(catalogo.guardar_archivo("pruebas-demo", "plantillas/nueva.md", "# Guía\n", self.cat), [])
-        self.assertIn("plantillas/nueva.md", catalogo.archivos("pruebas-demo", self.cat))
+        self.assertEqual(catalog.guardar_archivo("pruebas-demo", "plantillas/nueva.md", "# Guía\n", self.cat), [])
+        self.assertIn("plantillas/nueva.md", catalog.archivos("pruebas-demo", self.cat))
         # 1.6.5: una carpeta propia sin declarar ya no es error en el catálogo (aviso; error solo para publicar)
-        self.assertEqual(catalogo.guardar_archivo("pruebas-demo", "docs/nueva.md", "# Guía\n", self.cat), [])
-        self.assertEqual(catalogo.versionar("pruebas-demo", "menor", self.cat), "0.2.0")
+        self.assertEqual(catalog.guardar_archivo("pruebas-demo", "docs/nueva.md", "# Guía\n", self.cat), [])
+        self.assertEqual(catalog.versionar("pruebas-demo", "menor", self.cat), "0.2.0")
         with self.assertRaises(ValueError):
-            catalogo.leer_archivo("pruebas-demo", "../pruebas-otras/readme.uxyn.md", self.cat)
+            catalog.leer_archivo("pruebas-demo", "../pruebas-otras/readme.uxyn.md", self.cat)
         malo = json.dumps({"id": "pruebas-demo"})
-        self.assertTrue(catalogo.guardar_archivo("pruebas-demo", base.MANIFIESTO, malo, self.cat)[0].startswith("no guardado"))
+        self.assertTrue(catalog.guardar_archivo("pruebas-demo", base.MANIFIESTO, malo, self.cat)[0].startswith("no guardado"))
         self.assertEqual(base.leer_manifiesto(self.cat / "pruebas-demo")["version"], "0.2.0")
 
     def test_script_comun_cambiado_avisa_sin_fallar(self):
         fichas = "scripts/uxyn/fichas.py"
-        texto = catalogo.leer_archivo("pruebas-demo", fichas, self.cat) + "# cambio propio del sistema\n"
-        self.assertEqual(catalogo.guardar_archivo("pruebas-demo", fichas, texto, self.cat), [])
-        (demo,) = [m for m in catalogo.listar(self.cat) if m["id"] == "pruebas-demo"]
+        texto = catalog.leer_archivo("pruebas-demo", fichas, self.cat) + "# cambio propio del sistema\n"
+        self.assertEqual(catalog.guardar_archivo("pruebas-demo", fichas, texto, self.cat), [])
+        (demo,) = [m for m in catalog.listar(self.cat) if m["id"] == "pruebas-demo"]
         self.assertEqual(demo["errores"], [])
         self.assertTrue(any(a.startswith(f"{fichas}: difiere de sistemas-de-gobernanza/_base") for a in demo["avisos"]), demo["avisos"])
-        construido = catalogo.construir("pruebas-demo", Path(self.tmp.name) / "dist-comun", self.cat)
+        construido = catalog.construir("pruebas-demo", Path(self.tmp.name) / "dist-comun", self.cat)
         self.assertNotIn("cambio propio", (construido / fichas).read_text(encoding="utf-8"), "construir usa la de _base (M-06)")
-        catalogo.construir("pruebas-demo", Path(self.tmp.name) / "dist", self.cat)
+        catalog.construir("pruebas-demo", Path(self.tmp.name) / "dist", self.cat)
 
 
 class TestRepo(Base):
@@ -104,11 +104,11 @@ class TestRepo(Base):
         self.assertIn("`pruebas-demo`", (self.repo / ".uxyngraphar" / "indice.uxyn.md").read_text(encoding="utf-8"))
         agentes = (self.repo / "AGENTES.md").read_text(encoding="utf-8")
         self.assertTrue(agentes.startswith("# Mis reglas\n\nNo tocar.\n"))
-        self.assertEqual(agentes.count(generar.INICIO), 1)
+        self.assertEqual(agentes.count(generate.INICIO), 1)
         self.assertTrue((self.repo / "AGENTS.md").is_file())
-        self.assertEqual(generar.leer_flujo(self.repo)["modo"], "manual")
+        self.assertEqual(generate.leer_flujo(self.repo)["modo"], "manual")
         repo.instalar(self.repo, ["pruebas-otras"], self.cat)
-        self.assertEqual((self.repo / "AGENTES.md").read_text(encoding="utf-8").count(generar.INICIO), 1)
+        self.assertEqual((self.repo / "AGENTES.md").read_text(encoding="utf-8").count(generate.INICIO), 1)
 
     def test_actualizar_no_toca_el_trabajo(self):
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
@@ -118,8 +118,8 @@ class TestRepo(Base):
         (trabajo / "ajustes.uxyn.json").write_text('{"limite": 3}', encoding="utf-8")
         antes = huella(self.repo / ".uxyngraphar" / "trabajo")
         self.assertEqual(repo.actualizar(self.repo, None, self.cat), [])
-        catalogo.guardar_archivo("pruebas-demo", "readme.uxyn.md", con_titulo(self.cat / "pruebas-demo", "Demo v2"), self.cat)
-        catalogo.versionar("pruebas-demo", "menor", self.cat)
+        catalog.guardar_archivo("pruebas-demo", "readme.uxyn.md", con_titulo(self.cat / "pruebas-demo", "Demo v2"), self.cat)
+        catalog.versionar("pruebas-demo", "menor", self.cat)
         self.assertTrue(repo.estado(self.repo, self.cat)[0]["actualizable"])
         self.assertEqual(repo.actualizar(self.repo, None, self.cat), ["pruebas-demo"])
         self.assertEqual(base.leer_manifiesto(self.repo / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo")["version"], "0.2.0")
@@ -136,27 +136,27 @@ class TestRepo(Base):
 
     def test_quitar_conserva_trabajo_y_limpia_flujo(self):
         repo.instalar(self.repo, ["pruebas-demo", "pruebas-otras"], self.cat)
-        self.assertEqual(generar.guardar_flujo(self.repo, {**generar.leer_flujo(self.repo), "modo": "trabajar_con", "trabajar_con": "pruebas-demo"}), [])
+        self.assertEqual(generate.guardar_flujo(self.repo, {**generate.leer_flujo(self.repo), "modo": "trabajar_con", "trabajar_con": "pruebas-demo"}), [])
         repo.quitar(self.repo, "pruebas-demo")
         self.assertFalse((self.repo / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo").exists())
         self.assertTrue((self.repo / ".uxyngraphar" / "trabajo" / "pruebas-demo").is_dir())
-        flujo = generar.leer_flujo(self.repo)
+        flujo = generate.leer_flujo(self.repo)
         self.assertEqual((flujo["modo"], flujo["trabajar_con"]), ("manual", None))
         repo.quitar(self.repo, "pruebas-otras", con_trabajo=True)
         self.assertFalse((self.repo / ".uxyngraphar" / "trabajo" / "pruebas-otras").exists())
 
     def test_flujo_humano_no_se_sobrescribe(self):
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
-        self.assertEqual(generar.guardar_flujo(self.repo, {**generar.leer_flujo(self.repo), "modo": "secuencia", "secuencia": ["pruebas-demo"]}), [])
+        self.assertEqual(generate.guardar_flujo(self.repo, {**generate.leer_flujo(self.repo), "modo": "secuencia", "secuencia": ["pruebas-demo"]}), [])
         repo.instalar(self.repo, ["pruebas-otras"], self.cat)
-        self.assertEqual(generar.leer_flujo(self.repo)["modo"], "secuencia")
-        self.assertTrue(generar.guardar_flujo(self.repo, {**generar.leer_flujo(self.repo), "secuencia": ["noexiste"]}))
+        self.assertEqual(generate.leer_flujo(self.repo)["modo"], "secuencia")
+        self.assertTrue(generate.guardar_flujo(self.repo, {**generate.leer_flujo(self.repo), "secuencia": ["noexiste"]}))
 
     def test_sistema_base_al_instalar(self):
         with self.assertRaises(ValueError):
             repo.instalar(self.repo, ["pruebas-demo"], self.cat, sistema_base="pruebas-otras")
         repo.instalar(self.repo, ["pruebas-otras"], self.cat, sistema_base="pruebas-otras")
-        flujo = generar.leer_flujo(self.repo)
+        flujo = generate.leer_flujo(self.repo)
         self.assertEqual((flujo["modo"], flujo["trabajar_con"]), ("trabajar_con", "pruebas-otras"))
         self.assertIn("aplícalo en **cada** pedido", (self.repo / "AGENTES.md").read_text(encoding="utf-8"))
 
@@ -166,7 +166,7 @@ class TestRepo(Base):
         ajustes.write_text(json.dumps({"permissions": {"deny": ["Read(.env)"]}}), encoding="utf-8")
         m = base.leer_manifiesto(self.cat / "pruebas-demo")
         m["permisos"]["rutas"] = {"protegidas": ["reglas/**"], "fuera_de_ia": ["archivo/"]}
-        self.assertEqual(catalogo.guardar_archivo("pruebas-demo", "sistema.uxyn.json", json.dumps(m), self.cat), [])
+        self.assertEqual(catalog.guardar_archivo("pruebas-demo", "sistema.uxyn.json", json.dumps(m), self.cat), [])
         repo.instalar(self.repo, ["pruebas-demo"], self.cat)
         deny = json.loads(ajustes.read_text(encoding="utf-8"))["permissions"]["deny"]
         for regla in ("Read(.env)", "Edit(.uxyngraphar/sistemas-de-gobernanza/**)", "Write(.uxyngraphar/flujo.uxyn.json)",
@@ -184,7 +184,7 @@ class TestRepo(Base):
         self.assertFalse((self.repo / ".cursorignore").exists())
 
     def test_catalogo_completo_no_instala_ci(self):
-        ids = [m["id"] for m in catalogo.listar(self.cat)]
+        ids = [m["id"] for m in catalog.listar(self.cat)]
         repo.instalar(self.repo, ids, self.cat)
         repo.actualizar(self.repo, None, self.cat, forzar=True)
         ci = (".github", ".gitlab-ci.yml", ".circleci", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".woodpecker",

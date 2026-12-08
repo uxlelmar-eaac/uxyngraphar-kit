@@ -13,12 +13,12 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-import casa
+import _paths as _rutas  # noqa: F401
+import kit_home
 import env_aliases
 import i18n
 import panel
-import protecciones
+import protections
 
 PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z0-9_]+)\}")
 
@@ -57,15 +57,15 @@ class TestI18nPacks(unittest.TestCase):
     def test_env_lang_precedence_and_error_messages(self):
         with mock.patch.dict(os.environ, {"UXYNGRAPHAR_LANG": "en_US.UTF-8"}):
             self.assertEqual(i18n.get_lang(), "en")
-            msg = casa.mensaje_de_error(FileNotFoundError(errno.ENOENT, "No such file", "foo.txt"))
+            msg = kit_home.mensaje_de_error(FileNotFoundError(errno.ENOENT, "No such file", "foo.txt"))
             self.assertIn("does not exist", msg)
             try:
                 json.loads("{bad")
             except json.JSONDecodeError as exc:
-                jmsg = casa.mensaje_de_error(exc)
+                jmsg = kit_home.mensaje_de_error(exc)
                 self.assertIn("invalid JSON", jmsg)
         with mock.patch.dict(os.environ, {"UXYNGRAPHAR_LANG": "es"}):
-            msg = casa.mensaje_de_error(FileNotFoundError(errno.ENOENT, "No such file", "foo.txt"))
+            msg = kit_home.mensaje_de_error(FileNotFoundError(errno.ENOENT, "No such file", "foo.txt"))
             self.assertIn("no existe", msg)
 
     def test_env_aliases_precedence(self):
@@ -76,7 +76,7 @@ class TestI18nPacks(unittest.TestCase):
             self.assertTrue(env_aliases.env_bool("UXYNGRAPHAR_OFFLINE"))
 
     def test_protections_deny_both_human_env_vars(self):
-        rules = protecciones.reglas_deny([{"id": "demo", "permisos": {"rutas": {}, "acciones": {}}}])
+        rules = protections.reglas_deny([{"id": "demo", "permisos": {"rutas": {}, "acciones": {}}}])
         self.assertIn("Bash(UXYNGRAPHAR_HUMANO=1:*)", rules)
         self.assertIn("Bash(export UXYNGRAPHAR_HUMANO:*)", rules)
         self.assertIn("Bash(UXYNGRAPHAR_HUMAN=1:*)", rules)

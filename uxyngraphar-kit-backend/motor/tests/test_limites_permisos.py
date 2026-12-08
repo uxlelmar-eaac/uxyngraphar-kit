@@ -11,15 +11,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-from _sistemas import completar
-import catalogo
+import _paths as _rutas  # noqa: F401
+from _systems import completar
+import catalog
 import entrada
-import protecciones
+import protections
 import uxyn_permisos as permisos
 
-base = catalogo.base
-esp = catalogo.esp
+base = catalog.base
+esp = catalog.esp
 
 SCRIPT_PROPIO = """#!/usr/bin/env python3
 import sys
@@ -38,7 +38,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.cat = Path(self.tmp.name)
-        self.c = completar(catalogo.crear("pruebas-permisos", "Pruebas permisos", "", self.cat))
+        self.c = completar(catalog.crear("pruebas-permisos", "Pruebas permisos", "", self.cat))
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -71,7 +71,7 @@ class TestNucleo(Base):
                 (self.c / nombre).write_text(texto, encoding="utf-8")
 
     def test_crear_deja_marcadores_en_limites_y_permisos(self):
-        nuevo = catalogo.crear("pruebas-marcadores", "Pruebas marcadores", "", self.cat)
+        nuevo = catalog.crear("pruebas-marcadores", "Pruebas marcadores", "", self.cat)
         errores = esp.validar_sistema(nuevo)
         self.assertTrue(any(e.startswith("limites.uxyn.md: marcadores") for e in errores), errores)
         self.assertTrue(any(e.startswith("permisos.uxyn.md: marcadores") for e in errores), errores)
@@ -89,7 +89,7 @@ class TestNucleo(Base):
         m["permisos"]["rutas"]["protegidas"] = ["reglas/**"]
         (self.c / base.MANIFIESTO).write_text(json.dumps(m), encoding="utf-8")
         self.assertTrue(any(e.startswith("permisos.uxyn.md: el bloque") for e in self.errores()))
-        self.assertTrue(catalogo.indice_sistema("pruebas-permisos", self.cat))
+        self.assertTrue(catalog.indice_sistema("pruebas-permisos", self.cat))
         self.assertEqual(self.errores(), [])
         self.assertIn("`reglas/**`", (self.c / base.PERMISOS).read_text(encoding="utf-8"))
 
@@ -159,7 +159,7 @@ class TestExigir(Base):
         construido.mkdir()
         (self.c / "scripts" / "publicacion.py").write_text(SCRIPT_PROPIO, encoding="utf-8")
         self.assertEqual(self.errores(), [])
-        salida = catalogo.construir("pruebas-permisos", construido, self.cat)
+        salida = catalog.construir("pruebas-permisos", construido, self.cat)
         script = salida / "scripts" / "publicacion.py"
         entorno = {k: v for k, v in os.environ.items() if k != base.VARIABLE_HUMANO}
         r = subprocess.run([sys.executable, str(script), "publicar"], capture_output=True, text=True,
@@ -178,7 +178,7 @@ class TestExigir(Base):
         (self.c / "scripts" / "publicacion.py").write_text(SCRIPT_PROPIO, encoding="utf-8")
         construido = self.cat / "construido"
         construido.mkdir()
-        salida = catalogo.construir("pruebas-permisos", construido, self.cat)
+        salida = catalog.construir("pruebas-permisos", construido, self.cat)
         errores, avisos = permisos.validar(salida)
         self.assertEqual((errores, avisos), ([], []))
         (salida / base.PERMISOS).write_text("# Permisos\n", encoding="utf-8")
@@ -189,11 +189,11 @@ class TestProtecciones(unittest.TestCase):
     def test_reglas_desde_permisos_rutas(self):
         m = {"id": "demo", "permisos": {"rutas": {"protegidas": ["reglas/**"], "fuera_de_ia": ["archivo/"]},
                                        "acciones": {"agente": [], "solo_persona": []}}}
-        reglas = protecciones.reglas_deny([m])
+        reglas = protections.reglas_deny([m])
         for regla in ("Edit(.uxyngraphar/trabajo/demo/reglas/**)", "Write(.uxyngraphar/trabajo/demo/reglas/**)",
                       "Read(.uxyngraphar/trabajo/demo/archivo/)"):
             self.assertIn(regla, reglas)
-        self.assertEqual(protecciones.rutas_fuera_de_ia([m]), [".uxyngraphar/trabajo/demo/archivo/"])
+        self.assertEqual(protections.rutas_fuera_de_ia([m]), [".uxyngraphar/trabajo/demo/archivo/"])
 
 
 if __name__ == "__main__":

@@ -12,10 +12,10 @@ import urllib.error
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 import agente
-import especificacion as esp
-import remoto
+import specification as esp
+import remote
 import rutas_panel
 
 AQUI = Path(__file__).resolve().parent

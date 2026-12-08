@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.device.application.uninstall (API estable)."""
+"""Spanish 1.x alias facade → `uninstall`."""
 import path_motor
-from modules.device.application import uninstall as _mod
+import uninstall as _mod
+
 path_motor.enlazar(__name__, _mod)

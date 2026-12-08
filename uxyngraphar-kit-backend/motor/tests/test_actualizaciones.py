@@ -27,7 +27,7 @@ def romper_arranque(motor: Path) -> None:
 def formato_siguiente(motor: Path) -> None:
     """Simula una release con FORMATO_CASA + 1 (para probar vuelta atrás / datos más nuevos)."""
     casa = motor / "modules" / "device" / "application" / "kit_home.py"
-    texto = casa.read_text(encoding="utf-8")
+    texto = kit_home.read_text(encoding="utf-8")
     actual = int(re.search(r"^FORMATO_CASA = (\d+)$", texto, re.M).group(1))
     texto = texto.replace(f"FORMATO_CASA = {actual}\n", f"FORMATO_CASA = {actual + 1}\n")
     # Añade un paso vacío al mapa de migraciones para que la release «futura» active el formato nuevo.
@@ -37,7 +37,7 @@ def formato_siguiente(motor: Path) -> None:
         texto,
         count=1,
     )
-    casa.write_text(texto, encoding="utf-8")
+    kit_home.write_text(texto, encoding="utf-8")
 
 
 @unittest.skipIf(WINDOWS, "el legado y el lanzador se simulan con rutas de Linux/macOS")

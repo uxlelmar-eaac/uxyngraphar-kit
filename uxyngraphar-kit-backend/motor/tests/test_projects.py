@@ -9,14 +9,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-from _sistemas import completar
-import catalogo
-import generar
-import proyectos
+import _paths as _rutas  # noqa: F401
+from _systems import completar
+import catalog
+import generate
+import projects
 import repo
 
-base = catalogo.base
+base = catalog.base
 
 
 class Entorno(unittest.TestCase):
@@ -27,10 +27,10 @@ class Entorno(unittest.TestCase):
         self.t = Path(self._t.name).resolve()
         self.cat = self.t / "catalogo"
         self.cat.mkdir()
-        completar(catalogo.crear("pruebas-demo", "Pruebas demo", "Sistema de prueba", self.cat, piezas=catalogo.PIEZAS_MINIMAS))
-        completar(catalogo.crear("pruebas-otras", "Pruebas otras", "Segundo sistema", self.cat, piezas=catalogo.PIEZAS_MINIMAS))
+        completar(catalog.crear("pruebas-demo", "Pruebas demo", "Sistema de prueba", self.cat, piezas=catalog.PIEZAS_MINIMAS))
+        completar(catalog.crear("pruebas-otras", "Pruebas otras", "Segundo sistema", self.cat, piezas=catalog.PIEZAS_MINIMAS))
         self.parches = [mock.patch.dict(os.environ, {"UXYNGRAPHAR_HOME": str(self.t / "casa")}),
-                        mock.patch.object(catalogo.esp, "CATALOGO", self.cat)]
+                        mock.patch.object(catalog.esp, "CATALOGO", self.cat)]
         for p in self.parches:
             p.start()
 
@@ -49,17 +49,17 @@ class Entorno(unittest.TestCase):
 class TestRegistro(Entorno):
     def test_agregar_quitar_y_formato_1x(self):
         a, b = self.repo_git("trabajo", "beta"), self.repo_git("trabajo", "alfa")
-        proyectos.agregar([str(a), str(b), str(a)])
-        self.assertEqual(proyectos.listar(), [str(b), str(a)])
+        projects.agregar([str(a), str(b), str(a)])
+        self.assertEqual(projects.listar(), [str(b), str(a)])
         datos = json.loads((self.t / "casa" / "proyectos.json").read_text(encoding="utf-8"))
         self.assertEqual(datos, {"proyectos": [str(b), str(a)]})
-        proyectos.quitar(str(a))
-        self.assertEqual(proyectos.listar(), [str(b)])
+        projects.quitar(str(a))
+        self.assertEqual(projects.listar(), [str(b)])
         self.assertTrue(a.is_dir(), "quitar de la lista no toca la carpeta")
 
     def test_agregar_carpeta_inexistente(self):
         with self.assertRaises(ValueError):
-            proyectos.agregar([str(self.t / "no-existe")])
+            projects.agregar([str(self.t / "no-existe")])
 
     def test_buscar_no_entra_en_repos_ni_dependencias(self):
         self.repo_git("trabajo", "app")
@@ -67,28 +67,28 @@ class TestRegistro(Entorno):
         self.repo_git("trabajo", "node_modules", "sistema")
         self.repo_git("trabajo", ".oculto", "x")
         self.repo_git("otro", "grupo", "api")
-        hallados = sorted(Path(p["ruta"]).name for p in proyectos.buscar(str(self.t)))
+        hallados = sorted(Path(p["ruta"]).name for p in projects.buscar(str(self.t)))
         self.assertEqual(hallados, ["api", "app"])
 
     def test_carpetas_para_el_explorador(self):
         self.repo_git("trabajo", "app")
         (self.t / "trabajo" / ".oculta").mkdir()
-        r = proyectos.carpetas(str(self.t / "trabajo"))
+        r = projects.carpetas(str(self.t / "trabajo"))
         self.assertEqual([(c["nombre"], c["repo"]) for c in r["carpetas"]], [("app", True)])
         self.assertEqual(r["padre"], str(self.t))
         with self.assertRaises(ValueError):
-            proyectos.carpetas(str(self.t / "no-existe"))
+            projects.carpetas(str(self.t / "no-existe"))
 
     def test_resumen(self):
         app = self.repo_git("app")
         repo.instalar(app, ["pruebas-demo"], self.cat)
-        proyectos.agregar([str(app), str(self.repo_git("vacio"))])
-        filas = {Path(p["ruta"]).name: p for p in proyectos.resumenes()}
+        projects.agregar([str(app), str(self.repo_git("vacio"))])
+        filas = {Path(p["ruta"]).name: p for p in projects.resumenes()}
         self.assertEqual(filas["app"]["sistemas"], ["pruebas-demo"])
         self.assertEqual(filas["app"]["modo"], "manual")
         self.assertEqual(filas["vacio"]["sistemas"], [])
-        catalogo.versionar("pruebas-demo", "menor", self.cat)
-        self.assertEqual(proyectos.resumen(str(app))["actualizables"], 1)
+        catalog.versionar("pruebas-demo", "menor", self.cat)
+        self.assertEqual(projects.resumen(str(app))["actualizables"], 1)
 
 
 class TestDesinstalar(Entorno):
@@ -97,11 +97,11 @@ class TestDesinstalar(Entorno):
         (app / "AGENTES.md").write_text("# Mis reglas\n", encoding="utf-8")
         repo.instalar(app, ["pruebas-demo", "pruebas-otras"], self.cat)
         (app / base.CARPETA_TRABAJO / "pruebas-demo" / "nota.md").write_text("trabajo\n", encoding="utf-8")
-        self.assertIn(generar.INICIO, (app / "AGENTES.md").read_text(encoding="utf-8"))
+        self.assertIn(generate.INICIO, (app / "AGENTES.md").read_text(encoding="utf-8"))
         quitados = repo.desinstalar(app)
         self.assertEqual(sorted(quitados), ["pruebas-demo", "pruebas-otras"])
         self.assertFalse((app / base.CARPETA_SISTEMAS_DE_GOBERNANZA).exists())
-        self.assertFalse(generar.ruta_flujo(app).exists())
+        self.assertFalse(generate.ruta_flujo(app).exists())
         self.assertEqual((app / "AGENTES.md").read_text(encoding="utf-8").strip(), "# Mis reglas")
         self.assertFalse((app / "AGENTS.md").exists(), "solo tenía el bloque de uxyngraphar")
         self.assertTrue((app / base.CARPETA_TRABAJO / "pruebas-demo" / "nota.md").is_file())

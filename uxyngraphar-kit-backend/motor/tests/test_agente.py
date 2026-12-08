@@ -5,9 +5,9 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 import agente
-import remoto
+import remote
 
 
 class PruebasAgente(unittest.TestCase):
@@ -95,7 +95,7 @@ class PruebasAgente(unittest.TestCase):
         with parche:
             with self.assertRaises(PermissionError):
                 agente.turno("hola")
-            with self.assertRaisesRegex(remoto.SinServidor, "límite diario"):
+            with self.assertRaisesRegex(remote.SinServidor, "límite diario"):
                 agente.turno("hola")
 
     def test_propuestas_y_decidir(self):

@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.catalog.application.importer (API estable)."""
+"""Spanish 1.x alias facade → `importer`."""
 import path_motor
-from modules.catalog.application import importer as _mod
+import importer as _mod
+
 path_motor.enlazar(__name__, _mod)

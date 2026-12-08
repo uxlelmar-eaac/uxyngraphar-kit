@@ -8,9 +8,9 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-import catalogo as catalog
-import especificacion as spec
-import remoto as remote
+import catalog
+import specification as spec
+import remote
 
 base = spec.base
 

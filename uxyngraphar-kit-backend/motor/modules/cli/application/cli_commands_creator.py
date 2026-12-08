@@ -11,10 +11,11 @@ def _print_json(data) -> None:
 
 
 def cmd_creator(args) -> int:
-    import creador
+    import creator as creador
 
+    action = args.action
     try:
-        if args.accion == "borradores":
+        if action == "drafts":
             rows = creador.borradores()
             if args.json:
                 _print_json(rows)
@@ -22,24 +23,31 @@ def cmd_creator(args) -> int:
                 where = "en este equipo" if row.get("en_equipo") else "solo en la web"
                 local_rev, web_rev = row.get("revision_equipo"), row.get("revision")
                 if row.get("en_equipo") and isinstance(local_rev, int) and isinstance(web_rev, int) and web_rev > local_rev:
-                    where += f", con la revisi\u00f3n {local_rev}: la web tiene cambios (uxyngraphar creador bajar {row.get('slug')})"
+                    where += (
+                        f", con la revisi\u00f3n {local_rev}: la web tiene cambios "
+                        f"(uxyngraphar creador bajar {row.get('slug')})"
+                    )
                 print(f"{row.get('slug')}\trevisi\u00f3n {row.get('revision')}\t{row.get('titulo', '')}\t({where})")
             if not rows and not args.json:
                 print("No tienes borradores en el Creador web.")
             return 0
-        if args.accion in ("bajar", "subir"):
-            res = (creador.bajar if args.accion == "bajar" else creador.subir)(args.slug, args.conservar)
+        if action in ("pull", "push"):
+            keep = getattr(args, "keep", None) or getattr(args, "conservar", None)
+            res = (creador.bajar if action == "pull" else creador.subir)(args.slug, keep)
             if args.json:
                 _print_json(res)
             else:
                 print({
                     "al_dia": f"{args.slug}: ya estaba al d\u00eda (revisi\u00f3n {res['revision']})",
-                    "conservado_local": f"{args.slug}: se conserva tu versi\u00f3n local; \u00abcreador subir {args.slug}\u00bb la lleva a la web",
+                    "conservado_local": (
+                        f"{args.slug}: se conserva tu versi\u00f3n local; "
+                        f"\u00abcreador subir {args.slug}\u00bb la lleva a la web"
+                    ),
                     "subido": f"{args.slug}: subido a la web (revisi\u00f3n {res['revision']})",
                 }.get(res["accion"], f"{args.slug}: en el cat\u00e1logo local ({res.get('ruta')}), revisi\u00f3n {res['revision']}"))
             return 0
-        if args.accion == "modelos":
-            import ia_local
+        if action == "models":
+            import local_ai as ia_local
 
             models = ia_local.modelos()
             if args.json:
@@ -62,18 +70,19 @@ def cmd_creator(args) -> int:
                 print(f"\n\u2014 {diff['ruta']} ({diff['cambio']})\n{diff['diff']}")
         return 3
     folder = Path(args.dir)
-    if args.accion == "validar":
+    if action == "validate":
         res = creador.validar(folder)
         _print_json(res)
         return 0 if res["valido"] else 1
-    if args.accion == "nuevo":
-        _print_json(creador.nuevo(folder, args.id, args.titulo, args.familia, args.descripcion))
+    if action == "new":
+        _print_json(creador.nuevo(folder, args.id, args.title, args.family, args.description))
         return 0
-    if args.accion == "desde-spec":
+    if action == "from-spec":
         res = creador.desde_spec(folder, creador.json_de_entrada(sys.stdin.read()))
         _print_json(res)
         return 1 if res["errores"] else 0
-    _print_json(creador.empaquetar(folder, Path(args.destino)))
+    out = getattr(args, "out", None) or getattr(args, "dest", None)
+    _print_json(creador.empaquetar(folder, Path(out)))
     return 0
 
 

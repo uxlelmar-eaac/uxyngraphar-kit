@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import especificacion as spec
-import generar as generate
-import protecciones as protections
+import specification as spec
+import generate
+import protections as protections
 
 from .core import _editor_de, _sha_indice, _sha_integridad, leer_recibo, registrar_alerta
 

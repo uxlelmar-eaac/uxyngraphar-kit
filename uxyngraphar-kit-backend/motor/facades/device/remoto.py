@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.device.application.remote (API estable)."""
+"""Spanish 1.x alias facade → `remote`."""
 import path_motor
-from modules.device.application import remote as _mod
+import remote as _mod
+
 path_motor.enlazar(__name__, _mod)

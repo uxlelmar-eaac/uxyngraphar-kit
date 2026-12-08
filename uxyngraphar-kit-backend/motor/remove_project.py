@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `quitar_proyecto`."""
-import path_motor as _pm
-import quitar_proyecto as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `remove_project`."""
+import path_motor  # noqa: F401
+from modules.device.application import remove_project as _mod
+path_motor.enlazar(__name__, _mod)

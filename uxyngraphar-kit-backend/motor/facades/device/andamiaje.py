@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.device.application.scaffolding (API estable)."""
+"""Spanish 1.x alias facade → `scaffolding`."""
 import path_motor
-from modules.device.application import scaffolding as _mod
+import scaffolding as _mod
+
 path_motor.enlazar(__name__, _mod)

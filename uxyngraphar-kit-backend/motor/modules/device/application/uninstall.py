@@ -7,12 +7,14 @@ import tempfile
 import time
 from pathlib import Path
 
-import casa as home_mod
-import especificacion as spec
-import generar as gen_mod
-import proyectos as projects_mod
+import kit_home as home_mod
+import specification as spec
+import generate as gen_mod
+import projects as projects_mod
 import repo as repo_mod
 from .kit_home import ar
+import connections
+conexiones = connections
 
 SCOPES = ("todo", "herramienta", "proyectos", "accesos")
 DESCRIPTIONS = {
@@ -134,7 +136,7 @@ def close_panel(except_pid: int | None = None) -> str:
 
 
 def _remove_project(row: dict, with_work: bool) -> dict:
-    import conexiones
+    import connections
     root = Path(row["ruta"])
     result = {"ruta": row["ruta"], "nombre": row["nombre"], "tipo": row["tipo"], "hechos": [], "error": "", "restos": []}
     try:
@@ -157,7 +159,7 @@ def _remove_project(row: dict, with_work: bool) -> dict:
 
 
 def project_leftovers(root: Path, with_work: bool = False) -> list[str]:
-    import conexiones
+    import connections
     root = Path(root)
     if not root.is_dir():
         return []
@@ -243,7 +245,7 @@ def execute_uninstall(scope: str, paths: list[str] | None = None, with_work: boo
     report["pendiente"] += [f"{r['nombre']}: {r['error']}" for r in report["resultados"] if r["error"]]
     report["pendiente"] += [f"{r['nombre']}: queda {x}" for r in report["resultados"] for x in r.get("restos", [])]
     if plan["proyectos"]:
-        import conexiones
+        import connections
         if conexiones.codex_huerfano():
             report["pendiente"].append(f"queda el bloque MCP de uxyngraphar en {conexiones._toml_codex()}")  # noqa: SLF001
     report["informe"] = save_report(report)

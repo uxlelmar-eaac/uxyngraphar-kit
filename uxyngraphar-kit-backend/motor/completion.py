@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `completado`."""
-import path_motor as _pm
-import completado as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `completion`."""
+import path_motor  # noqa: F401
+from modules.catalog.application import completion as _mod
+path_motor.enlazar(__name__, _mod)

@@ -9,7 +9,7 @@ import sys
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 import quitar_proyecto as qp
 import repo
 from test_quitar_y_taller_1_5_21 import SISTEMAS, ConProyecto

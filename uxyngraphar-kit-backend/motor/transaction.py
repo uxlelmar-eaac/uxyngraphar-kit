@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `transaccion`."""
-import path_motor as _pm
-import transaccion as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `transaction`."""
+import path_motor  # noqa: F401
+from modules.repo.application import transaction as _mod
+path_motor.enlazar(__name__, _mod)

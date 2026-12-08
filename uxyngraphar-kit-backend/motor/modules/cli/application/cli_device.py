@@ -7,23 +7,31 @@ import os
 import sys
 from pathlib import Path
 
-import casa as home_mod  # noqa: E402
-import catalogo as catalog  # noqa: E402
+import kit_home as home_mod  # noqa: E402
+import catalog  # noqa: E402
 
 from .cli_commands import _json, _lista, _responde_si  # noqa: E402
+import connections
+conexiones = connections
+import tool
+herramienta = tool
+import mcp_server
+mcp_servidor = mcp_server
+import projects
+proyectos = projects
 
 
 def cmd_projects(args) -> int:
-    import proyectos
+    import projects
 
-    if args.accion in ("agregar", "quitar") and not args.rutas:
-        raise ValueError(f"proyectos {args.accion}: indica al menos una carpeta")
-    if args.accion == "agregar":
+    if args.action in ("add", "remove") and not args.rutas:
+        raise ValueError(f"proyectos {args.action}: indica al menos una carpeta")
+    if args.action == "add":
         registered = proyectos.listar()
         already = [os.path.isdir(Path(r).expanduser()) and proyectos.registrado(str(Path(r).expanduser()), registered) for r in args.rutas]
         for path, existed in zip(proyectos.agregar(args.rutas), already, strict=True):
             print(f"ya estaba en la lista: {path}" if existed else f"a\u00f1adido: {path}")
-    elif args.accion == "quitar":
+    elif args.action == "remove":
         import quitar_proyecto as remove_proj
         for raw in args.rutas:
             path = str(Path(raw).expanduser().resolve())
@@ -39,7 +47,7 @@ def cmd_projects(args) -> int:
                     print(line)
                 if not plan["existe"]:
                     print("  la carpeta ya no existe: solo se quita de la lista")
-                if not args.si:
+                if not getattr(args, "yes", getattr(args, "si", False)):
                     if not sys.stdin.isatty():
                         raise ValueError("quitar todo cambia archivos del proyecto: a\u00f1ade --si para confirmarlo")
                     if not _responde_si("\u00bfLo quito todo? [s/N] ", "quitar todo cambia archivos del proyecto: a\u00f1ade --si para confirmarlo"):
@@ -48,14 +56,14 @@ def cmd_projects(args) -> int:
             res = remove_proj.quitar(path, bool(getattr(args, "todo", False)))
             for done in res["hechos"]:
                 print(f"  {done}")
-            if res["respaldo"]:
+            if res["backup"]:
                 print(f"  copia de lo que hab\u00edas modificado: {res['respaldo']}")
             for grp in res["grupos_borrados"]:
                 print(f"  grupo \u00ab{grp}\u00bb borrado (se quedaba con un solo proyecto)")
             for grp in res["grupos_actualizados"]:
                 print(f"  sale del grupo \u00ab{grp}\u00bb")
             print(f"quitado de la lista: {raw}" if existed else f"limpiado (no estaba en la lista): {raw}")
-    elif args.accion == "buscar":
+    elif args.action == "search":
         found = proyectos.buscar(args.rutas[0] if args.rutas else ".")
         for item in found:
             print(f"{item['ruta']}" + (" (ya en la lista)" if item["registrado"] else ""))
@@ -78,34 +86,34 @@ def cmd_projects(args) -> int:
 
 
 def cmd_saved_flows(args) -> int:
-    import flujos_guardados as saved
+    import saved_flows as saved
 
     required = {
-        "guardar": "NOMBRE", "aplicar": "ID", "borrar": "ID", "exportar": "ID",
-        "importar": "ARCHIVO", "publicar": "ID", "traer": "EDITOR/FLUJO",
+        "save": "NOMBRE", "apply": "ID", "delete": "ID", "export": "ID", "guardar": "NOMBRE", "aplicar": "ID", "borrar": "ID", "exportar": "ID",
+        "import": "ARCHIVO", "publish": "ID", "fetch": "EDITOR/FLUJO",
     }
-    if args.accion in required and not args.args:
-        raise ValueError(f"flujos-guardados {args.accion}: falta {required[args.accion]}")
-    if args.accion == "guardar":
-        print(saved.desde_proyecto(Path(args.repo).resolve(), " ".join(args.args), args.descripcion))
-    elif args.accion == "aplicar":
+    if args.action in required and not args.args:
+        raise ValueError(f"flujos-guardados {args.action}: falta {required[args.action]}")
+    if args.action in ("save", "guardar"):
+        print(saved.desde_proyecto(Path(args.repo).resolve(), " ".join(args.args), args.description))
+    elif args.action in ("apply", "aplicar"):
         code = 0
         for res in saved.aplicar(args.args[0], args.args[1:] or [args.repo]):
             detail = f"ERROR {res['error']}" if res["error"] else f"aplicado; instalados: {', '.join(res['instalados']) or '(ninguno)'}"
             print(f"{res['ruta']}: {detail}")
             code = code or (1 if res["error"] else 0)
         return code
-    elif args.accion == "borrar":
+    elif args.action in ("delete", "borrar"):
         saved.borrar(args.args[0])
         print(f"borrado: {args.args[0]}")
-    elif args.accion == "exportar":
+    elif args.action in ("export", "exportar"):
         print(json.dumps(saved.exportar(args.args[0]), ensure_ascii=False, indent=2))
-    elif args.accion == "importar":
+    elif args.action == "import":
         print(saved.importar(json.loads(Path(args.args[0]).read_text(encoding="utf-8"))))
-    elif args.accion == "publicar":
-        res = saved.publicar(args.args[0], simular=args.simular)
+    elif args.action == "publish":
+        res = saved.publicar(args.args[0], simular=getattr(args, "dry_run", getattr(args, "simular", False)))
         print(json.dumps(res, ensure_ascii=False, indent=2))
-    elif args.accion == "traer":
+    elif args.action == "fetch":
         print(saved.traer(args.args[0]))
     else:
         listing = saved.listar()
@@ -117,11 +125,11 @@ def cmd_saved_flows(args) -> int:
 
 
 def cmd_shortcuts(args) -> int:
-    import herramienta
+    import tool
 
-    if args.quitar or args.tipos is not None:
-        types = [] if args.quitar else (_lista(args.tipos) or [])
-        if not args.quitar and not types:
+    if getattr(args, "remove", getattr(args, "quitar", False)) or args.tipos is not None:
+        types = [] if getattr(args, "remove", getattr(args, "quitar", False)) else (_lista(args.tipos) or [])
+        if not getattr(args, "remove", getattr(args, "quitar", False)) and not types:
             raise ValueError("indica qu\u00e9 accesos quieres (menu, escritorio, barra) o --quitar para retirarlos todos")
         res = herramienta.cambiar_accesos(types)
         print("\n".join(res["avisos"]) or "accesos directos actualizados")
@@ -135,31 +143,36 @@ def cmd_shortcuts(args) -> int:
 
 def cmd_panel(args) -> int:
     import panel
-    if args.cerrar:
+    if getattr(args, "close", False) or getattr(args, "cerrar", False):
         opened = panel.cerrar_abierto()
         print(f"Panel cerrado (puerto {opened['puerto']})." if opened else "No hay ning\u00fan panel abierto.")
         return 0
-    return (panel.servir if args.primer_plano else panel.lanzar)(args.puerto, abrir=not args.no_abrir, bienvenida=args.bienvenida, mantener=args.mantener)
+    keep = getattr(args, "keep_alive", False) or getattr(args, "mantener", False)
+    welcome = getattr(args, "welcome", False) or getattr(args, "bienvenida", False)
+    foreground = getattr(args, "primer_plano", False) or getattr(args, "foreground", False)
+    return (panel.servir if foreground else panel.lanzar)(args.port, abrir=not args.no_open, bienvenida=welcome, mantener=keep)
 
 
 def cmd_mcp(_args) -> int:
-    import mcp_servidor
-    return mcp_servidor.servir()
+    import mcp_server
+    return mcp_server.servir()
 
 
 def cmd_connections(args) -> int:
-    import conexiones
-    import proyectos
+    import connections
+    import projects
 
-    if args.accion == "ver":
+    if args.action in ("show", "ver"):
         for conn in conexiones.resumen(proyectos.listar()):
             mark = "en este equipo" if conn["detectado"] else "no detectado"
             print(f"{conn['id']:<9} {conn['nombre']} ({mark}) \u00b7 conectado en {len(conn['proyectos'])} proyecto(s)")
         return 0
-    if not args.agente or not args.proyectos:
+    agent = getattr(args, "agent", None) or getattr(args, "agente", None)
+    project_paths = getattr(args, "projects", None) or getattr(args, "proyectos", None)
+    if not agent or not project_paths:
         raise ValueError("indica el agente y al menos un proyecto")
-    action_fn = conexiones.conectar if args.accion == "conectar" else conexiones.desconectar
-    for res in action_fn(args.agente, args.proyectos):
+    action_fn = conexiones.conectar if args.action in ("connect", "conectar") else conexiones.desconectar
+    for res in action_fn(agent, project_paths):
         if isinstance(res, str):
             print(res)
         else:
@@ -172,8 +185,8 @@ def cmd_git(args) -> int:
     import git_ignorar
 
     root = Path(args.repo).resolve()
-    if args.accion in ("ignorar", "subir"):
-        res = git_ignorar.cambiar(root, args.accion == "ignorar", args.dejar_de_seguir)
+    if args.action in ("ignore", "ignorar", "push", "subir"):
+        res = git_ignorar.cambiar(root, args.action in ("ignore", "ignorar"), getattr(args, "untrack", getattr(args, "dejar_de_seguir", False)))
         prefix = "Listo: " if res["cambiado"] else "Ya estaba as\u00ed: "
         detail = f"git ignora {res['carpeta']}/ (bloque en {res['archivo']})" if res["ignorado"] else f"{res['carpeta']}/ se sube a git"
         print(prefix + detail)
@@ -209,14 +222,14 @@ def _token_help(gh_backup, repo_url: str | None, target: str) -> None:
 
 
 def cmd_backup(args) -> int:
-    import respaldo_github as gh_backup
+    import github_backup as gh_backup
 
-    target = args.sistema or gh_backup.GENERAL
+    target = getattr(args, "system", None) or getattr(args, "sistema", None) or gh_backup.GENERAL
     label = "general" if target == gh_backup.GENERAL else f"de \u00ab{target}\u00bb"
-    if args.accion == "ver":
+    if args.action in ("show", "ver"):
         cfg = gh_backup.configuracion()
         rows = ([("general", cfg["general"], cfg["estado_general"])] if cfg["general"] else []) + [
-            (f"sistema {sid}", item, item.get("estado")) for sid, item in cfg["sistemas"].items()
+            (f"sistema {sid}", item, item.get("status")) for sid, item in cfg["sistemas"].items()
         ]
         if not rows:
             print("Sin respaldo en GitHub. Config\u00faralo: uxyngraphar respaldo configurar --repo https://github.com/tu-usuario/mis-sistemas")
@@ -229,15 +242,15 @@ def cmd_backup(args) -> int:
                 url_note = f" \u00b7 {st['url']}" if st.get("url") else ""
                 print(f"  \u00faltimo respaldo: {st['ultimo_ok']}{url_note}")
         return 0
-    if args.accion == "token":
+    if args.action == "token":
         _token_help(gh_backup, args.repo, target)
         return 0
-    if args.accion == "configurar":
+    if args.action in ("configure", "configurar"):
         if not args.repo:
             raise ValueError("indica --repo https://github.com/tu-usuario/tu-repositorio")
         if not os.environ.get("UXYNGRAPHAR_GITHUB_TOKEN") and sys.stdin.isatty():
             _token_help(gh_backup, args.repo, target)
-        gh_backup.guardar(target, args.repo, _github_token(), args.frecuencia or "cambio", args.rama or "")
+        gh_backup.guardar(target, args.repo, _github_token(), getattr(args, "frequency", None) or getattr(args, "frecuencia", None) or "cambio", getattr(args, "branch", None) or getattr(args, "rama", None) or "")
         print(f"Respaldo {label} guardado. Compruebo el acceso\u2026")
         try:
             res = gh_backup.probar(target)
@@ -247,17 +260,17 @@ def cmd_backup(args) -> int:
         warn_note = f" {res['aviso']}" if res["aviso"] else ""
         print(f"Conexi\u00f3n correcta con {res['repo']}: puede leer y escribir.{warn_note}")
         return 0
-    if args.accion == "probar":
+    if args.action in ("test", "probar"):
         res = gh_backup.probar(target)
         warn_note = f" {res['aviso']}" if res["aviso"] else ""
         print(f"Conexi\u00f3n correcta con {res['repo']} (rama {res['rama']}): puede leer y escribir.{warn_note}")
         return 0
-    if args.accion == "quitar":
+    if args.action == "remove":
         gh_backup.quitar(target)
-        extra = " El sistema vuelve a ir en el respaldo general." if args.sistema else ""
+        extra = " El sistema vuelve a ir en el respaldo general." if (getattr(args, "system", None) or getattr(args, "sistema", None)) else ""
         print(f"Respaldo {label} quitado.{extra}")
         return 0
-    if args.accion == "si-toca":
+    if args.action in ("if-due", "si-toca"):
         for res in gh_backup.si_toca():
             if not res["ok"]:
                 print(f"respaldo {res['destino']}: {res['error']}", file=sys.stderr)
@@ -311,7 +324,7 @@ def cmd_import(args) -> int:
         files = importar.desde_zip(paths[0].read_bytes())
     else:
         files = {p.name: p.read_bytes() for p in paths}
-    res = importar.importar(files, pid=args.id, titulo=args.titulo, familia=args.familia,
+    res = importar.importar(files, pid=args.id, titulo=args.title, familia=args.family,
                             aplicar=not args.comprobar, nombre_origen=paths[0].name, modo=args.modo)
     if args.json:
         _json(res)

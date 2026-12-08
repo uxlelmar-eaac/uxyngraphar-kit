@@ -9,13 +9,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-from _sistemas import completar
-import catalogo
-import nucleo
+import _paths as _rutas  # noqa: F401
+from _systems import completar
+import catalog
+import core
 import repo
 
-base = catalogo.base
+base = catalog.base
 
 
 class TestNucleo(unittest.TestCase):
@@ -29,7 +29,7 @@ class TestNucleo(unittest.TestCase):
         self.cat.mkdir()
         self.app = raiz / "app"
         self.app.mkdir()
-        completar(catalogo.crear("demo-nuc", "Demo nuc", "Prueba de recibo", self.cat))
+        completar(catalog.crear("demo-nuc", "Demo nuc", "Prueba de recibo", self.cat))
         self.env = mock.patch.dict(os.environ, {"UXYNGRAPHAR_HOME": str(self.casa)})
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -37,10 +37,10 @@ class TestNucleo(unittest.TestCase):
     def test_instalar_escribe_recibo_y_comprobar_ok(self):
         repo.instalar(self.app, ["demo-nuc"], self.cat)
         m = base.leer_manifiesto(repo.carpeta_instalada(self.app, "demo-nuc"))
-        recibo = nucleo.leer_recibo(self.app, "uxyngraphar", m["id"], m["version"])
+        recibo = core.leer_recibo(self.app, "uxyngraphar", m["id"], m["version"])
         self.assertIsNotNone(recibo)
-        self.assertEqual(recibo["sha256_integridad"], nucleo._sha_integridad(repo.carpeta_instalada(self.app, "demo-nuc")))
-        inf = nucleo.comprobar(self.app, alertar=False)
+        self.assertEqual(recibo["sha256_integridad"], core._sha_integridad(repo.carpeta_instalada(self.app, "demo-nuc")))
+        inf = core.comprobar(self.app, alertar=False)
         self.assertTrue(inf["ok"])
         self.assertTrue(inf["sistemas"][0]["integro"])
         self.assertFalse(inf["sistemas"][0]["sin_recibo"])
@@ -50,9 +50,9 @@ class TestNucleo(unittest.TestCase):
         carpeta = repo.carpeta_instalada(self.app, "demo-nuc")
         os.chmod(carpeta / "readme.uxyn.md", 0o644)
         (carpeta / "readme.uxyn.md").write_text("# tocado\n", encoding="utf-8")
-        inf = nucleo.comprobar(self.app, "demo-nuc", alertar=True)
+        inf = core.comprobar(self.app, "demo-nuc", alertar=True)
         self.assertFalse(inf["sistemas"][0]["integro"])
-        self.assertTrue(any(a["tipo"] == "integridad" for a in nucleo.alertas()))
+        self.assertTrue(any(a["tipo"] == "integridad" for a in core.alertas()))
 
     def test_integridad_reescrita_a_juego_falla_por_recibo(self):
         repo.instalar(self.app, ["demo-nuc"], self.cat)
@@ -70,16 +70,16 @@ class TestNucleo(unittest.TestCase):
         )
         # Sin el recibo, comprobar_integridad pasaría; con recibo debe fallar.
         self.assertTrue(base.integro(base.comprobar_integridad(carpeta)))
-        inf = nucleo.comprobar(self.app, "demo-nuc", alertar=False)
+        inf = core.comprobar(self.app, "demo-nuc", alertar=False)
         self.assertTrue(inf["sistemas"][0]["recibo_roto"])
         self.assertFalse(inf["sistemas"][0]["integro"])
 
     def test_asegurar_recibos_backfill(self):
         repo.instalar(self.app, ["demo-nuc"], self.cat)
         m = base.leer_manifiesto(repo.carpeta_instalada(self.app, "demo-nuc"))
-        ruta = nucleo.ruta_recibo(self.app, "uxyngraphar", m["id"], m["version"])
+        ruta = core.ruta_recibo(self.app, "uxyngraphar", m["id"], m["version"])
         ruta.unlink()
-        hechos = nucleo.asegurar_recibos(self.app)
+        hechos = core.asegurar_recibos(self.app)
         self.assertEqual(hechos, ["demo-nuc"])
         self.assertTrue(ruta.is_file())
 

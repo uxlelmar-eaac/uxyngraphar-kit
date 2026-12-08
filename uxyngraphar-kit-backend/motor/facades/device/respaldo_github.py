@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.device.application.github_backup (API estable)."""
+"""Spanish 1.x alias facade → `github_backup`."""
 import path_motor
-from modules.device.application import github_backup as _mod
+import github_backup as _mod
+
 path_motor.enlazar(__name__, _mod)

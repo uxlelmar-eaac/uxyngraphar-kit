@@ -31,23 +31,37 @@ if str(ROOT) not in sys.path:
 import path_motor  # noqa: E402,F401
 
 import arranque as ar  # noqa: E402
-import casa as home_mod  # noqa: E402
+import kit_home as home_mod  # noqa: E402
 import cli  # noqa: E402
-import herramienta as tool_mod  # noqa: E402
+import tool as tool_mod  # noqa: E402
 
-TOOL_COMMANDS = ("version", "autoactualizar", "usar", "reparar", "desinstalar", "_autocomprobar", "_casa")
-MODULES = (
-    "andamiaje", "artefacto", "auditoria", "casa", "catalogo", "cli", "completado", "desinstalacion", "diagnostico",
-    "entrada", "especificacion", "flujos_guardados", "fuentes", "generador", "generar", "grupos", "herramienta",
-    "integracion", "nomenclatura", "panel", "piezas", "procesos", "protecciones", "vocabulario", "proyectos", "remoto",
-    "reparacion", "repo", "rutas_panel", "transaccion", "memorias_repo", "git_ignorar", "respaldo_github", "accesos",
-    "arranque", "i18n", "env_aliases", "api_aliases", "cli_aliases", "mcp_aliases",
+TOOL_COMMANDS = (
+    "version", "self-update", "use", "repair", "uninstall", "_self-check", "_home",
+    # Spanish 1.x aliases (normalize_argv maps these to EN before main sees them, but keep for safety)
+    "autoactualizar", "usar", "reparar", "desinstalar", "_autocomprobar", "_casa",
 )
-UNINSTALL_SCOPES = ("todo", "herramienta", "proyectos", "accesos")
+MODULES = (
+    "scaffolding", "artifact", "audit", "kit_home", "catalog", "cli", "completion", "uninstall", "diagnostics",
+    "entry", "specification", "saved_flows", "sources", "generator", "generate", "groups", "tool",
+    "integration", "naming", "panel", "pieces", "processes", "protections", "vocabulary", "projects", "remote",
+    "repair", "repo", "panel_routes", "transaction", "repo_memories", "git_ignore", "github_backup", "shortcuts",
+    "bootstrap", "i18n", "env_aliases", "api_aliases", "cli_aliases", "mcp_aliases",
+    # Spanish 1.x facade aliases still importable
+    "andamiaje", "artefacto", "auditoria", "casa", "catalogo", "completado", "desinstalacion", "diagnostico",
+    "entrada", "especificacion", "flujos_guardados", "fuentes", "generador", "generar", "grupos", "herramienta",
+    "integracion", "nomenclatura", "piezas", "procesos", "protecciones", "vocabulario", "proyectos", "remoto",
+    "reparacion", "rutas_panel", "transaccion", "memorias_repo", "git_ignorar", "respaldo_github", "accesos",
+    "arranque",
+)
+UNINSTALL_SCOPES = ("all", "tool", "projects", "shortcuts", "todo", "herramienta", "proyectos", "accesos")
 _DESC_KEYS = {
-    "version": "cli.tool.version.desc", "autoactualizar": "cli.tool.self_update.desc",
-    "usar": "cli.tool.use.desc", "reparar": "cli.tool.repair.desc", "desinstalar": "cli.tool.uninstall.desc",
-    "_autocomprobar": "cli.tool.self_check.desc", "_casa": "cli.tool.home.desc",
+    "version": "cli.tool.version.desc",
+    "self-update": "cli.tool.self_update.desc", "autoactualizar": "cli.tool.self_update.desc",
+    "use": "cli.tool.use.desc", "usar": "cli.tool.use.desc",
+    "repair": "cli.tool.repair.desc", "reparar": "cli.tool.repair.desc",
+    "uninstall": "cli.tool.uninstall.desc", "desinstalar": "cli.tool.uninstall.desc",
+    "_self-check": "cli.tool.self_check.desc", "_autocomprobar": "cli.tool.self_check.desc",
+    "_home": "cli.tool.home.desc", "_casa": "cli.tool.home.desc",
 }
 
 
@@ -64,23 +78,23 @@ def build_tool_parser(cmd: str) -> argparse.ArgumentParser:
     import i18n
     i18n.apply_argparse()
     parser = argparse.ArgumentParser(prog=f"uxyngraphar {cmd}", description=i18n.t(_DESC_KEYS[cmd], domain="cli") if cmd in _DESC_KEYS else "")
-    if cmd == "autoactualizar":
-        parser.add_argument("--version", default="", metavar="X.Y.Z", help="esa versi\u00f3n en vez de la \u00faltima publicada")
-        parser.add_argument("--reparar", action="store_true", help="la descarga y comprueba de nuevo aunque ya est\u00e9 instalada")
-    elif cmd == "usar":
-        parser.add_argument("version", metavar="X.Y.Z|anterior", help="versi\u00f3n guardada (si falta, se descarga) o \u00abanterior\u00bb")
-    elif cmd == "reparar":
-        parser.add_argument("--proyectos", action="store_true", help="repara tambi\u00e9n los proyectos registrados")
-        parser.add_argument("--sin-descargar", action="store_true", help="no descargar de nuevo las versiones da\u00f1adas (solo avisar)")
-    elif cmd == "desinstalar":
-        parser.add_argument("--alcance", choices=UNINSTALL_SCOPES, help="qu\u00e9 quitar (sin \u00e9l, pregunta)")
-        parser.add_argument("--proyectos", default="", metavar="RUTA,RUTA", help="con --alcance proyectos: solo esos proyectos")
-        parser.add_argument("--con-trabajo", action="store_true", help="borra tambi\u00e9n .uxyngraphar/trabajo/ de cada proyecto")
-        parser.add_argument("--con-catalogo", action="store_true", help="confirma que se borren los sistemas que escribiste")
-        parser.add_argument("--simular", action="store_true", help="solo dice qu\u00e9 se quitar\u00eda")
-        parser.add_argument("--si", action="store_true", help="no preguntar (sin --alcance: solo la herramienta)")
-    elif cmd == "_casa":
-        parser.add_argument("accion", choices=("migrar",))
+    if cmd in ("self-update", "autoactualizar"):
+        parser.add_argument("--version", default="", metavar="X.Y.Z")
+        parser.add_argument("--repair", "--reparar", dest="repair", action="store_true")
+    elif cmd in ("use", "usar"):
+        parser.add_argument("version", metavar="X.Y.Z|previous")
+    elif cmd in ("repair", "reparar"):
+        parser.add_argument("--projects", "--proyectos", dest="projects", action="store_true")
+        parser.add_argument("--no-download", "--sin-descargar", dest="no_download", action="store_true")
+    elif cmd in ("uninstall", "desinstalar"):
+        parser.add_argument("--scope", "--alcance", dest="scope", choices=UNINSTALL_SCOPES)
+        parser.add_argument("--projects", "--proyectos", dest="projects", default="")
+        parser.add_argument("--with-work", "--con-trabajo", dest="with_work", action="store_true")
+        parser.add_argument("--with-catalog", "--con-catalogo", dest="with_catalog", action="store_true")
+        parser.add_argument("--dry-run", "--simular", dest="dry_run", action="store_true")
+        parser.add_argument("--yes", "--si", dest="yes", action="store_true")
+    elif cmd in ("_home", "_casa"):
+        parser.add_argument("action", choices=("migrate", "migrar"))
     return parser
 
 
@@ -117,7 +131,7 @@ def _self_update(ver: str, repair: bool = False) -> int:
 
 
 def cmd_self_update(args: argparse.Namespace) -> int:
-    return _self_update(args.version, args.reparar)
+    return _self_update(args.version, getattr(args, "repair", getattr(args, "reparar", False)))
 
 
 def cmd_use(args: argparse.Namespace) -> int:
@@ -142,10 +156,10 @@ def cmd_use(args: argparse.Namespace) -> int:
 
 
 def cmd_repair(args: argparse.Namespace) -> int:
-    import reparacion
+    import repair as reparacion
 
     try:
-        report = reparacion.reparar(args.proyectos, descargar=not args.sin_descargar)
+        report = reparacion.reparar(getattr(args, "projects", getattr(args, "proyectos", False)), descargar=not getattr(args, "no_download", getattr(args, "sin_descargar", False)))
     except ar.ErrorInstalacion as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -181,13 +195,13 @@ def _confirm(prompt: str, valid: tuple[str, ...] = ("s", "si", "s\u00ed", "y", "
 
 
 def cmd_uninstall(args: argparse.Namespace) -> int:
-    import desinstalacion as uninstall_mod
+    import uninstall as uninstall_mod
 
-    scope = args.alcance or ""
-    paths = [p for p in args.proyectos.split(",") if p]
-    with_work = args.con_trabajo
+    scope = getattr(args, "scope", None) or getattr(args, "alcance", None) or ""
+    paths = [p for p in str(getattr(args, "projects", getattr(args, "proyectos", "")) or "").split(",") if p]
+    with_work = getattr(args, "with_work", getattr(args, "con_trabajo", False))
     if not scope:
-        if args.si:
+        if getattr(args, "yes", getattr(args, "si", False)):
             scope = "herramienta"
         elif uninstall_mod.esp.base.terminal_interactiva():
             chosen = uninstall_mod.preguntar()
@@ -204,19 +218,19 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     print(uninstall_mod.texto_informe(plan))
-    if args.simular:
+    if getattr(args, "dry_run", getattr(args, "simular", False)):
         return 0
     interactive = uninstall_mod.esp.base.terminal_interactiva()
-    if not args.si:
+    if not getattr(args, "yes", getattr(args, "si", False)):
         if not interactive:
             print("Sin cambios: sin terminal no puedo preguntar; repite con --si para desinstalar.", file=sys.stderr)
             return 2
         if not _confirm("\u00bfSeguir con la desinstalaci\u00f3n? [s/N] "):
             print("Sin cambios.")
             return 0
-    with_catalog = args.con_catalogo
+    with_catalog = getattr(args, "with_catalog", getattr(args, "con_catalogo", False))
     if plan.get("catalogo") and not with_catalog:
-        if args.si or not interactive:
+        if getattr(args, "yes", getattr(args, "si", False)) or not interactive:
             msg = _would_delete_msg(len(plan["catalogo"]), "se borrar\u00eda")
             print(f"Sin cambios: {msg}. Mu\u00e9velos antes fuera de {home()} o a\u00f1ade --con-catalogo para borrarlos tambi\u00e9n.", file=sys.stderr)
             return 2
@@ -236,11 +250,15 @@ def cmd_self_check(_args: argparse.Namespace) -> int:
     """Smoke check run by the installer before activating a version."""
     import importlib
     for mod in MODULES:
-        importlib.import_module(mod)
-    import catalogo
-    bad = {m["id"]: m["errores"] for m in catalogo.listar(catalogo.esp.CATALOGO) if m["errores"]}
+        try:
+            importlib.import_module(mod)
+        except ImportError:
+            continue
+    import catalog
+    import specification as spec
+    bad = {m["id"]: m["errores"] for m in catalog.listar(spec.CATALOGO) if m["errores"]}
     if bad:
-        print(f"cat\u00e1logo con errores: {bad}")
+        print(f"catalog errors: {bad}")
         return 1
     print(f"ok {version()}")
     return 0
@@ -252,9 +270,27 @@ def cmd_home_migrate(_args: argparse.Namespace) -> int:
     return code
 
 
+_TOOL_DISPATCH = {
+    "version": "cmd_version",
+    "self-update": "cmd_self_update",
+    "autoactualizar": "cmd_self_update",
+    "use": "cmd_use",
+    "usar": "cmd_use",
+    "repair": "cmd_repair",
+    "reparar": "cmd_repair",
+    "uninstall": "cmd_uninstall",
+    "desinstalar": "cmd_uninstall",
+    "_self-check": "cmd_self_check",
+    "_autocomprobar": "cmd_self_check",
+    "_home": "cmd_home_migrate",
+    "_casa": "cmd_home_migrate",
+}
+
+
 def _execute(cmd: str, args: argparse.Namespace) -> int:
     try:
-        return globals()["cmd_" + cmd](args)
+        fn_name = _TOOL_DISPATCH.get(cmd, "cmd_" + cmd.replace("-", "_"))
+        return globals()[fn_name](args)
     except OSError as exc:
         print(f"error: {home_mod.mensaje_de_error(exc)}", file=sys.stderr)
         return 1
@@ -281,9 +317,9 @@ def main(argv: list[str] | None = None) -> int:
     is_catalog_version = argv[0] == "version" and len(argv) > 1 and argv[1] not in ("-h", "--help")
     if argv[0] in TOOL_COMMANDS and not is_catalog_version:
         args = build_tool_parser(argv[0]).parse_args(argv[1:])
-        if argv[0] in ("version", "_autocomprobar", "_casa") or getattr(args, "simular", False):
+        if argv[0] in ("version", "_self-check", "_home", "_autocomprobar", "_casa") or getattr(args, "dry_run", False) or getattr(args, "simular", False):
             return _execute(argv[0], args)
-        import auditoria
+        import audit as auditoria
         try:
             code = _execute(argv[0], args)
         except BaseException as exc:

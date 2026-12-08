@@ -1,5 +1,5 @@
-"""Facade: re-exports modules.process.application.clarify."""
+"""Spanish 1.x alias facade → `clarify`."""
 import path_motor
-from modules.process.application import clarify as _mod
+import clarify as _mod
 
 path_motor.enlazar(__name__, _mod)

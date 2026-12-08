@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from urllib.parse import unquote
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 
 MOTOR = Path(__file__).resolve().parents[1]
 ES = MOTOR.parents[1]   # raíz del repo

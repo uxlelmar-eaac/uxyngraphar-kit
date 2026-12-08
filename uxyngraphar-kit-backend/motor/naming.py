@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `nomenclatura`."""
-import path_motor as _pm
-import nomenclatura as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `naming`."""
+import path_motor  # noqa: F401
+from modules.catalog.application import naming as _mod
+path_motor.enlazar(__name__, _mod)

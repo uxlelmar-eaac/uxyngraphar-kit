@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `diagnostico`."""
-import path_motor as _pm
-import diagnostico as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `diagnostics`."""
+import path_motor  # noqa: F401
+from modules.device.application import diagnostics as _mod
+path_motor.enlazar(__name__, _mod)

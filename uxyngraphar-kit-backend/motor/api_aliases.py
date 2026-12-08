@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# Canonical EN path -> internal/legacy ES handler path.
+# Canonical EN path -> Spanish 1.x alias path (handlers register on EN).
 EN_TO_ES: dict[str, str] = {
     # Panel core routes (panel.py)
     "/api/redeem": "/api/canjear",
@@ -214,20 +214,21 @@ ERROR_ACTION_EN: dict[str, str] = {
 
 
 def resolve_handler_path(path: str) -> str:
-    """Resolve an incoming EN or ES API path to the internal handler path."""
+    """Resolve an incoming EN or ES API path to the canonical English handler path."""
     clean = path.split("?", 1)[0]
-    return EN_TO_ES.get(clean, clean)
+    if clean in EN_TO_ES:
+        return clean
+    return ES_TO_EN.get(clean, clean)
 
 
 def canonical_path(path: str) -> str:
     """Return canonical EN path for logging/documentation."""
-    clean = path.split("?", 1)[0]
-    return ES_TO_EN.get(clean, clean)
+    return resolve_handler_path(path)
 
 
 def is_import_path(path: str) -> bool:
-    return resolve_handler_path(path) == "/api/catalogo/importar"
+    return resolve_handler_path(path) == "/api/catalog/import"
 
 
 def is_uninstall_path(path: str) -> bool:
-    return resolve_handler_path(path) == "/api/herramienta/desinstalar"
+    return resolve_handler_path(path) == "/api/tool/uninstall"

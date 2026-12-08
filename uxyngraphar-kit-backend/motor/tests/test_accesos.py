@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 
 sys.path.insert(0, str(_rutas.MOTOR / "distribucion"))
 import accesos  # noqa: E402

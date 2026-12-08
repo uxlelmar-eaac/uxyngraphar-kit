@@ -1,4 +1,4 @@
-"""API estable (import plano con solo motor/ en sys.path)."""
-import path_motor  # noqa: F401
-from modules.device.application import saved_flows as _mod
-path_motor.enlazar(__name__, _mod)
+"""Spanish 1.x flat-API alias → `saved_flows`."""
+import path_motor as _pm
+import saved_flows as _target
+_pm.enlazar(__name__, _target)

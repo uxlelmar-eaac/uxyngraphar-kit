@@ -11,15 +11,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-import catalogo
-import creador
+import _paths as _rutas  # noqa: F401
+import catalog
+import creator
 import entrada
-import especificacion as esp
-import generar
+import specification as esp
+import generate
 import implementado
 import importar
-import reportes
+import reports
 
 base = esp.base
 AQUI = Path(__file__).resolve().parent
@@ -177,7 +177,7 @@ def _hash_carpeta(c: Path) -> dict[str, str]:
 
 
 def sistema_implementado(raiz: Path, pid: str = "revision-de-pull-requests") -> Path:
-    c = catalogo.crear(pid, "Revisión de pull requests", "Revisa pull requests", raiz, familia="proceso")
+    c = catalog.crear(pid, "Revisión de pull requests", "Revisa pull requests", raiz, familia="proceso")
     m = base.leer_manifiesto(c)
     m["activacion"] = [pid, "revision de pull requests", "revisar un pr"]
     m["alcance"] = {"problemas": [{"id": "aprobaciones-sin-pruebas", "descripcion": "PR aprobados sin pruebas"},
@@ -216,7 +216,7 @@ class Compuerta(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
     def test_esqueleto_recien_creado_no_esta_implementado(self):
-        c = catalogo.crear("esqueleto-de-prueba", "Esqueleto de prueba", "", self.tmp)
+        c = catalog.crear("esqueleto-de-prueba", "Esqueleto de prueba", "", self.tmp)
         r = implementado.evaluar(c)
         self.assertFalse(r["implementado"])
         self.assertTrue(any("sin rellenar" in e for e in r["errores"]))
@@ -267,7 +267,7 @@ class Compuerta(unittest.TestCase):
 
     def test_creador_validar_incluye_implementado(self):
         sistema_implementado(self.tmp)
-        r = creador.validar(self.tmp)
+        r = creator.validar(self.tmp)
         self.assertTrue(r["implementado"]["implementado"])
 
 
@@ -366,8 +366,8 @@ class Mejoras(unittest.TestCase):
         self.assertTrue(any("propuestas de mejora" in e for e in errores))
 
     def test_agentes_md_dice_como_proponer(self):
-        self.assertIn("mejoras.py nueva", generar.bloque([]))
-        self.assertIn("--improvement", generar.bloque([]))
+        self.assertIn("mejoras.py nueva", generate.bloque([]))
+        self.assertIn("--improvement", generate.bloque([]))
 
     def test_script_comun_mejoras(self):
         self.assertTrue((esp.COMUN / "mejoras.py").is_file())
@@ -376,14 +376,14 @@ class Mejoras(unittest.TestCase):
 
 class FlujosPublicables(unittest.TestCase):
     def test_solo_con_sistemas_publicados(self):
-        import flujos_guardados as g
+        import saved_flows as g
         datos = {"id": "mi-flujo", "nombre": "Mi flujo", "sistemas": ["a-b", "c-d"], "flujo": {"modo": "secuencia", "secuencia": ["a-b", "c-d"]}}
         with mock.patch.object(g, "leer", return_value=datos), \
-                mock.patch("remoto.versiones_disponibles", return_value={"a-b": {"editor": "yo"}}):
+                mock.patch("remote.versiones_disponibles", return_value={"a-b": {"editor": "yo"}}):
             with self.assertRaises(ValueError):
                 g.para_publicar("mi-flujo")
         with mock.patch.object(g, "leer", return_value=datos), \
-                mock.patch("remoto.versiones_disponibles", return_value={"a-b": {"editor": "yo"}, "c-d": {"editor": "otra"}}):
+                mock.patch("remote.versiones_disponibles", return_value={"a-b": {"editor": "yo"}, "c-d": {"editor": "otra"}}):
             r = g.para_publicar("mi-flujo")
         self.assertEqual(r["sistemas"], [{"editor": "yo", "id": "a-b"}, {"editor": "otra", "id": "c-d"}])
         self.assertEqual(r["flujo"]["modo"], "secuencia")

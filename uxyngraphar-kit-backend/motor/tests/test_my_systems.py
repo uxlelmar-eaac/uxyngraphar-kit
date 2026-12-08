@@ -12,23 +12,23 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
-from _sistemas import completar
-import catalogo
+import _paths as _rutas  # noqa: F401
+from _systems import completar
+import catalog
 import cli
-import desinstalacion
-import mis_sistemas as ms
-import nomenclatura
-import proyectos
+import uninstall
+import my_systems as ms
+import naming
+import projects
 import repo
 from test_panel_api import ConServidor
-from test_proyectos import Entorno
+from test_projects import Entorno
 
 WEB = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend"
 
 
 def _errores(pid: str) -> list[str]:
-    return next(m["errores"] for m in catalogo.listar() if m["id"] == pid)
+    return next(m["errores"] for m in catalog.listar() if m["id"] == pid)
 
 
 class TestCarpetas(Entorno):
@@ -41,11 +41,11 @@ class TestCarpetas(Entorno):
         ms.mover(["pruebas-otras"], b, antes="pruebas-demo")
         v = ms.vista()
         self.assertEqual([s["id"] for s in v["sistemas"] if s["carpeta"] == b], ["pruebas-otras", "pruebas-demo"])
-        # persistido en .organizacion.json dentro del catálogo y sin mover carpetas en el disco
-        datos = json.loads((self.cat / ".organizacion.json").read_text(encoding="utf-8"))
+        # persistido en .organization.json dentro del catálogo y sin mover carpetas en el disco
+        datos = json.loads((self.cat / ".organization.json").read_text(encoding="utf-8"))
         self.assertEqual(datos["sistemas"]["pruebas-demo"]["carpeta"], b)
         self.assertTrue((self.cat / "pruebas-demo" / "sistema.uxyn.json").is_file())
-        self.assertEqual(sorted(m["id"] for m in catalogo.listar()), ["pruebas-demo", "pruebas-otras"])
+        self.assertEqual(sorted(m["id"] for m in catalog.listar()), ["pruebas-demo", "pruebas-otras"])
         self.assertEqual(ms.arbol()[:2], ["Pruebas/", "  Dentro/"])
         # de vuelta a la raíz
         ms.mover(["pruebas-demo"], None)
@@ -72,7 +72,7 @@ class TestCarpetas(Entorno):
         self.assertTrue((self.cat / "pruebas-demo").is_dir(), "borrar una carpeta no borra sistemas")
 
     def test_lo_que_falta_va_a_la_raiz_y_lo_viejo_se_olvida(self):
-        (self.cat / ".organizacion.json").write_text(json.dumps({
+        (self.cat / ".organization.json").write_text(json.dumps({
             "carpetas": [{"id": "c-1", "nombre": "A", "padre": "c-2"}, {"id": "c-2", "nombre": "B", "padre": "c-1"},
                          {"id": "c-1", "nombre": "repetida"}, {"nombre": "sin id"}],
             "sistemas": {"ya-no-existe": {"carpeta": "c-1"}, "pruebas-demo": {"carpeta": "c-9"}},
@@ -82,14 +82,14 @@ class TestCarpetas(Entorno):
         self.assertIn(None, [c["padre"] for c in org["carpetas"]], "el ciclo se rompe")
         self.assertEqual(org["sistemas"], {})
         self.assertEqual(org["orden"], ["pruebas-otras"])
-        self.assertEqual(json.loads((self.cat / ".organizacion.json").read_text(encoding="utf-8")), org, "se guarda limpio")
-        (self.cat / ".organizacion.json").write_text("{roto", encoding="utf-8")
+        self.assertEqual(json.loads((self.cat / ".organization.json").read_text(encoding="utf-8")), org, "se guarda limpio")
+        (self.cat / ".organization.json").write_text("{roto", encoding="utf-8")
         self.assertEqual(ms.vista()["carpetas"], [])
 
     def test_el_archivo_no_es_un_sistema(self):
         ms.crear_carpeta("A")
-        self.assertNotIn(".organizacion.json", catalogo._sistemas(None))  # noqa: SLF001
-        self.assertEqual(catalogo.versiones(), {"pruebas-demo": "0.1.0", "pruebas-otras": "0.1.0"})
+        self.assertNotIn(".organization.json", catalog._sistemas(None))  # noqa: SLF001
+        self.assertEqual(catalog.versiones(), {"pruebas-demo": "0.1.0", "pruebas-otras": "0.1.0"})
 
 
 class TestPapelera(Entorno):
@@ -131,7 +131,7 @@ class TestPapelera(Entorno):
 
     def test_restaurar_con_el_id_ocupado_no_pisa(self):
         (hecho,) = ms.eliminar(["pruebas-demo"])
-        completar(catalogo.crear("pruebas-demo", "Pruebas demo", "otro", self.cat))
+        completar(catalog.crear("pruebas-demo", "Pruebas demo", "otro", self.cat))
         self.assertTrue(ms.papelera()[0]["choca"])
         with self.assertRaises(FileExistsError):
             ms.restaurar(hecho["entrada"])
@@ -150,14 +150,14 @@ class TestPapelera(Entorno):
     def test_avisa_donde_esta_instalado_y_no_toca_el_proyecto(self):
         r = self.repo_git("app")
         repo.instalar(r, ["pruebas-demo"])
-        proyectos.agregar([str(r)])
+        projects.agregar([str(r)])
         self.assertEqual(ms.avisos_eliminar("pruebas-demo")["proyectos"], ["app"])
         ms.eliminar(["pruebas-demo"])
         self.assertTrue((r / ".uxyngraphar" / "sistemas-de-gobernanza" / "pruebas-demo").is_dir())
 
     def test_desinstalar_cuenta_lo_que_hay_en_la_papelera(self):
         ms.eliminar(["pruebas-demo"])
-        rutas = desinstalacion.sistemas_de_autor(str(ms.casa.carpeta()))
+        rutas = uninstall.sistemas_de_autor(str(ms.kit_home.carpeta()))
         self.assertTrue(any(r.endswith("pruebas-demo") and "papelera" in r for r in rutas))
 
 
@@ -166,8 +166,8 @@ class TestDuplicarYRenombrar(Entorno):
         a = ms.crear_carpeta("Pruebas")["carpetas"][0]["id"]
         ms.mover(["pruebas-demo", "pruebas-otras"], a)
         r = ms.duplicar("pruebas-demo", "copia-de-demo", "Copia de demo")
-        m = catalogo.base.leer_manifiesto(self.cat / "copia-de-demo")
-        original = catalogo.base.leer_manifiesto(self.cat / "pruebas-demo")
+        m = catalog.base.leer_manifiesto(self.cat / "copia-de-demo")
+        original = catalog.base.leer_manifiesto(self.cat / "pruebas-demo")
         self.assertEqual((m["id"], m["titulo"], m["version"]), ("copia-de-demo", "Copia de demo", original["version"]))
         self.assertEqual(m["activacion"][:2], ["copia-de-demo", "copia de demo"])
         prefijos = {d["prefijo"] for d in original["fichas"].values()}
@@ -192,28 +192,28 @@ class TestDuplicarYRenombrar(Entorno):
 
     def test_frases_propias_que_chocarian_no_se_copian(self):
         c = self.cat / "pruebas-demo"
-        m = catalogo.base.leer_manifiesto(c)
+        m = catalog.base.leer_manifiesto(c)
         m["activacion"].append("revisar pagos")
-        catalogo._escribir_manifiesto(c, m)  # noqa: SLF001
+        catalog._escribir_manifiesto(c, m)  # noqa: SLF001
         r = ms.duplicar("pruebas-demo", "copia-de-demo", "Copia de demo")
         self.assertEqual(r["frases_quitadas"], ["revisar pagos"])
-        self.assertNotIn("revisar pagos", catalogo.base.leer_manifiesto(self.cat / "copia-de-demo")["activacion"])
+        self.assertNotIn("revisar pagos", catalog.base.leer_manifiesto(self.cat / "copia-de-demo")["activacion"])
 
     def test_renombrar_titulo_solo_tildes(self):
         with self.assertRaisesRegex(ValueError, "cambia también el id"):
             ms.renombrar("pruebas-demo", "Otra cosa")
         r = ms.renombrar("pruebas-demo", "Prúebas demo")
         self.assertIsNone(r["anterior"])
-        self.assertEqual(catalogo.base.leer_manifiesto(self.cat / "pruebas-demo")["titulo"], "Prúebas demo")
+        self.assertEqual(catalog.base.leer_manifiesto(self.cat / "pruebas-demo")["titulo"], "Prúebas demo")
         self.assertIn("# Prúebas demo", (self.cat / "pruebas-demo" / "readme.uxyn.md").read_text(encoding="utf-8"))
 
     def test_renombrar_id_conserva_posicion_prefijos_y_frases_y_es_recuperable(self):
         a = ms.crear_carpeta("Pruebas")["carpetas"][0]["id"]
         ms.mover(["pruebas-demo", "pruebas-otras"], a)
-        antes = catalogo.base.leer_manifiesto(self.cat / "pruebas-demo")
+        antes = catalog.base.leer_manifiesto(self.cat / "pruebas-demo")
         r = ms.renombrar("pruebas-demo", "Ensayos de demo", "ensayos-de-demo")
         self.assertFalse((self.cat / "pruebas-demo").exists())
-        m = catalogo.base.leer_manifiesto(self.cat / "ensayos-de-demo")
+        m = catalog.base.leer_manifiesto(self.cat / "ensayos-de-demo")
         self.assertEqual({t: d["prefijo"] for t, d in m["fichas"].items()}, {t: d["prefijo"] for t, d in antes["fichas"].items()})
         self.assertEqual(_errores("ensayos-de-demo"), [])
         self.assertEqual([s["id"] for s in ms.vista()["sistemas"] if s["carpeta"] == a and s["estado"] == "local"], ["ensayos-de-demo", "pruebas-otras"])
@@ -270,7 +270,7 @@ class TestCli(Entorno):
     def test_eliminar_instalado_sin_terminal_pide_si(self):
         r = self.repo_git("app")
         repo.instalar(r, ["pruebas-demo"])
-        proyectos.agregar([str(r)])
+        projects.agregar([str(r)])
         with unittest.mock.patch("sys.stdin", io.StringIO("")):
             codigo, texto, err = self.correr("eliminar", "pruebas-demo")
         self.assertEqual(codigo, 1)
@@ -351,7 +351,7 @@ class TestWeb(unittest.TestCase):
             r = subprocess.run(["node", str(guion)], capture_output=True, text=True, encoding="utf-8", check=True)
         ids = json.loads(r.stdout)
         self.assertEqual(ids, ["revision-de-diseno", "guia-de-estilo", "nandu-y-pinguino"])
-        self.assertTrue(all(not nomenclatura.problemas_id(i) for i in ids))
+        self.assertTrue(all(not naming.problemas_id(i) for i in ids))
 
 
 if __name__ == "__main__":

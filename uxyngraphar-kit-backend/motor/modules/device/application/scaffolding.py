@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import especificacion as spec
+import specification as spec
 import andamiar  # noqa: E402,I001
 
 base = spec.base

@@ -8,15 +8,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-import catalogo
+import _paths as _rutas  # noqa: F401
+import catalog
 import cli
-import desinstalacion
-import nomenclatura
+import uninstall
+import naming
 import uxyngraphar
 from test_informe_qa_1_5_15 import SinCatalogoElegido, salida, sistema_de_autor
 
-base = catalogo.base
+base = catalog.base
 
 
 class TestCrearConPrimeraPalabraCorta(unittest.TestCase):
@@ -28,23 +28,23 @@ class TestCrearConPrimeraPalabraCorta(unittest.TestCase):
         self._t.cleanup()
 
     def test_prefijo_de_ids_con_primera_palabra_corta(self):
-        self.assertEqual(nomenclatura.proponer_prefijo("mi-sistema", set()), "MIS")
-        self.assertEqual(nomenclatura.proponer_prefijo("ux-ab", set()), "UXA")
+        self.assertEqual(naming.proponer_prefijo("mi-sistema", set()), "MIS")
+        self.assertEqual(naming.proponer_prefijo("ux-ab", set()), "UXA")
         # Lo que ya funcionaba no cambia de prefijo.
-        self.assertEqual(nomenclatura.proponer_prefijo("contratos-de-pago", set()), "CON")
-        self.assertEqual(nomenclatura.proponer_prefijo("revision-de-pagos", set()), "REV")
+        self.assertEqual(naming.proponer_prefijo("contratos-de-pago", set()), "CON")
+        self.assertEqual(naming.proponer_prefijo("revision-de-pagos", set()), "REV")
 
     def test_crear_mi_sistema(self):
-        c = catalogo.crear("mi-sistema", "Mi sistema", "", self.cat, familia="proceso")
+        c = catalog.crear("mi-sistema", "Mi sistema", "", self.cat, familia="proceso")
         m = json.loads((c / base.MANIFIESTO).read_text(encoding="utf-8"))
-        self.assertTrue(all(nomenclatura.PREFIJO.match(f["prefijo"]) for f in m["fichas"].values()), m["fichas"])
+        self.assertTrue(all(naming.PREFIJO.match(f["prefijo"]) for f in m["fichas"].values()), m["fichas"])
 
     def test_crear_que_falla_no_deja_restos(self):
         with mock.patch.object(catalogo, "_agregar_pieza", side_effect=ValueError("falla a propósito")), \
                 self.assertRaises(ValueError):
-            catalogo.crear("mi-sistema", "Mi sistema", "", self.cat)
+            catalog.crear("mi-sistema", "Mi sistema", "", self.cat)
         self.assertFalse((self.cat / "mi-sistema").exists(), "no queda una carpeta a medias")
-        catalogo.crear("mi-sistema", "Mi sistema", "", self.cat)   # y reintentar ya no dice «ya existe»
+        catalog.crear("mi-sistema", "Mi sistema", "", self.cat)   # y reintentar ya no dice «ya existe»
 
 
 class TestMensajesVacios(SinCatalogoElegido):
@@ -65,8 +65,8 @@ class TestMensajesVacios(SinCatalogoElegido):
         codigo, _, err = salida(uxyngraphar.main, ["desinstalar", "--alcance", "herramienta", "--si"])
         self.assertEqual(codigo, 2)
         self.assertIn("se borraría 1 sistema que escribiste", err)
-        with self.assertRaisesRegex(desinstalacion.CatalogoSinConfirmar, "se borraría 1 sistema que"):
-            desinstalacion.ejecutar("herramienta")
+        with self.assertRaisesRegex(uninstall.CatalogoSinConfirmar, "se borraría 1 sistema que"):
+            uninstall.ejecutar("herramienta")
         sistema_de_autor(self.home / "catalogo", "otro")
         self.assertIn("se borrarían 2 sistemas que escribiste", salida(uxyngraphar.main, ["desinstalar", "--alcance", "herramienta", "--si"])[2])
 
@@ -78,7 +78,7 @@ class TestOpcionesDeSubcomandos(unittest.TestCase):
         self.assertEqual(out, "")
         # argparse wording differs by Python (3.10: "argument --familia"; 3.13+: "--familia").
         self.assertRegex(err, r"uxyngraphar buscar: error: (argument )?--familia")
-        for familia in nomenclatura.NORMA["familias"]:
+        for familia in naming.NORMA["familias"]:
             self.assertIn(familia, err)
 
     def test_opcion_desconocida_da_el_uso_del_subcomando(self):

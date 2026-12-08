@@ -7,7 +7,7 @@ import threading
 import time
 import urllib.parse
 
-import remoto as remote
+import remote
 
 TURN_TIMEOUT = 300
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")

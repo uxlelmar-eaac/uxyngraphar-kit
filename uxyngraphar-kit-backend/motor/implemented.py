@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `implementado`."""
-import path_motor as _pm
-import implementado as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `implemented`."""
+import path_motor  # noqa: F401
+from modules.catalog.application import implemented as _mod
+path_motor.enlazar(__name__, _mod)

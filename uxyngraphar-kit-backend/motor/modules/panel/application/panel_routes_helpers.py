@@ -6,13 +6,19 @@ from pathlib import Path
 from typing import Any
 
 import api_aliases as _api_aliases
-import casa as home_mod
-import generar as generate
-import herramienta as tool_mod
-import proyectos as projects_mod
-import remoto as remote
+import kit_home as home_mod
+import generate
+import tool as tool_mod
+import projects as projects_mod
+import remote
 import repo
-import transaccion as transaction
+import transaction
+import uninstall
+desinstalacion = uninstall
+import protections
+protecciones = protections
+import vocabulary
+vocabulario = vocabulary
 
 USER_ERRORS = (
     ValueError, FileNotFoundError, FileExistsError, PermissionError,
@@ -20,38 +26,38 @@ USER_ERRORS = (
 )
 CONFLICT_ERRORS = (transaction.ProyectoOcupado,)
 AUDITED_ROUTES = {
-    "/api/repo/instalar": "instalar", "/api/sistemas/traer": "traer del servidor",
-    "/api/repo/actualizar": "actualizar", "/api/repo/quitar": "quitar",
-    "/api/repo/desinstalar": "retirar", "/api/repo/flujo": "flujo",
-    "/api/repo/flujo/presets/guardar": "guardar preset de flujo",
-    "/api/repo/flujo/presets/activar": "activar preset de flujo",
-    "/api/repo/flujo/presets/borrar": "borrar preset de flujo",
-    "/api/repo/deshacer": "deshacer", "/api/repo/nomenclatura": "nomenclatura migrar",
-    "/api/repo/integracion": "integraci\u00f3n de verificar", "/api/grupos/actualizar": "actualizar grupo",
-    "/api/repo/memorias/nueva": "nueva memoria", "/api/repo/memorias/aprobar": "aprobar memoria",
-    "/api/repo/memorias/archivar": "archivar memoria",
-    "/api/grupos/aplicar-flujo": "aplicar flujo al grupo",
-    "/api/catalogo/instalar-en": "instalar", "/api/flujos/aplicar": "aplicar flujo",
-    "/api/flujos/traer": "traer flujo del Mercado",
-    "/api/herramienta/proyectos": "actualizar proyectos", "/api/herramienta/desinstalar": "desinstalar",
-    "/api/herramienta/actualizar": "actualizar herramienta", "/api/herramienta/usar": "usar versi\u00f3n",
-    "/api/herramienta/anterior": "volver a la versi\u00f3n anterior", "/api/herramienta/reparar": "reparar",
-    "/api/cuenta/cerrar": "cerrar sesi\u00f3n", "/api/biblioteca/sincronizar": "sincronizar biblioteca",
-    "/api/creador/bajar": "bajar borrador del Creador", "/api/creador/subir": "subir borrador al Creador",
-    "/api/catalogo/publicar": "publicar sistema", "/api/agente/decidir": "decidir propuesta del agente",
-    "/api/conexiones/conectar": "conectar agente",
-    "/api/github/guardar": "configurar respaldo en GitHub", "/api/github/quitar": "quitar respaldo en GitHub",
-    "/api/github/respaldar": "respaldar en GitHub", "/api/repo/git": "subir o no uxyngraphar a git",
-    "/api/conexiones/desconectar": "desconectar agente", "/api/reportes/enviar": "reportar al autor",
-    "/api/mis-sistemas/eliminar": "eliminar sistema (a la papelera)",
-    "/api/mis-sistemas/restaurar": "restaurar de la papelera",
-    "/api/mis-sistemas/vaciar": "vaciar papelera", "/api/mis-sistemas/duplicar": "duplicar sistema",
-    "/api/mis-sistemas/renombrar": "cambiar el nombre de un sistema",
-    "/api/proyectos/quitar": "quitar proyecto del panel",
-    "/api/mis-sistemas/archivar": "archivar en el Taller",
-    "/api/catalogo/archivo/borrar": "borrar archivo de un sistema",
-    "/api/catalogo/archivo/renombrar": "renombrar archivo de un sistema",
-    "/api/catalogo/importar": "importar sistema (zip, archivos o carpeta)",
+    "/api/repo/install": "instalar", "/api/systems/fetch": "traer del servidor",
+    "/api/repo/update": "actualizar", "/api/repo/remove": "quitar",
+    "/api/repo/uninstall": "retirar", "/api/repo/flow": "flujo",
+    "/api/repo/flow/presets/save": "guardar preset de flujo",
+    "/api/repo/flow/presets/activate": "activar preset de flujo",
+    "/api/repo/flow/presets/delete": "borrar preset de flujo",
+    "/api/repo/undo": "deshacer", "/api/repo/naming": "nomenclatura migrar",
+    "/api/repo/integration": "integraci\u00f3n de verificar", "/api/groups/update": "actualizar grupo",
+    "/api/repo/memories/new": "nueva memoria", "/api/repo/memories/approve": "aprobar memoria",
+    "/api/repo/memories/archive": "archivar memoria",
+    "/api/groups/apply-flow": "aplicar flujo al grupo",
+    "/api/catalog/install-into": "instalar", "/api/flows/apply": "aplicar flujo",
+    "/api/flows/fetch": "traer flujo del Mercado",
+    "/api/tool/projects": "actualizar proyectos", "/api/tool/uninstall": "desinstalar",
+    "/api/tool/update": "actualizar herramienta", "/api/tool/use": "usar versi\u00f3n",
+    "/api/tool/previous": "volver a la versi\u00f3n anterior", "/api/tool/repair": "reparar",
+    "/api/account/logout": "cerrar sesi\u00f3n", "/api/library/sync": "sincronizar biblioteca",
+    "/api/creator/pull": "bajar borrador del Creador", "/api/creator/push": "subir borrador al Creador",
+    "/api/catalog/publish": "publicar sistema", "/api/agent/decide": "decidir propuesta del agente",
+    "/api/connections/connect": "conectar agente",
+    "/api/github/save": "configurar respaldo en GitHub", "/api/github/remove": "quitar respaldo en GitHub",
+    "/api/github/backup": "respaldar en GitHub", "/api/repo/git": "subir o no uxyngraphar a git",
+    "/api/connections/disconnect": "desconectar agente", "/api/reports/send": "reportar al autor",
+    "/api/my-systems/delete": "eliminar sistema (a la papelera)",
+    "/api/my-systems/restore": "restaurar de la papelera",
+    "/api/my-systems/empty-trash": "vaciar papelera", "/api/my-systems/duplicate": "duplicar sistema",
+    "/api/my-systems/rename": "cambiar el nombre de un sistema",
+    "/api/projects/remove": "quitar proyecto del panel",
+    "/api/my-systems/archive": "archivar en el Taller",
+    "/api/catalog/file/delete": "borrar archivo de un sistema",
+    "/api/catalog/file/rename": "renombrar archivo de un sistema",
+    "/api/catalog/import": "importar sistema (zip, archivos o carpeta)",
 }
 for _en_path, _es_path in _api_aliases.EN_TO_ES.items():
     if _es_path in AUDITED_ROUTES:
@@ -90,7 +96,7 @@ def _no_session(exc: BaseException) -> bool:
 
 def error_code(exc: BaseException) -> tuple[str, str]:
     """Return (code, action) tuple for a user or conflict error."""
-    import protecciones
+    import protections
 
     if isinstance(exc, protecciones.AjustesClaudeInvalidos):
         return "ajustes_claude_invalidos", "corregir_ajustes"
@@ -145,7 +151,7 @@ def _require_field(data: dict, name: str, expected_type: type | tuple[type, ...]
 
 
 def _detach_project(root: Path, with_work: bool) -> dict:
-    import desinstalacion
+    import uninstall
 
     return desinstalacion.retirar_de_proyecto(str(root), with_work)
 
@@ -226,7 +232,7 @@ def _repo_status(data: dict) -> dict:
         "ruta": str(root), "nombre": root.name, "sistemas": repo.estado(root),
         "flujo": None, "registrado": projects_mod.registrado(str(root)),
     }
-    import vocabulario
+    import vocabulary
 
     out["vocabulario_pendiente"] = vocabulario.pendientes(root)
     out["memorias_propuestas"] = __import__("memorias_repo").propuestas(root)

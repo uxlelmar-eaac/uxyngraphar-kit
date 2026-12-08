@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.device.application.saved_flows (API estable)."""
+"""Spanish 1.x alias facade → `saved_flows`."""
 import path_motor
-from modules.device.application import saved_flows as _mod
+import saved_flows as _mod
+
 path_motor.enlazar(__name__, _mod)

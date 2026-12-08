@@ -9,11 +9,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-import casa as home_mod
-import flujos_guardados as saved_flows
+import kit_home as home_mod
+import saved_flows
 import fuentes as sources_mod
-import generar as generate
-import proyectos as projects_mod
+import generate
+import projects as projects_mod
 import repo
 
 FILE_NAME = "grupos.json"

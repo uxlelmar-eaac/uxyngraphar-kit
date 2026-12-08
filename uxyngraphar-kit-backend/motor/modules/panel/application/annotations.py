@@ -12,7 +12,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-import catalogo as catalog
+import catalog
 
 FILE_NAME = ".anotaciones.json"
 TYPES = ("nota", "resaltado")

@@ -17,8 +17,8 @@ import urllib.request
 from pathlib import Path
 
 import artefacto as artifact
-import casa as home_mod
-import especificacion as spec
+import kit_home as home_mod
+import specification as spec
 
 base = spec.base
 DEFAULT_SERVER = "https://api.uxyngraphar.com/v1"

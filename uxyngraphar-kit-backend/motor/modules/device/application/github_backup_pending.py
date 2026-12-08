@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-import casa as home_mod
+import kit_home as home_mod
 
 LOCK_FILE = "github.lock"
 

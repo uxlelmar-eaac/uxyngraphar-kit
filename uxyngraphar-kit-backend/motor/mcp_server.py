@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `mcp_servidor`."""
-import path_motor as _pm
-import mcp_servidor as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `mcp_server`."""
+import path_motor  # noqa: F401
+from modules.device.application import mcp_server as _mod
+path_motor.enlazar(__name__, _mod)

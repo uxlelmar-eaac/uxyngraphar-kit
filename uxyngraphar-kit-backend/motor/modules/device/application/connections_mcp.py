@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-import herramienta as tool_mod
+import tool as tool_mod
 
 from .connections import AGENTES, NOMBRE, TOML_FIN, TOML_INI, ConfiguracionInvalida, _inicio  # noqa: E402
 

@@ -166,7 +166,7 @@ def respaldar(raiz_app: Path, motivo: str, sistemas: list[str] | None = None) ->
     return create_backup(raiz_app, motivo, systems=sistemas)
 
 
-from .transaccion_restaurar import (  # noqa: E402, F401
+from .transaction_restore import (  # noqa: E402, F401
     _abandonado, _cerrar, _de_este_hilo, _hilo, _orden, _podar, backup_root, candado,
     carpeta_respaldos, deshacer, guardados, interrumpida, listar, ocupado, respaldos,
     restaurar, transaccion, ultimo,

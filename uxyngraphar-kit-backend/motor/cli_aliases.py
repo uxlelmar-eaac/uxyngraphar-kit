@@ -204,6 +204,19 @@ CHOICE_EN_TO_ES: dict[str, dict[str, str]] = {
     "--frecuencia": {"change": "cambio", "daily": "diaria", "weekly": "semanal", "manual": "manual"},
 }
 
+
+FLAG_ES_TO_EN: dict[str, str] = {v: k for k, v in FLAG_EN_TO_ES.items()}
+
+# EN command -> map any EN or ES sub-action token to canonical EN
+SUBACTION_EN_BY_CMD: dict[str, dict[str, str]] = {}
+for _es_cmd, _pairs in SUBACTION_EN_TO_ES.items():
+    _en_cmd = ALL_ES_TO_EN.get(_es_cmd, _es_cmd)
+    _to_en: dict[str, str] = {}
+    for _en_sub, _es_sub in _pairs.items():
+        _to_en[_en_sub] = _en_sub
+        _to_en[_es_sub] = _en_sub
+    SUBACTION_EN_BY_CMD[_en_cmd] = _to_en
+
 CANONICAL_COMMANDS: tuple[str, ...] = tuple(sorted(
     k for k in ALL_EN_TO_ES if not k.startswith("_")
 ))
@@ -234,37 +247,71 @@ def extract_lang_flag(argv: list[str]) -> tuple[str | None, list[str]]:
 
 
 def normalize_argv(argv: list[str]) -> list[str]:
-    """Translate canonical English CLI verbs, flags, sub-actions and choice values to internal parser tokens."""
+    """Translate Spanish 1.x CLI verbs/flags/sub-actions/choices to canonical English parser tokens."""
     if not argv:
         return []
     args = list(argv)
-    cmd_es = ALL_EN_TO_ES.get(args[0], args[0])
-    args[0] = cmd_es
-    sub_map = SUBACTION_EN_TO_ES.get(cmd_es, {})
-    sub_pos = 2 if cmd_es in ("pieza", "extension", "version") else 1
+    # Command: ES→EN (EN stays EN)
+    cmd = ALL_ES_TO_EN.get(args[0], args[0])
+    if cmd not in ALL_EN_TO_ES and args[0] in ALL_EN_TO_ES:
+        cmd = args[0]
+    args[0] = cmd
+    # Sub-action: ES or EN → canonical EN
+    sub_map = SUBACTION_EN_BY_CMD.get(cmd, {})
+    sub_pos = 2 if cmd in ("piece", "extension", "version") else 1
     if len(args) > sub_pos and not args[sub_pos].startswith("-"):
-        args[sub_pos] = sub_map.get(args[sub_pos], args[sub_pos])
+        tok = args[sub_pos]
+        args[sub_pos] = sub_map.get(tok, tok)
     out = [args[0]]
     i = 1
     while i < len(args):
         tok = args[i]
-        if tok == "--all" and cmd_es == "proyectos":
-            out.append("--todo")
+        if tok == "--todo" and cmd == "projects":
+            out.append("--all")
             i += 1
             continue
         if tok.startswith("--") and "=" in tok:
             flag, val = tok.split("=", 1)
-            mapped_flag = FLAG_EN_TO_ES.get(flag, flag)
-            mapped_val = CHOICE_EN_TO_ES.get(mapped_flag, {}).get(val, val)
+            mapped_flag = FLAG_ES_TO_EN.get(flag, flag)
+            if mapped_flag not in FLAG_EN_TO_ES and flag in FLAG_EN_TO_ES:
+                mapped_flag = flag
+            # choice value ES→EN under EN flag
+            choice = CHOICE_EN_TO_ES.get(FLAG_EN_TO_ES.get(mapped_flag, mapped_flag), {})
+            # build reverse for the ES flag key historically used
+            choice_rev = {}
+            for en_flag, mapping in CHOICE_EN_TO_ES.items():
+                # CHOICE keyed by ES flag names historically (--modo)
+                en_flag_canon = FLAG_ES_TO_EN.get(en_flag, en_flag)
+                for en_v, es_v in mapping.items():
+                    choice_rev[(en_flag_canon, es_v)] = en_v
+                    choice_rev[(en_flag_canon, en_v)] = en_v
+            mapped_val = choice_rev.get((mapped_flag, val), val)
+            # also try via ES flag in CHOICE_EN_TO_ES
+            es_flag = FLAG_EN_TO_ES.get(mapped_flag, mapped_flag)
+            if es_flag in CHOICE_EN_TO_ES:
+                inv = {v: k for k, v in CHOICE_EN_TO_ES[es_flag].items()}
+                mapped_val = inv.get(val, CHOICE_EN_TO_ES[es_flag].get(val, mapped_val) if val in CHOICE_EN_TO_ES[es_flag] else inv.get(val, val))
+                if val in CHOICE_EN_TO_ES[es_flag]:
+                    mapped_val = val  # already EN
+                elif val in inv:
+                    mapped_val = inv[val]
             out.append(f"{mapped_flag}={mapped_val}")
             i += 1
             continue
-        mapped_flag = FLAG_EN_TO_ES.get(tok, tok)
+        mapped_flag = FLAG_ES_TO_EN.get(tok, tok)
+        if mapped_flag not in FLAG_EN_TO_ES and tok in FLAG_EN_TO_ES:
+            mapped_flag = tok
         out.append(mapped_flag)
-        if mapped_flag in CHOICE_EN_TO_ES and i + 1 < len(args):
+        es_flag = FLAG_EN_TO_ES.get(mapped_flag, mapped_flag)
+        if es_flag in CHOICE_EN_TO_ES and i + 1 < len(args):
             nxt = args[i + 1]
-            out.append(CHOICE_EN_TO_ES[mapped_flag].get(nxt, nxt))
+            inv = {v: k for k, v in CHOICE_EN_TO_ES[es_flag].items()}
+            if nxt in CHOICE_EN_TO_ES[es_flag]:
+                out.append(nxt)  # already EN
+            else:
+                out.append(inv.get(nxt, nxt))
             i += 2
             continue
         i += 1
     return out
+

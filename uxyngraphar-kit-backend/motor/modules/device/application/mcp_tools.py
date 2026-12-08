@@ -24,45 +24,45 @@ from .mcp_tools_process import (
 )
 
 _HANDLERS = {
-    "buscar_sistemas": _buscar_sistemas,
-    "sistemas_del_proyecto": _sistemas_del_proyecto,
-    "verificar_integridad": _verificar_integridad,
-    "leer_sistema": _leer_sistema,
-    "flujo": _flujo,
-    "permisos_del_sistema": _permisos_del_sistema,
-    "estado_proyecto": _estado_proyecto,
-    "alertas": _alertas,
-    "leer_indice": _leer_indice,
-    "listar_piezas_sistema": _listar_piezas_sistema,
-    "leer_pieza": _leer_pieza,
-    "memorias_vigentes": _memorias_vigentes,
-    "diagnostico": _diagnostico,
-    "guia_mcp": _guia_mcp,
-    "enrutar_acto": _route_act,
-    "clasificar_pedido": _classify_request,
-    "mapa_vinculos": _link_map,
-    "listar_planes": _list_plans,
-    "estado_plan": _plan_status,
-    "siguiente_paso_plan": _next_plan_step,
-    "aprobar_plan": _approve_plan,
-    "avanzar_plan": _advance_plan,
-    "listar_instrucciones": _list_instructions,
-    "estado_instruccion": _instruction_status,
-    "aprobar_instruccion": _approve_instruction,
-    "listar_preguntas": _list_questions,
-    "resolver_pregunta": _resolve_question,
-    "listar_pendientes": _list_pending,
-    "verificar_cierre": _verify_close,
-    "estado_sesion": _session_state,
-    "listar_herramientas_autorizadas": _list_authorized_tools,
-    "listar_areas": _list_areas,
-    "instalar_sistema": _install_system,
-    "actualizar_sistema": _update_system,
-    "quitar_sistema": _remove_system,
-    "reparar_proyecto": _repair_project,
-    "cambiar_flujo": _change_flow,
-    "regenerar_indice": _regenerate_index,
-    "marcar_alertas_vistas": _mark_alerts_seen,
+    "search_systems": _buscar_sistemas,
+    "project_systems": _sistemas_del_proyecto,
+    "verify_integrity": _verificar_integridad,
+    "read_system": _leer_sistema,
+    "flow": _flujo,
+    "system_permissions": _permisos_del_sistema,
+    "project_status": _estado_proyecto,
+    "alerts": _alertas,
+    "read_index": _leer_indice,
+    "list_system_pieces": _listar_piezas_sistema,
+    "read_piece": _leer_pieza,
+    "active_memories": _memorias_vigentes,
+    "diagnostics": _diagnostico,
+    "mcp_guide": _guia_mcp,
+    "route_act": _route_act,
+    "classify_request": _classify_request,
+    "link_map": _link_map,
+    "list_plans": _list_plans,
+    "plan_status": _plan_status,
+    "next_plan_step": _next_plan_step,
+    "approve_plan": _approve_plan,
+    "advance_plan": _advance_plan,
+    "list_instructions": _list_instructions,
+    "instruction_status": _instruction_status,
+    "approve_instruction": _approve_instruction,
+    "list_questions": _list_questions,
+    "resolve_question": _resolve_question,
+    "list_pending": _list_pending,
+    "verify_close": _verify_close,
+    "session_state": _session_state,
+    "list_authorized_tools": _list_authorized_tools,
+    "list_areas": _list_areas,
+    "install_system": _install_system,
+    "update_system": _update_system,
+    "remove_system": _remove_system,
+    "repair_project": _repair_project,
+    "change_flow": _change_flow,
+    "regenerate_index": _regenerate_index,
+    "mark_alerts_seen": _mark_alerts_seen,
 }
 
 
@@ -123,14 +123,14 @@ def render_prompt(name: str, arguments: dict | None = None) -> str:
 
     resolved = mcp_aliases.resolve_prompt_name(name)
     arguments = arguments or {}
-    if resolved == "conectar_proyecto":
-        import conexiones
+    if resolved == "connect_project":
+        import connections
 
-        return conexiones.texto_conectar(
+        return connections.texto_conectar(
             str(arguments.get("agent") or arguments.get("agente") or "cursor"),
             str(arguments.get("project") or arguments.get("proyecto") or ""),
         ).get("prompt") or ""
-    if resolved == "revisar_integridad":
+    if resolved == "review_integrity":
         return (
             "Review this project's governance with uxyngraphar MCP:\n"
             "1) Call project_status and diagnostics.\n"

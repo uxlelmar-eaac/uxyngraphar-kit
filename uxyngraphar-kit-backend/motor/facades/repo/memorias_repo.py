@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.repo.application.repo_memories (API estable)."""
+"""Spanish 1.x alias facade → `repo_memories`."""
 import path_motor
-from modules.repo.application import repo_memories as _mod
+import repo_memories as _mod
+
 path_motor.enlazar(__name__, _mod)

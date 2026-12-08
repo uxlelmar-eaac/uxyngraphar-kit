@@ -5,9 +5,9 @@ from __future__ import annotations
 import contextlib
 import io
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 import cli
-from test_proyectos import Entorno
+from test_projects import Entorno
 
 
 class TestArchivarSoloWeb(Entorno):

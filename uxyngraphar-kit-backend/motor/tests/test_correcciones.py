@@ -18,28 +18,28 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-import casa
+import _paths as _rutas  # noqa: F401
+import kit_home
 import cli
-import flujos_guardados as guardados
-import generar
-import herramienta
+import saved_flows as guardados
+import generate
+import tool
 import panel
 import procesos
-import proyectos
+import projects
 import repo
 import rutas_panel
-import transaccion
+import transaction
 from test_panel_api import ConServidor
-from test_proyectos import Entorno
+from test_projects import Entorno
 
 MOTOR = Path(__file__).resolve().parents[1]
 
 
 def tomar_candado_en_otro_proceso(raiz: Path, segundos: float = 30) -> subprocess.Popen:
     """Otro proceso (como el panel o una segunda CLI) que tiene el candado del proyecto mientras duerme."""
-    codigo = ("import sys, time; sys.path[:0] = [sys.argv[1]]; import transaccion\n"
-              "with transaccion.candado(sys.argv[2], 'otro proceso'):\n"
+    codigo = ("import sys, time; sys.path[:0] = [sys.argv[1]]; import transaction\n"
+              "with transaction.candado(sys.argv[2], 'otro proceso'):\n"
               "    print('listo', flush=True); time.sleep(float(sys.argv[3]))\n")
     proc = subprocess.Popen([sys.executable, "-c", codigo, str(MOTOR), str(raiz), str(segundos)],
                             stdout=subprocess.PIPE, text=True, env=dict(os.environ))
@@ -63,7 +63,7 @@ class TestCandado(Entorno):
         repo.instalar(self.app, ["pruebas-demo"])
         proc = tomar_candado_en_otro_proceso(self.app)
         try:
-            with self.assertRaises(transaccion.ProyectoOcupado) as ctx:
+            with self.assertRaises(transaction.ProyectoOcupado) as ctx:
                 repo.instalar(self.app, ["pruebas-otras"])
             self.assertIn("otro cambio en curso", str(ctx.exception))
             self.assertTrue(repo.carpeta_instalada(self.app, "pruebas-demo").is_dir())
@@ -74,12 +74,12 @@ class TestCandado(Entorno):
 
     def test_reparar_no_toca_la_transaccion_viva_de_otro_proceso(self):
         repo.instalar(self.app, ["pruebas-demo"])
-        transaccion.respaldar(self.app, "en curso en otro proceso")   # respaldo «en_curso», como el de una transacción viva
+        transaction.respaldar(self.app, "en curso en otro proceso")   # respaldo «en_curso», como el de una transacción viva
         proc = tomar_candado_en_otro_proceso(self.app)
         try:
-            with self.assertRaises(transaccion.ProyectoOcupado):
+            with self.assertRaises(transaction.ProyectoOcupado):
                 repo.reparar(self.app)
-            self.assertIsNotNone(transaccion.interrumpida(self.app))
+            self.assertIsNotNone(transaction.interrumpida(self.app))
         finally:
             self.terminar(proc)
         self.assertTrue(any("interrumpido" in h for h in repo.reparar(self.app)))
@@ -101,7 +101,7 @@ class TestCandado(Entorno):
         dentro, salir, errores = threading.Event(), threading.Event(), []
 
         def primero():
-            with transaccion.transaccion(self.app, "primero"):
+            with transaction.transaccion(self.app, "primero"):
                 dentro.set()
                 salir.wait(10)
 
@@ -110,17 +110,17 @@ class TestCandado(Entorno):
         dentro.wait(10)
         try:
             repo.instalar(self.app, ["pruebas-otras"])
-        except transaccion.ProyectoOcupado as e:
+        except transaction.ProyectoOcupado as e:
             errores.append(e)
         salir.set()
         hilo.join(10)
         self.assertEqual(len(errores), 1, "un segundo hilo no se cuela como transacción anidada")
 
     def test_candado_abandonado_se_retira(self):
-        ruta = transaccion.carpeta_respaldos(self.app) / transaccion.CANDADO
+        ruta = transaction.carpeta_respaldos(self.app) / transaction.CANDADO
         ruta.parent.mkdir(parents=True)
         ruta.write_text(json.dumps({"pid": 999999999, "motivo": "proceso muerto"}), encoding="utf-8")
-        self.assertIsNone(transaccion.ocupado(self.app))
+        self.assertIsNone(transaction.ocupado(self.app))
         self.assertEqual(repo.instalar(self.app, ["pruebas-demo"]), ["pruebas-demo"])
         self.assertFalse(ruta.exists())
 
@@ -131,20 +131,20 @@ class TestRespaldos(Entorno):
     def test_doce_respaldos_en_el_mismo_segundo(self):
         app = self.repo_git("app")
         repo.instalar(app, ["pruebas-demo"])
-        with mock.patch.object(transaccion.time, "strftime", return_value="29991231-000000"):
+        with mock.patch.object(transaction.time, "strftime", return_value="29991231-000000"):
             hechos = []
             for i in range(12):
-                r = transaccion.respaldar(app, f"r{i}")
-                transaccion._cerrar(r)
+                r = transaction.respaldar(app, f"r{i}")
+                transaction._cerrar(r)
                 hechos.append(r)
-            transaccion._podar(app)
-        self.assertEqual(transaccion.respaldos(app), hechos[-3:])
-        self.assertEqual(transaccion.ultimo(app), hechos[-1])
-        self.assertEqual(json.loads((hechos[-1] / transaccion.MANIFIESTO).read_text(encoding="utf-8"))["motivo"], "r11")
+            transaction._podar(app)
+        self.assertEqual(transaction.respaldos(app), hechos[-3:])
+        self.assertEqual(transaction.ultimo(app), hechos[-1])
+        self.assertEqual(json.loads((hechos[-1] / transaction.MANIFIESTO).read_text(encoding="utf-8"))["motivo"], "r11")
 
     def test_nombres_antiguos_sin_ceros_se_ordenan_como_numeros(self):
         carpetas = [Path("20260101-000000"), Path("20260101-000000~10"), Path("20260101-000000~2"), Path("20260101-000001")]
-        self.assertEqual([c.name for c in sorted(carpetas, key=transaccion._orden)],
+        self.assertEqual([c.name for c in sorted(carpetas, key=transaction._orden)],
                          ["20260101-000000", "20260101-000000~2", "20260101-000000~10", "20260101-000001"])
 
 
@@ -170,7 +170,7 @@ class TestHerramienta(Entorno):
         apps = [self.repo_git(n) for n in ("a", "b", "c")]
         for app in apps:
             repo.instalar(app, ["pruebas-demo"])
-        proyectos.agregar([str(a) for a in apps])
+        projects.agregar([str(a) for a in apps])
         real = repo.actualizar
 
         def actualizar(raiz, *a, **k):
@@ -232,7 +232,7 @@ class TestPidDelPanel(Entorno):
             self.assertFalse(procesos.vivo(pid), pid)
         self.assertTrue(procesos.vivo(os.getpid()))
         for pid in (0, "x", None):
-            casa.escribir_json(panel.ESTADO, {"puerto": 1, "token": "t", "pid": pid})
+            kit_home.escribir_json(panel.ESTADO, {"puerto": 1, "token": "t", "pid": pid})
             self.assertIsNone(panel.panel_abierto())
 
     def test_proceso_lanzado_que_termina(self):
@@ -262,8 +262,8 @@ class TestApi(ConServidor):
             con.close()
 
     def test_carpetas_que_no_son_proyectos(self):   # C-11
-        for ruta in (Path(Path.home().anchor or "/"), Path.home(), casa.carpeta()):
-            casa.carpeta().mkdir(parents=True, exist_ok=True)
+        for ruta in (Path(Path.home().anchor or "/"), Path.home(), kit_home.carpeta()):
+            kit_home.carpeta().mkdir(parents=True, exist_ok=True)
             codigo, _ = self.error("/api/repo/instalar", {"repo": str(ruta), "ids": ["pruebas-demo"]})
             self.assertEqual(codigo, 400, ruta)
             self.assertEqual(self.error("/api/proyectos/agregar", {"rutas": [str(ruta)]})[0], 400, ruta)
@@ -291,12 +291,12 @@ class TestApi(ConServidor):
     def test_get_no_escribe_en_el_proyecto(self):   # C-12
         self.pedir("/api/proyectos/agregar", {"rutas": [str(self.app)]})
         self.pedir("/api/repo/instalar", {"repo": str(self.app), "ids": ["pruebas-demo"]})
-        generar.ruta_flujo(self.app).unlink()
+        generate.ruta_flujo(self.app).unlink()
         estado = self.pedir(f"/api/repo/estado?repo={self.app}")
         self.assertEqual(estado["flujo"]["modo"], "manual")
         self.assertEqual(self.pedir(f"/api/repo/flujo?repo={self.app}")["modo"], "manual")
         self.pedir("/api/flujos/desde-proyecto", {"repo": str(self.app), "nombre": "Solo leer"})
-        self.assertFalse(generar.ruta_flujo(self.app).exists())
+        self.assertFalse(generate.ruta_flujo(self.app).exists())
 
     def test_error_no_previsto_responde_500_con_registro(self):   # C-13
         with mock.patch.dict(rutas_panel.GET, {"/api/catalogo": mock.Mock(side_effect=RuntimeError("fallo raro"))}):
@@ -351,11 +351,11 @@ class TestApi(ConServidor):
 @unittest.skipIf(os.name == "nt", "permisos POSIX; en Windows vale la ACL del perfil")
 class TestPermisosDelToken(Entorno):
     def test_panel_json_solo_para_su_dueno(self):   # C-15
-        casa.carpeta().mkdir(parents=True)
-        os.chmod(casa.carpeta(), 0o755)
-        ruta = casa.escribir_json(panel.ESTADO, {"puerto": 1, "token": "secreto", "pid": 1}, privado=True)
+        kit_home.carpeta().mkdir(parents=True)
+        os.chmod(kit_home.carpeta(), 0o755)
+        ruta = kit_home.escribir_json(panel.ESTADO, {"puerto": 1, "token": "secreto", "pid": 1}, privado=True)
         self.assertEqual(stat.S_IMODE(ruta.stat().st_mode), 0o600)
-        self.assertEqual(stat.S_IMODE(casa.carpeta().stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(kit_home.carpeta().stat().st_mode), 0o700)
 
 
 class TestHallazgosNuevos(Entorno):
@@ -391,11 +391,11 @@ class TestHallazgosNuevos(Entorno):
 
     def test_resumenes_con_un_proyecto_ilegible(self):   # C-39
         a, b = self.repo_git("a"), self.repo_git("b")
-        proyectos.agregar([str(a), str(b)])
-        real = proyectos.resumen
+        projects.agregar([str(a), str(b)])
+        real = projects.resumen
         with mock.patch.object(proyectos, "resumen", side_effect=lambda r, v=None: (_ for _ in ()).throw(OSError("roto"))
                                if Path(r).name == "a" else real(r, v)):
-            filas = {f["nombre"]: f for f in proyectos.resumenes()}
+            filas = {f["nombre"]: f for f in projects.resumenes()}
         self.assertIn("roto", filas["a"]["error"])
         self.assertNotIn("error", filas["b"])
 
@@ -406,11 +406,11 @@ class TestClaudeMd(Entorno):
     def test_repo_vacio(self):
         app = self.repo_git("app")
         repo.instalar(app, ["pruebas-demo"])
-        textos = {n: (app / n).read_text(encoding="utf-8") for n in generar.ARCHIVOS_AGENTE}
-        self.assertIn(generar.INICIO, textos["CLAUDE.md"])
+        textos = {n: (app / n).read_text(encoding="utf-8") for n in generate.ARCHIVOS_AGENTE}
+        self.assertIn(generate.INICIO, textos["CLAUDE.md"])
         self.assertEqual(len(set(textos.values())), 1, "el mismo bloque completo en los tres archivos")
         repo.desinstalar(app)
-        self.assertFalse(any((app / n).exists() for n in generar.ARCHIVOS_AGENTE))
+        self.assertFalse(any((app / n).exists() for n in generate.ARCHIVOS_AGENTE))
 
     def test_claude_md_propio(self):
         app = self.repo_git("app")
@@ -418,7 +418,7 @@ class TestClaudeMd(Entorno):
         repo.instalar(app, ["pruebas-demo"])
         texto = (app / "CLAUDE.md").read_text(encoding="utf-8")
         self.assertTrue(texto.startswith("# Mis normas\n\nUsa tabuladores.\n"))
-        self.assertEqual(texto.count(generar.INICIO), 1)
+        self.assertEqual(texto.count(generate.INICIO), 1)
         repo.desinstalar(app)
         self.assertEqual((app / "CLAUDE.md").read_text(encoding="utf-8"), "# Mis normas\n\nUsa tabuladores.\n")
 
@@ -437,7 +437,7 @@ class TestNormaDelCatalogo(unittest.TestCase):
 
     def setUp(self):
         import tempfile
-        from test_especificacion import crear_sistema
+        from test_specification import crear_sistema
         self._t = tempfile.TemporaryDirectory()
         self.addCleanup(self._t.cleanup)
         self.n = 0
@@ -450,32 +450,32 @@ class TestNormaDelCatalogo(unittest.TestCase):
         self.crear = crear
 
     def test_descripcion_plantilla(self):   # C-28
-        import especificacion as esp
-        from test_especificacion import MANIFIESTO_VALIDO as MANIFIESTO
+        import specification as esp
+        from test_specification import MANIFIESTO_VALIDO as MANIFIESTO
         errores = esp.validar_sistema(self.crear({**MANIFIESTO, "descripcion": "Plantilla"}))
         self.assertTrue(any("texto de la base" in e for e in errores), errores)
 
     def test_rango_del_motor(self):   # C-31
-        import especificacion as esp
+        import specification as esp
         self.assertTrue(esp.motor_compatible(">=1.0,<2", "1.9.3"))
         self.assertFalse(esp.motor_compatible(">=1.0,<2", "2.0.0"))
         self.assertFalse(esp.motor_compatible(">=1.2,<2", "1.1.0"))
         self.assertFalse(esp.motor_compatible(">=2.0", "1.0.0"))
-        from test_especificacion import MANIFIESTO_VALIDO as MANIFIESTO
+        from test_specification import MANIFIESTO_VALIDO as MANIFIESTO
         self.assertTrue(any("sin techo" in e for e in esp.validar_sistema(self.crear({**MANIFIESTO, "motor": ">=1.0"}))))
         with mock.patch.dict(esp.PIEZA_DESDE, {"referencia": (1, 1)}):
             errores = esp.validar_sistema(self.crear())
         self.assertTrue(any("hace falta >=1.1" in e for e in errores), errores)
 
     def test_status_validos_cuentan_para_la_norma(self):   # C-41
-        import nomenclatura
+        import naming
         m = {"id": "pruebas-norma", "titulo": "Pruebas norma", "familia": "proceso", "activacion": ["pruebas-norma", "pruebas norma"],
              "fichas": {"cosa": {"prefijo": "PNO", "plantilla": "plantillas/cosa.md", "status_validos": ["vigente", "authorized"]}}}
-        errores, _ = nomenclatura.problemas_sistema(Path(self._t.name), m)
+        errores, _ = naming.problemas_sistema(Path(self._t.name), m)
         self.assertTrue(any("«authorized» fuera del vocabulario" in e for e in errores), errores)
 
     def test_aviso_scripts_sin_pruebas(self):   # C-30
-        import especificacion as esp
+        import specification as esp
         c = self.crear()
         (c / "scripts").mkdir(exist_ok=True)
         (c / "scripts" / "cosa.py").write_text("print(1)\n", encoding="utf-8")

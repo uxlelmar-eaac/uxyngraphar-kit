@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.repo.application.transaction (API estable)."""
+"""Spanish 1.x alias facade → `transaction`."""
 import path_motor
-from modules.repo.application import transaction as _mod
+import transaction as _mod
+
 path_motor.enlazar(__name__, _mod)

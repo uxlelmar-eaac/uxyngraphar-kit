@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `memorias_repo`."""
-import path_motor as _pm
-import memorias_repo as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `repo_memories`."""
+import path_motor  # noqa: F401
+from modules.repo.application import repo_memories as _mod
+path_motor.enlazar(__name__, _mod)

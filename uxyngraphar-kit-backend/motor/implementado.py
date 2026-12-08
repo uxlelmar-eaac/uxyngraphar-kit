@@ -1,4 +1,4 @@
-"""API estable (import plano con solo motor/ en sys.path)."""
-import path_motor  # noqa: F401
-from modules.catalog.application import implemented as _mod
-path_motor.enlazar(__name__, _mod)
+"""Spanish 1.x flat-API alias → `implemented`."""
+import path_motor as _pm
+import implemented as _target
+_pm.enlazar(__name__, _target)

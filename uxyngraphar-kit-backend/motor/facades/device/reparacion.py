@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.device.application.repair (API estable)."""
+"""Spanish 1.x alias facade → `repair`."""
 import path_motor
-from modules.device.application import repair as _mod
+import repair as _mod
+
 path_motor.enlazar(__name__, _mod)

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import unittest
 
-import _rutas  # noqa: F401
-import flujos_guardados as guardados
-import generar
+import _paths as _rutas  # noqa: F401
+import saved_flows as guardados
+import generate
 import repo
-from test_proyectos import Entorno
+from test_projects import Entorno
 
 SECUENCIA = {"formato": 1, "modo": "secuencia", "leer_por_defecto": [], "trabajar_con": None,
              "secuencia": ["pruebas-otras", "pruebas-demo"], "conflictos": "preguntar"}
@@ -45,7 +45,7 @@ class TestFlujosGuardados(Entorno):
         self.assertEqual(r[str(b)]["instalados"], ["pruebas-otras"])
         self.assertTrue(r[str(self.t / "no-existe")]["error"])
         for c in (a, b):
-            self.assertEqual(generar.leer_flujo(c)["secuencia"], ["pruebas-otras", "pruebas-demo"])
+            self.assertEqual(generate.leer_flujo(c)["secuencia"], ["pruebas-otras", "pruebas-demo"])
 
     def test_desde_proyecto(self):
         app = self.repo_git("app")

@@ -6,14 +6,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
-from _sistemas import completar
-import andamiaje
+import _paths as _rutas  # noqa: F401
+from _systems import completar
+import scaffolding
 import andamiar
-import catalogo
+import catalog
 import repo
 
-base = catalogo.base
+base = catalog.base
 SISTEMA = "pruebas-andamio"
 
 
@@ -25,7 +25,7 @@ class TestScriptPortable(unittest.TestCase):
         self.cat.mkdir()
         self.app = raiz / "app"
         self.app.mkdir()
-        self.sistema = completar(catalogo.crear("pruebas-andamio", "Pruebas andamio", "", self.cat, piezas=["andamiaje", "cambios"]))
+        self.sistema = completar(catalog.crear("pruebas-andamio", "Pruebas andamio", "", self.cat, piezas=["andamiaje", "cambios"]))
         semilla = self.sistema / "andamiaje" / "estructura"
         (semilla / "__nombre__" / "__nombre__.ts.plantilla").write_text(
             "export const {{nombreCamel}}Id = '{{nombre}}';\nexport class {{Nombre}} {}\n", encoding="utf-8")
@@ -34,12 +34,12 @@ class TestScriptPortable(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_semilla_valida(self):
-        self.assertEqual(catalogo.esp.validar_sistema(self.sistema), [])
+        self.assertEqual(catalog.esp.validar_sistema(self.sistema), [])
         self.assertIn("estructura", andamiar.variantes(self.sistema))
 
     def test_codigo_sin_sufijo_plantilla_no_valida(self):   # C-44
         (self.sistema / "andamiaje" / "estructura" / "suelto.ts").write_text("export {};\n", encoding="utf-8")
-        errores = catalogo.esp.validar_sistema(self.sistema)
+        errores = catalog.esp.validar_sistema(self.sistema)
         self.assertTrue(any("suelto.ts" in e and ".plantilla" in e for e in errores), errores)
 
     def test_plan_no_escribe(self):
@@ -73,7 +73,7 @@ class TestScriptPortable(unittest.TestCase):
     def test_destino_fuera_de_la_app(self):
         m = base.leer_manifiesto(self.sistema)
         m["andamiaje"]["estructura"]["destino"] = "../fuera/{nombre}"
-        (self.sistema / base.MANIFIESTO).write_text(catalogo.json.dumps(m), encoding="utf-8")
+        (self.sistema / base.MANIFIESTO).write_text(catalog.json.dumps(m), encoding="utf-8")
         with self.assertRaises(ValueError):
             andamiar.plan(self.sistema, "estructura", "orders", self.app)
 
@@ -86,7 +86,7 @@ class TestComandoDelMotor(unittest.TestCase):
         cat.mkdir()
         self.app = raiz / "app"
         self.app.mkdir()
-        sistema = completar(catalogo.crear(SISTEMA, "Pruebas andamio", "", cat, piezas=["andamiaje", "cambios"]))
+        sistema = completar(catalog.crear(SISTEMA, "Pruebas andamio", "", cat, piezas=["andamiaje", "cambios"]))
         (sistema / "andamiaje" / "estructura" / "__nombre__" / "__nombre__.ts.plantilla").write_text(
             "export class {{Nombre}} {}\n", encoding="utf-8")
         repo.instalar(self.app, [SISTEMA], cat)
@@ -96,21 +96,21 @@ class TestComandoDelMotor(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_variantes_del_sistema_instalado(self):
-        self.assertIn("estructura", andamiaje.variantes(self.app, SISTEMA))
+        self.assertIn("estructura", scaffolding.variantes(self.app, SISTEMA))
 
     def test_simular_y_aplicar_respetan_el_sistema_inmutable(self):
-        simulado = andamiaje.simular(self.app, SISTEMA, "estructura", "orders")
+        simulado = scaffolding.simular(self.app, SISTEMA, "estructura", "orders")
         self.assertTrue(any(r.endswith("orders/orders.ts") and not existe for r, existe in simulado), simulado)
         self.assertFalse(any((self.app / r).exists() for r, _ in simulado))
-        creados, omitidos = andamiaje.aplicar(self.app, SISTEMA, "estructura", "orders")
+        creados, omitidos = scaffolding.aplicar(self.app, SISTEMA, "estructura", "orders")
         self.assertEqual(sorted(creados), sorted(r for r, _ in simulado))
         self.assertEqual(omitidos, [])
         self.assertTrue(repo.estado(self.app)[0]["integro"])
-        self.assertEqual(andamiaje.aplicar(self.app, SISTEMA, "estructura", "orders"), ([], creados))
+        self.assertEqual(scaffolding.aplicar(self.app, SISTEMA, "estructura", "orders"), ([], creados))
 
     def test_sistema_no_instalado(self):
         with self.assertRaises(FileNotFoundError):
-            andamiaje.variantes(self.app, "no-instalado")
+            scaffolding.variantes(self.app, "no-instalado")
 
 
 if __name__ == "__main__":

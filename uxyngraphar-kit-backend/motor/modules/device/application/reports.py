@@ -8,9 +8,9 @@ from __future__ import annotations
 import platform
 from pathlib import Path
 
-import especificacion as spec
-import generar as generate
-import remoto as remote
+import specification as spec
+import generate
+import remote
 
 REPORT_TYPES = {"problema": "PROBLEMA", "mejora": "MEJORA", "duda": "DUDA"}
 TYPE_LABELS = {"PROBLEMA": "Problema", "MEJORA": "Mejora", "DUDA": "Duda"}

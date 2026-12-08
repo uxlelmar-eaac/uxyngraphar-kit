@@ -16,8 +16,8 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-import auditoria as audit
-import casa as home_mod
+import audit as audit
+import kit_home as home_mod
 import procesos as procs
 import rutas_panel as panel_routes
 
@@ -165,7 +165,7 @@ def make_handler(server_ref: dict):
             if method == "GET" and route == "/api/i18n":
                 import i18n
                 return self._json(200, {"ok": i18n.panel_bundle(data.get("lang"))})
-            if method == "POST" and route == "/api/canjear":
+            if method == "POST" and route == "/api/redeem":
                 return self._redeem(data)
             if not self._authorized():
                 _log(403, "sin_sesion")
@@ -180,12 +180,12 @@ def make_handler(server_ref: dict):
                 return i18n.panel_bundle(code)
 
             builtins = {
-                "GET /api/sesion": lambda _d: srv.sesion(),
-                "POST /api/latido": lambda _d: srv.estado_latido(),
-                "POST /api/codigo": lambda _d: {"codigo": srv.nuevo_codigo()},
+                "GET /api/session": lambda _d: srv.sesion(),
+                "POST /api/heartbeat": lambda _d: srv.estado_latido(),
+                "POST /api/code": lambda _d: (lambda c: {"codigo": c, "code": c})(srv.nuevo_codigo()),
                 "POST /api/settings/lang": _set_lang,
-                "POST /api/cerrar": lambda _d: srv.cerrar(),
-                "POST /api/reiniciar": lambda _d: srv.cerrar(reiniciar=True),
+                "POST /api/close": lambda _d: srv.cerrar(),
+                "POST /api/restart": lambda _d: srv.cerrar(reiniciar=True),
             }
             handler = builtins.get(f"{method} {route}") or (panel_routes.GET if method == "GET" else panel_routes.POST).get(route)
             if not handler:

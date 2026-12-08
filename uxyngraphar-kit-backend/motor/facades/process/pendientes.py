@@ -1,5 +1,5 @@
-"""Facade: re-exports modules.process.application.inbox."""
+"""Spanish 1.x alias facade → `inbox`."""
 import path_motor
-from modules.process.application import inbox as _mod
+import inbox as _mod
 
 path_motor.enlazar(__name__, _mod)

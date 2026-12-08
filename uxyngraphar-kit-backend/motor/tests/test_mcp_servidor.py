@@ -10,22 +10,22 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-from _sistemas import completar
-import catalogo
-import herramientas_mcp
-import mcp_servidor
-import nucleo
+import _paths as _rutas  # noqa: F401
+from _systems import completar
+import catalog
+import mcp_tools
+import mcp_server
+import core
 import repo
 
-base = catalogo.base
+base = catalog.base
 
 
 def _rpc(metodo: str, params=None, ident=1) -> dict:
     msg = {"jsonrpc": "2.0", "id": ident, "method": metodo}
     if params is not None:
         msg["params"] = params
-    return mcp_servidor.responder(msg)
+    return mcp_server.responder(msg)
 
 
 def _call(nombre: str, argumentos=None) -> dict:
@@ -43,7 +43,7 @@ class TestMcpServidor(unittest.TestCase):
         self.cat.mkdir()
         self.app = raiz / "app"
         self.app.mkdir()
-        completar(catalogo.crear("mcp-demo", "Mcp demo", "Sistema MCP", self.cat))
+        completar(catalog.crear("mcp-demo", "Mcp demo", "Sistema MCP", self.cat))
         self.env = mock.patch.dict(os.environ, {
             "UXYNGRAPHAR_HOME": str(self.casa),
             "UXYNGRAPHAR_PROYECTO": str(self.app),
@@ -115,10 +115,10 @@ class TestMcpServidor(unittest.TestCase):
         self.assertTrue(r["result"]["isError"])
         cuerpo = json.loads(r["result"]["content"][0]["text"])
         self.assertTrue(cuerpo["requiere_confirmacion"])
-        self.assertEqual(cuerpo["frase"], "REPARAR")
+        self.assertEqual(cuerpo["frase"], "REPAIR")
         ok = _call("reparar_proyecto", {
             "confirmado_por_persona": True,
-            "frase_confirmacion": "REPARAR",
+            "frase_confirmacion": "REPARAR",  # ES alias phrase still accepted
         })
         self.assertFalse(ok["result"]["isError"])
 
@@ -130,11 +130,11 @@ class TestMcpServidor(unittest.TestCase):
     def test_stdio_servir(self):
         entrada = io.StringIO(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n")
         salida = io.StringIO()
-        self.assertEqual(mcp_servidor.servir(entrada, salida), 0)
+        self.assertEqual(mcp_server.servir(entrada, salida), 0)
         self.assertIn('"result"', salida.getvalue())
 
     def test_capas_en_catalogo(self):
-        capas = {t["_capa"] for t in herramientas_mcp.HERRAMIENTAS}
+        capas = {t["_capa"] for t in mcp_tools.HERRAMIENTAS}
         self.assertEqual(capas, {"lectura", "consulta_nucleo", "escritura"})
 
 

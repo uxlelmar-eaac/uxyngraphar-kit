@@ -14,8 +14,8 @@ import time
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
-import ia_local
+import _paths as _rutas  # noqa: F401
+import local_ai
 
 # Stubs en Python (portable). Claude: lee stdin, exige cwd vacío, cuenta «Persona».
 CLAUDE_PY = r"""

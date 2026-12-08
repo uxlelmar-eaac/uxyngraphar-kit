@@ -7,7 +7,7 @@ import re
 import shutil
 import threading
 
-import remoto as remote
+import remote
 
 SUBSCRIPTIONS = {
     "claude": {

@@ -83,7 +83,7 @@ def _to_2() -> None:
 
 
 def _migrate_tree(root: Path, *, restore_readonly: bool = False) -> None:
-    import especificacion as spec  # noqa: PLC0415
+    import specification as spec  # noqa: PLC0415
     import repo  # noqa: PLC0415
 
     if not root.is_dir():
@@ -111,7 +111,7 @@ def _to_3() -> None:
 
 def _to_4() -> None:
     """Format 4: full uxyn seal (`scripts/comun` -> `scripts/uxyn`, repo governance files)."""
-    import especificacion as spec  # noqa: PLC0415
+    import specification as spec  # noqa: PLC0415
 
     _migrate_tree(Path(ar.carpeta_catalogo_autor(str(home_dir()))))
     trash = home_dir() / "papelera"

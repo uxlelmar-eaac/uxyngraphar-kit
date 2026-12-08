@@ -12,25 +12,25 @@ from email.message import Message
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-import casa
-import catalogo
+import _paths as _rutas  # noqa: F401
+import kit_home
+import catalog
 import cli
-import conexiones
-import desinstalacion
-import herramienta
-import nomenclatura
-import proyectos
-import remoto
+import connections
+import uninstall
+import tool
+import naming
+import projects
+import remote
 import repo
-import transaccion
+import transaction
 import uxyngraphar
 from test_instalador import VERSION
 from test_instalador import Entorno as EntornoInstalador
 from test_panel_api import ConServidor
-from test_proyectos import Entorno
+from test_projects import Entorno
 
-ar = casa.ar
+ar = kit_home.ar
 WEB = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend"
 
 
@@ -58,7 +58,7 @@ class SinCatalogoElegido(Entorno):
         parche.start()
         self.addCleanup(parche.stop)
         os.environ.pop("UXYNGRAPHAR_CATALOGO", None)
-        self.home = casa.carpeta()
+        self.home = kit_home.carpeta()
         self.home.mkdir(parents=True, exist_ok=True)
 
 
@@ -67,12 +67,12 @@ class TestCatalogoDelAutor(SinCatalogoElegido):
     def test_catalogo_fuera_de_versiones_y_configurable(self):
         home = str(self.home)
         self.assertEqual(ar.carpeta_catalogo_autor(home), os.path.join(home, "catalogo"))
-        casa.escribir_json(Path(home) / "casa.json", {"catalogo_local": str(self.t / "desde-casa")})
+        kit_home.escribir_json(Path(home) / "casa.json", {"catalogo_local": str(self.t / "desde-casa")})
         self.assertEqual(ar.carpeta_catalogo_autor(home), str(self.t / "desde-casa"))
         with mock.patch.dict(os.environ, {"UXYNGRAPHAR_CATALOGO": str(self.t / "elegido")}):
             self.assertEqual(ar.carpeta_catalogo_autor(home), str(self.t / "elegido"))
-            self.assertEqual(catalogo.catalogo(), self.t / "elegido")
-            codigo, _, err = salida(cli.main, ["crear", "revision-de-pagos", "--titulo", "Revisión de pagos", "--familia", nomenclatura.NORMA["familias"][0]])
+            self.assertEqual(catalog.catalogo(), self.t / "elegido")
+            codigo, _, err = salida(cli.main, ["crear", "revision-de-pagos", "--titulo", "Revisión de pagos", "--familia", naming.NORMA["familias"][0]])
             self.assertEqual(codigo, 0, err)
             self.assertTrue((self.t / "elegido" / "revision-de-pagos" / "sistema.uxyn.json").is_file(), "crear respeta UXYNGRAPHAR_CATALOGO")
 
@@ -110,25 +110,25 @@ class TestCatalogoDelAutor(SinCatalogoElegido):
 
     def test_desinstalar_avisa_y_pide_confirmar(self):
         sistema_de_autor(self.home / "catalogo", "mio")
-        plan = desinstalacion.planificar("herramienta")
+        plan = uninstall.planificar("herramienta")
         self.assertEqual([Path(r).name for r in plan["catalogo"]], ["mio"])
-        self.assertIn("mio", desinstalacion.texto_informe({**plan, "simulado": True}))
-        with self.assertRaises(desinstalacion.CatalogoSinConfirmar):
-            desinstalacion.ejecutar("herramienta")
+        self.assertIn("mio", uninstall.texto_informe({**plan, "simulado": True}))
+        with self.assertRaises(uninstall.CatalogoSinConfirmar):
+            uninstall.ejecutar("herramienta")
         codigo, _, err = salida(uxyngraphar.main, ["desinstalar", "--alcance", "herramienta", "--si"])
         self.assertEqual(codigo, 2)
         self.assertIn("--con-catalogo", err)
         self.assertTrue((self.home / "catalogo" / "mio" / "sistema.uxyn.json").is_file(), "no se borró nada")
 
     def test_alcances_del_lanzador_iguales_a_los_de_desinstalacion(self):
-        self.assertEqual(tuple(uxyngraphar.ALCANCES), tuple(desinstalacion.ALCANCES))
+        self.assertEqual(tuple(uxyngraphar.ALCANCES), tuple(uninstall.ALCANCES))
 
 
 class TestCatalogoSobreviveAReparar(EntornoInstalador):
     def test_crear_reparar_y_migrar(self):
         self.servir()
         self.assertEqual(self.por_tuberia(self.instalador()).returncode, 0)
-        familia = nomenclatura.NORMA["familias"][0]
+        familia = naming.NORMA["familias"][0]
         r = self.uxyngraphar("crear", "revision-de-pagos", "--titulo", "Revisión de pagos", "--familia", familia)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue((self.uxy / "catalogo" / "revision-de-pagos" / "sistema.uxyn.json").is_file())
@@ -191,44 +191,44 @@ class ConAgentes(Entorno):
 # 4. BAJA-MEDIA: detección de agentes.
 class TestDeteccion(ConAgentes):
     def test_codex_no_se_detecta_por_nuestra_carpeta_ni_deja_restos(self):
-        import ia_local
+        import local_ai
         with mock.patch.object(ia_local, "ejecutable", return_value=None):
-            conexiones.conectar("codex", [str(self.app)])
-            self.assertFalse(conexiones.detectar("codex"), "~/.codex solo con nuestro bloque no es Codex instalado")
-            conexiones.desconectar("codex", [str(self.app)])
+            connections.conectar("codex", [str(self.app)])
+            self.assertFalse(connections.detectar("codex"), "~/.codex solo con nuestro bloque no es Codex instalado")
+            connections.desconectar("codex", [str(self.app)])
             self.assertFalse((self.inicio / ".codex" / "config.toml").exists(), "sin config.toml de 1 byte")
             self.assertFalse((self.inicio / ".codex").exists())
 
     def test_claude_de_claude_desktop(self):
-        import ia_local
+        import local_ai
         with mock.patch.object(ia_local, "ejecutable", side_effect=lambda p: "/apps/Claude/claude" if p == "claude" else None):
-            self.assertTrue(conexiones.detectar("claude"))
-            self.assertFalse(conexiones.detectar("gemini"))
+            self.assertTrue(connections.detectar("claude"))
+            self.assertFalse(connections.detectar("gemini"))
 
 
 # 5. BAJA-MEDIA: desinstalar un proyecto dejaba sus conexiones y decía «no queda nada».
 class TestDesinstalarConexiones(ConAgentes):
     def test_quita_mcp_instrucciones_y_bloque_codex(self):
-        proyectos.agregar([str(self.app)])
+        projects.agregar([str(self.app)])
         for agente in ("cursor", "gemini", "codex"):
-            conexiones.conectar(agente, [str(self.app)])
-        self.assertTrue(conexiones.restos(self.app))
-        informe = desinstalacion.ejecutar("proyectos", [str(self.app)])
-        self.assertEqual(conexiones.restos(self.app), [])
-        self.assertFalse(conexiones.codex_huerfano())
+            connections.conectar(agente, [str(self.app)])
+        self.assertTrue(connections.restos(self.app))
+        informe = uninstall.ejecutar("proyectos", [str(self.app)])
+        self.assertEqual(connections.restos(self.app), [])
+        self.assertFalse(connections.codex_huerfano())
         toml = self.inicio / ".codex" / "config.toml"
-        self.assertFalse(toml.is_file() and conexiones.TOML_INI in toml.read_text(encoding="utf-8"))
+        self.assertFalse(toml.is_file() and connections.TOML_INI in toml.read_text(encoding="utf-8"))
         cursor = self.app / ".cursor" / "mcp.json"
-        self.assertFalse(cursor.is_file() and conexiones.NOMBRE in cursor.read_text(encoding="utf-8"))
+        self.assertFalse(cursor.is_file() and connections.NOMBRE in cursor.read_text(encoding="utf-8"))
         self.assertEqual(informe["pendiente"], [])
-        self.assertIn("no queda nada", desinstalacion.texto_informe(informe))
+        self.assertIn("no queda nada", uninstall.texto_informe(informe))
 
     def test_comprobacion_final_veraz(self):
-        conexiones.conectar("cursor", [str(self.app)])
+        connections.conectar("cursor", [str(self.app)])
         with mock.patch.object(conexiones, "retirar_proyecto", return_value=([], [])):
-            informe = desinstalacion.ejecutar("proyectos", [str(self.app)])
+            informe = uninstall.ejecutar("proyectos", [str(self.app)])
         self.assertTrue(informe["pendiente"], "si queda la entrada MCP, lo dice")
-        self.assertNotIn("no queda nada", desinstalacion.texto_informe(informe))
+        self.assertNotIn("no queda nada", uninstall.texto_informe(informe))
 
 
 # 6. BAJA: un tipo mal escrito en «accesos» borraba los accesos existentes.
@@ -307,7 +307,7 @@ class TestPanelErrores(ConServidor):
         import rutas_panel
         self.assertEqual(rutas_panel.estado_http(PermissionError("sin sesión")), 401)
         self.assertEqual(rutas_panel.estado_http(PermissionError(13, "Permission denied", "/x")), 403)
-        self.assertEqual(rutas_panel.estado_http(remoto.DePago("de pago")), 402)
+        self.assertEqual(rutas_panel.estado_http(remote.DePago("de pago")), 402)
         self.assertEqual(rutas_panel.estado_http(FileNotFoundError(2, "No such file or directory", "/x")), 404)
         self.assertEqual(rutas_panel.estado_http(ValueError("x")), 400)
         self.assertEqual(rutas_panel.codigo_error(PermissionError("sin sesión")), ("sin_sesion_cuenta", "iniciar_sesion"))
@@ -332,10 +332,10 @@ class TestHTTPErrorCerrado(Entorno):
         return urllib.error.HTTPError("http://x/a", codigo, "error", Message(), io.BytesIO(b'{"message": "no"}'))
 
     def test_pedir_y_pedir_json_cierran(self):
-        for funcion in (lambda: remoto._pedir("/a"), lambda: remoto._pedir_json("/a")):
+        for funcion in (lambda: remote._pedir("/a"), lambda: remote._pedir_json("/a")):
             e = self.error_http(500)
             with mock.patch.object(remoto, "servidor", return_value="http://x"), \
-                    mock.patch.object(remoto.urllib.request, "urlopen", side_effect=e):
+                    mock.patch.object(remote.urllib.request, "urlopen", side_effect=e):
                 with contextlib.suppress(Exception):
                     funcion()
             self.assertTrue(e.fp.closed)
@@ -362,11 +362,11 @@ class TestTextosEnEspanol(Entorno):
 
     def test_errores_del_sistema_en_espanol(self):
         e = FileNotFoundError(2, "No such file or directory", "/x/y")
-        self.assertEqual(casa.mensaje_de_error(e), "no existe: /x/y")
+        self.assertEqual(kit_home.mensaje_de_error(e), "no existe: /x/y")
         try:
             json.loads('{"a" 1}')
         except json.JSONDecodeError as j:
-            texto = casa.mensaje_de_error(j)
+            texto = kit_home.mensaje_de_error(j)
         self.assertIn("no es JSON válido", texto)
         self.assertNotIn("Expecting", texto)
         spec = self.t / "spec.json"
@@ -389,7 +389,7 @@ class TestMenores(Entorno):
         c = self.cat / "pruebas-demo"
         if not (c / "CHANGELOG.md").is_file():
             (c / "CHANGELOG.md").write_text("# Cambios\n", encoding="utf-8")
-        nueva = catalogo.versionar("pruebas-demo", "parche", self.cat, nota="Arreglo de prueba.")
+        nueva = catalog.versionar("pruebas-demo", "parche", self.cat, nota="Arreglo de prueba.")
         texto = (c / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn(f"## {nueva}", texto)
         self.assertIn("Arreglo de prueba.", texto)
@@ -405,10 +405,10 @@ class TestMenores(Entorno):
     def test_deshacer_no_guarda_fallidos_ni_sin_cambios(self):
         app = self.repo_git("app")
         repo.instalar(app, ["pruebas-demo"])
-        antes = len(transaccion.respaldos(app))
+        antes = len(transaction.respaldos(app))
         repo.actualizar(app)   # no cambia nada
-        self.assertEqual(len(transaccion.respaldos(app)), antes)
+        self.assertEqual(len(transaction.respaldos(app)), antes)
         with mock.patch.object(repo, "_colocar", side_effect=OSError("fallo a propósito")):
             with self.assertRaises(OSError):
                 repo.actualizar(app, forzar=True)
-        self.assertEqual(len(transaccion.respaldos(app)), antes)
+        self.assertEqual(len(transaction.respaldos(app)), antes)

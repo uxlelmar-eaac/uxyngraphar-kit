@@ -8,7 +8,7 @@ import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
-import casa as home_mod
+import kit_home as home_mod
 
 from .github_backup import (
     CONFIG_FILE,
@@ -144,8 +144,8 @@ def _collect_dir(folder: Path, prefix: str, skipped: list[str]) -> dict[str, Pat
 
 def _collect_content(target: str) -> tuple[dict[str, Path], list[str]]:
     """Return `({repo_path: local_path}, skipped_by_name)` for `target`."""
-    import catalogo
-    import flujos_guardados
+    import catalog as catalogo
+    import saved_flows as flujos_guardados
 
     skipped: list[str] = []
     if target != GENERAL:

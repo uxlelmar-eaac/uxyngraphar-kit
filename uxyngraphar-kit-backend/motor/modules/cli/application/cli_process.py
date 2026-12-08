@@ -12,12 +12,12 @@ def _json(data) -> None:
 
 
 def cmd_linker(args) -> int:
-    import vinculador as linker
+    import linker as linker
 
     root = Path(args.repo).resolve()
-    action = args.accion_vinculador
-    if action == "clasificar":
-        data = linker.classify_and_route(root, args.texto or "")
+    action = args.linker_action
+    if action == "classify":
+        data = linker.classify_and_route(root, args.text or "")
         if args.json:
             _json(data)
         else:
@@ -31,8 +31,8 @@ def cmd_linker(args) -> int:
                 dest = data["ruta"]["destino"]
                 print(f"destino\t{dest.get('type')}:{dest.get('id') or dest.get('label')}")
         return 0
-    if action == "ruta":
-        data = linker.route(root, args.acto)
+    if action == "route":
+        data = linker.route(root, args.act)
         if args.json:
             _json(data)
         else:
@@ -43,8 +43,8 @@ def cmd_linker(args) -> int:
             if data.get("fallback_usado"):
                 print("fallback\tsi")
         return 0
-    if action == "mapa":
-        if args.escribir:
+    if action == "map":
+        if args.write:
             path = linker.write_map(root)
             data = linker.build_map(root)
             if args.json:
@@ -63,26 +63,26 @@ def cmd_linker(args) -> int:
 
 
 def cmd_plan(args) -> int:
-    import planificador as planner
+    import planner as planner
 
     root = Path(args.repo).resolve()
-    action = args.accion_plan
-    if action == "nuevo":
-        data = planner.create_plan(root, args.titulo, slug=args.slug or None)
+    action = args.plan_action
+    if action == "new":
+        data = planner.create_plan(root, args.title, slug=args.slug or None)
         if args.json:
             _json(data)
         else:
             print(data["id"])
             print(data["ruta"])
         return 0
-    if action == "aprobar":
-        data = planner.approve_plan(root, args.id, human=bool(args.humano))
+    if action == "approve":
+        data = planner.approve_plan(root, args.id, human=bool(args.human))
         if args.json:
             _json(data)
         else:
             print(f"{data['id']}\t{data['estado']}\tpaso={data['paso_actual']}")
         return 0
-    if action == "listar":
+    if action == "list":
         data = planner.list_plans(root)
         if args.json:
             _json(data)
@@ -92,14 +92,14 @@ def cmd_plan(args) -> int:
             if not data:
                 print("(sin planes)")
         return 0
-    if action == "estado":
+    if action == "status":
         data = planner.plan_status(root, args.id)
         if args.json:
             _json(data)
         else:
             print(f"{data['id']}\t{data['estado']}\tpaso={data['paso_actual']}")
         return 0
-    if action == "siguiente":
+    if action == "next":
         data = planner.next_step(root, args.id)
         if args.json:
             _json(data)
@@ -108,21 +108,21 @@ def cmd_plan(args) -> int:
             print(data["paquete"])
             print(f"\n# {data['instruccion']}")
         return 0
-    if action == "avanzar":
+    if action == "advance":
         data = planner.advance(root, args.id)
         if args.json:
             _json(data)
         else:
             print(f"{data['id']}\t{data['estado']}\tpaso={data['paso_actual']}")
         return 0
-    if action == "bloquear":
-        data = planner.block_plan(root, args.id, args.motivo or "")
+    if action == "block":
+        data = planner.block_plan(root, args.id, args.reason or "")
         if args.json:
             _json(data)
         else:
             print(f"{data['id']}\tbloqueada\t{data['bloqueo']}")
         return 0
-    if action == "derivar-lote":
+    if action == "derive-batch":
         data = planner.derive_batch(root, args.id)
         if args.json:
             _json(data)
@@ -130,14 +130,14 @@ def cmd_plan(args) -> int:
             print(f"{data['id']}\tpaso={data['paso_actual']}\tins={data.get('ins_id') or '—'}")
             print(data["paquete"])
         return 0
-    if action == "cerrar":
+    if action == "close":
         data = planner.close_plan(root, args.id)
         if args.json:
             _json(data)
         else:
             print(f"{data['id']}\thecha")
         return 0
-    if action == "indice":
+    if action == "index":
         path = planner.refresh_index(root)
         if args.json:
             _json({"ruta": str(path), "planes": planner.list_plans(root)})
@@ -149,13 +149,13 @@ def cmd_plan(args) -> int:
 
 
 def cmd_instruction(args) -> int:
-    import instrucciones as instructions
+    import instructions as instructions
 
     root = Path(args.repo).resolve()
-    action = args.accion_instruccion
-    if action == "nuevo":
+    action = args.instruction_action
+    if action == "new":
         data = instructions.create_instruction(
-            root, args.titulo, acto=args.acto or "editar", slug=args.slug or None,
+            root, args.title, acto=args.act or "editar", slug=args.slug or None,
             plan_id=getattr(args, "plan_id", "") or "",
         )
         if args.json:
@@ -164,21 +164,21 @@ def cmd_instruction(args) -> int:
             print(data["id"])
             print(data["ruta"])
         return 0
-    if action == "aprobar":
-        data = instructions.approve(root, args.id, human=bool(args.humano))
+    if action == "approve":
+        data = instructions.approve(root, args.id, human=bool(args.human))
         if args.json:
             _json(data)
         else:
             print(f"{data['id']}\t{data['estado']}")
         return 0
-    if action == "cerrar":
+    if action == "close":
         data = instructions.close(root, args.id)
         if args.json:
             _json(data)
         else:
             print(f"{data['id']}\thecha")
         return 0
-    if action == "listar":
+    if action == "list":
         data = instructions.list_instructions(root)
         if args.json:
             _json(data)
@@ -188,14 +188,14 @@ def cmd_instruction(args) -> int:
             if not data:
                 print("(sin instrucciones)")
         return 0
-    if action == "estado":
+    if action == "status":
         data = instructions.status(root, args.id)
         if args.json:
             _json(data)
         else:
             print(f"{data['id']}\t{data['estado']}\tact={data['acto']}")
         return 0
-    if action == "contexto":
+    if action == "context":
         data = instructions.context_pack(root, args.id)
         if args.json:
             _json(data)
@@ -209,13 +209,13 @@ def cmd_instruction(args) -> int:
 
 
 def cmd_question(args) -> int:
-    import preguntas as clarify
+    import clarify as clarify
 
     root = Path(args.repo).resolve()
-    action = args.accion_pregunta
-    if action == "abrir":
+    action = args.question_action
+    if action == "open":
         data = clarify.open_question(
-            root, args.titulo, question=args.pregunta or "", act_hint=args.acto or "",
+            root, args.title, question=getattr(args, "question", "") or "", act_hint=args.act or "",
         )
         if args.json:
             _json(data)
@@ -223,8 +223,8 @@ def cmd_question(args) -> int:
             print(data["id"])
             print(data["ruta"])
         return 0
-    if action == "listar":
-        data = clarify.list_questions(root, only_open=bool(getattr(args, "abiertas", False)))
+    if action == "list":
+        data = clarify.list_questions(root, only_open=bool(getattr(args, "open_only", False)))
         if args.json:
             _json(data)
         else:
@@ -233,15 +233,15 @@ def cmd_question(args) -> int:
             if not data:
                 print("(sin preguntas)")
         return 0
-    if action == "resolver":
-        data = clarify.resolve(root, args.id, human=bool(args.humano), answer=args.respuesta or "")
+    if action == "resolve":
+        data = clarify.resolve(root, args.id, human=bool(args.human), answer=args.answer or "")
         if args.json:
             _json(data)
         else:
             print(f"{data['id']}\tresuelta")
         return 0
-    if action == "descartar":
-        data = clarify.discard(root, args.id, human=bool(args.humano))
+    if action == "discard":
+        data = clarify.discard(root, args.id, human=bool(args.human))
         if args.json:
             _json(data)
         else:
@@ -252,10 +252,10 @@ def cmd_question(args) -> int:
 
 
 def cmd_session_state(args) -> int:
-    import estado_sesion as session_state
+    import session_state as session_state
 
     root = Path(args.repo).resolve()
-    if args.escribir:
+    if args.write:
         path = session_state.refresh(root)
         if args.json:
             _json({"ruta": str(path), **session_state.snapshot(root)})
@@ -271,7 +271,7 @@ def cmd_session_state(args) -> int:
 
 
 def cmd_close_check(args) -> int:
-    import verificar_cierre as close_check
+    import close_check as close_check
 
     root = Path(args.repo).resolve()
     data = close_check.verify(root)
@@ -289,10 +289,10 @@ def cmd_close_check(args) -> int:
 
 
 def cmd_inbox(args) -> int:
-    import pendientes as inbox
+    import inbox as inbox
 
     root = Path(args.repo).resolve()
-    if getattr(args, "escribir", False):
+    if getattr(args, "write", False):
         path = inbox.refresh(root)
         data = inbox.list_pending(root)
         data["ruta"] = str(path)
@@ -312,33 +312,33 @@ def cmd_inbox(args) -> int:
 
 
 def cmd_tool(args) -> int:
-    import herramientas_autorizadas as tools
+    import authorized_tools as tools
 
     root = Path(args.repo).resolve()
-    action = args.accion_herramienta
-    if action == "proponer":
-        data = tools.propose(root, args.titulo, scope=args.alcance or "")
+    action = args.tool_action
+    if action == "propose":
+        data = tools.propose(root, args.title, scope=args.scope or "")
         if args.json:
             _json(data)
         else:
             print(data["id"])
             print(data["ruta"])
         return 0
-    if action == "promover":
-        data = tools.promote(root, args.id, human=bool(args.humano))
+    if action == "promote":
+        data = tools.promote(root, args.id, human=bool(args.human))
         if args.json:
             _json(data)
         else:
             print(f"{data['id']}\tvigente")
         return 0
-    if action == "retirar":
-        data = tools.retire(root, args.id, human=bool(args.humano))
+    if action == "detach":
+        data = tools.retire(root, args.id, human=bool(args.human))
         if args.json:
             _json(data)
         else:
             print(f"{data['id']}\tretirada")
         return 0
-    if action == "listar":
+    if action == "list":
         data = tools.list_tools(root)
         if args.json:
             _json(data)
@@ -358,16 +358,16 @@ def cmd_area(args) -> int:
     import areas
 
     root = Path(args.repo).resolve()
-    action = args.accion_area
-    if action == "nuevo":
-        data = areas.upsert(root, args.titulo, purpose=args.proposito or "", slug=args.slug or None)
+    action = args.area_action
+    if action == "new":
+        data = areas.upsert(root, args.title, purpose=args.purpose or "", slug=args.slug or None)
         if args.json:
             _json(data)
         else:
             print(data["id"])
             print(data["ruta"])
         return 0
-    if action == "listar":
+    if action == "list":
         data = areas.list_areas(root)
         if args.json:
             _json(data)
@@ -377,7 +377,7 @@ def cmd_area(args) -> int:
             if not data:
                 print("(sin áreas)")
         return 0
-    if action == "indice":
+    if action == "index":
         path = areas.refresh_index(root)
         if args.json:
             _json({"ruta": str(path), "areas": areas.list_areas(root)})

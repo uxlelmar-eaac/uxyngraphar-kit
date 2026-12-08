@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 import artefacto as artifact
-import casa as home_mod
+import kit_home as home_mod
 
 from .remote import (  # noqa: E402
     ARCHIVO_SESION,

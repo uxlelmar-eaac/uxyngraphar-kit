@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `generador`."""
-import path_motor as _pm
-import generador as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `generator`."""
+import path_motor  # noqa: F401
+from modules.catalog.application import generator as _mod
+path_motor.enlazar(__name__, _mod)

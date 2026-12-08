@@ -9,12 +9,12 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-import _rutas  # noqa: F401
-from _sistemas import completar
-import catalogo
-import nomenclatura as nom
+import _paths as _rutas  # noqa: F401
+from _systems import completar
+import catalog
+import naming as nom
 
-base = catalogo.base
+base = catalog.base
 
 BUENO = {
     "manifiesto_formato": 1, "id": "pruebas-de-nombres", "version": "1.0.0", "titulo": "Pruebas de nombres",
@@ -141,7 +141,7 @@ class TestNomenclatura(unittest.TestCase):
 
 class TestCatalogoReal(unittest.TestCase):
     def test_catalogo_cumple_la_nomenclatura(self):
-        for m in catalogo.listar():
+        for m in catalog.listar():
             self.assertEqual([e for e in m["errores"] if e.startswith("nomenclatura")], [], m["id"])
             self.assertIn(m["familia"], nom.NORMA["familias"])
 
@@ -158,15 +158,15 @@ class TestCrear(unittest.TestCase):
         for pid, titulo, familia in (("demo", "Demo", "proceso"), ("contratos-de-pago", "Pagos", "proceso"),
                                      ("contratos-de-pago", "Contratos de pago", "varios")):
             with self.assertRaises(ValueError):
-                catalogo.crear(pid, titulo, "", self.cat, familia=familia)
-        catalogo.crear("contratos-de-pago", "Contratos de pago", "", self.cat)
+                catalog.crear(pid, titulo, "", self.cat, familia=familia)
+        catalog.crear("contratos-de-pago", "Contratos de pago", "", self.cat)
         with self.assertRaises(ValueError):
-            catalogo.crear("contratos-de-pago-externo", "Contratos de pago externo", "", self.cat)
+            catalog.crear("contratos-de-pago-externo", "Contratos de pago externo", "", self.cat)
 
     def test_crear_deja_un_sistema_que_cumple(self):
-        completar(catalogo.crear("contratos-de-pago", "Contratos de pago", "", self.cat, familia="arquitectura"))
-        completar(catalogo.crear("contratos-de-cobro", "Contratos de cobro", "", self.cat, familia="arquitectura"))
-        filas = {m["id"]: m for m in catalogo.listar(self.cat)}
+        completar(catalog.crear("contratos-de-pago", "Contratos de pago", "", self.cat, familia="arquitectura"))
+        completar(catalog.crear("contratos-de-cobro", "Contratos de cobro", "", self.cat, familia="arquitectura"))
+        filas = {m["id"]: m for m in catalog.listar(self.cat)}
         for m in filas.values():
             self.assertEqual(m["errores"], [], m["id"])
         pago = json.loads((self.cat / "contratos-de-pago" / base.MANIFIESTO).read_text(encoding="utf-8"))

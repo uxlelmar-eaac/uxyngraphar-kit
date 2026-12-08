@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.12.0
+
+- **Wire interno en inglés (ADR-0020):** cierra ADR-0017 — fachadas, parser CLI, registro MCP y rutas panel usan inglés canónico; el español queda solo como alias 1.x (`cli_aliases` / `mcp_aliases` / `api_aliases`) y en `locales/`. Protocolo de sistemas y layout `.uxyngraphar/` intactos.
+
 ## 1.11.0
 
 - **Núcleo de proceso completo (ADR-0019):** cierra el ciclo nativo NL → clasificar → PRE → PLN/INS/HER → verificar-cierre → ESTADO + PENDIENTES + AREAS, todo bajo `.uxyngraphar/proceso/` y `modules/process/`. CLI (`vinculador clasificar`, `instruccion`, `pregunta`, `estado-sesion`, `verificar-cierre`, `pendientes`, `herramienta`, `area`) y MCP (`classify_request`, `list_instructions`, `approve_instruction`, `list_questions`, `resolve_question`, `list_pending`, `verify_close`, `session_state`, …). `plan derivar-lote` abre `INS-*`. Paso 0 del bloque de agentes describe el ciclo completo. Orquestación de ids de catálogo `instrucciones-aprobadas` / `preguntas-de-clarificacion` / `revision-humana` / `herramientas-autorizadas` pasa al motor (runtime); el catálogo de dominio del proyecto sigue flexible.

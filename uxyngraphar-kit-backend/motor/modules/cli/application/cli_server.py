@@ -5,24 +5,24 @@ import os
 import sys
 from pathlib import Path
 
-import catalogo as catalog  # noqa: E402
-import especificacion as spec  # noqa: E402
+import catalog  # noqa: E402
+import specification as spec  # noqa: E402
 
 from .cli_commands import _json, _responde_si  # noqa: E402
 
-MUTATING_COMMANDS = {"instalar", "actualizar", "quitar", "retirar", "deshacer", "indice"}
+MUTATING_COMMANDS = {"install", "update", "remove", "detach", "undo", "index"}
 
 
 def cmd_server(args) -> int:
     import artefacto
-    import remoto
+    import remote
 
-    if args.cmd == "empaquetar":
+    if args.cmd == "pack":
         for sid in _ids_o_todos(args):
-            archive = artefacto.empaquetar(sid, Path(args.destino))
+            archive = artefacto.empaquetar(sid, Path(args.dest))
             print(f"{archive}  sha256 {artefacto.sha256_de(archive)}")
-    elif args.cmd == "buscar":
-        found = remoto.buscar(" ".join(args.texto), args.familia)
+    elif args.cmd == "search":
+        found = remoto.buscar(" ".join(args.text), args.family)
         if args.json:
             _json(found)
         for item in [] if args.json else found:
@@ -39,11 +39,11 @@ def cmd_server(args) -> int:
             for ver in card.get("versiones", []):
                 print(f"  {ver['version']}  motor {ver.get('motor', '')}" + ("  (retirada)" if ver.get("retirada") else ""))
             print(f"para instalar: uxyngraphar instalar {card['id']}")
-    elif args.cmd == "traer":
+    elif args.cmd == "fetch":
         for ref in args.refs:
             print(remoto.traer(ref))
-    elif args.cmd == "publicar":
-        import publicacion
+    elif args.cmd == "publish":
+        import publishing
 
         ids = [m["id"] for m in catalog.listar() if not m["errores"]] if args.todos else args.ids
         if not ids:
@@ -54,28 +54,28 @@ def cmd_server(args) -> int:
                 print(f"{sid}: {res['id']}-{res['version']}.zip listo ({res['tamano']} bytes, sha256 {res['sha256']}); no se subi\u00f3 (--simular)")
                 continue
             print(f"{sid}: publicado {res.get('editor', '')}/{res.get('id', sid)}@{res.get('version', '')}")
-    elif args.cmd == "sesion":
-        if args.accion == "guardar":
+    elif args.cmd == "session":
+        if args.action == "guardar":
             if not args.token:
                 raise ValueError("uso: uxyngraphar sesion guardar <token>")
             print(f"token guardado en {remoto.guardar_token(args.token)}")
-        elif args.accion == "borrar":
+        elif args.action == "borrar":
             print("token borrado" if remoto.borrar_token() else "no hab\u00eda token guardado")
         else:
             return cmd_session_status(args)
-    elif args.cmd == "iniciar-sesion":
+    elif args.cmd == "login":
         return cmd_login(args)
-    elif args.cmd == "cerrar-sesion":
+    elif args.cmd == "logout":
         res = remoto.cerrar_sesion()
         if res["borrada"]:
             suffix = "" if res["revocada"] else " (sin red: rev\u00f3cala tambi\u00e9n en la web, \u00abEquipos conectados\u00bb)"
             print("sesi\u00f3n cerrada en este equipo" + suffix)
         else:
             print("no hab\u00eda sesi\u00f3n en este equipo")
-    elif args.cmd == "sincronizar":
+    elif args.cmd == "sync":
         return cmd_sync(args)
     elif args.cmd == "cache":
-        if args.accion == "limpiar":
+        if args.action == "limpiar":
             print(f"cach\u00e9 vaciada ({remoto.limpiar_cache()} versiones)")
         else:
             cache_dir = remoto.cache()
@@ -104,20 +104,20 @@ def cmd_sync(args) -> int:
 
 
 def cmd_report(args) -> int:
-    import reportes
+    import reports
 
     proposal = None
     if args.mejora:
-        if args.texto:
+        if args.text:
             print("error: usa --mejora o --texto, no ambos", file=sys.stderr)
             return 2
         _, proposal = reportes.propuesta_instalada(args.ref, args.mejora, Path(args.repo) if args.repo else None)
         args.tipo, text = "mejora", f"[{proposal.id}] " + proposal.cuerpo.strip()
     else:
-        if not args.tipo or args.texto is None:
+        if not args.tipo or args.text is None:
             print("error: indica --tipo y --texto (o --mejora PMS-\u2026)", file=sys.stderr)
             return 2
-        text = sys.stdin.read() if args.texto == "-" else args.texto
+        text = sys.stdin.read() if args.text == "-" else args.text
     payload = reportes.armar(args.ref, args.tipo, text, Path(args.repo) if args.repo else None)
     if args.json and (args.simular or not args.si):
         _json({"vista_previa": payload, "enviado": False})
@@ -128,7 +128,7 @@ def cmd_report(args) -> int:
         print("(--simular: no se envi\u00f3 nada)")
         return 0
     if not args.si:
-        if not sys.stdin.isatty() or args.texto == "-":
+        if not sys.stdin.isatty() or args.text == "-":
             print("error: a\u00f1ade --si para enviarlo sin preguntar", file=sys.stderr)
             return 1
         if not _responde_si("\u00bfEnviar esto al autor? [s/N] ", "a\u00f1ade --si para enviarlo sin preguntar"):
@@ -145,14 +145,14 @@ def cmd_report(args) -> int:
 
 
 def cmd_login(args) -> int:
-    import remoto
+    import remote
     import webbrowser
 
     def notify(data: dict) -> None:
         print(f"Tu c\u00f3digo: {data['codigo_usuario']}")
         print(f"Apru\u00e9balo en: {data['url_completa']}")
         opened = False
-        if not args.no_abrir:
+        if not args.no_open:
             try:
                 opened = webbrowser.open(data["url_completa"])
             except webbrowser.Error:
@@ -180,7 +180,7 @@ def cmd_login(args) -> int:
 
 
 def cmd_session_status(args) -> int:
-    import remoto
+    import remote
 
     data = remoto.sesion()
     out = {"servidor": remoto.servidor(), "tipo": "ninguna", "usuario": None}
@@ -188,7 +188,7 @@ def cmd_session_status(args) -> int:
         out["tipo"] = "variable UXYNGRAPHAR_TOKEN"
     elif data:
         out.update(tipo=data.get("tipo"), usuario=data.get("usuario"), equipo=data.get("equipo"))
-        if data.get("tipo") == "sesion":
+        if data.get("tipo") == "session":
             try:
                 me = remoto.quien_soy()
                 out.update(usuario=me.get("usuario"), email=me.get("email"), equipo=me.get("equipo"), valida=True)
@@ -202,7 +202,7 @@ def cmd_session_status(args) -> int:
     print(f"servidor: {out['servidor'] or '(sin red)'}")
     if out["tipo"] == "ninguna":
         print("sesi\u00f3n: ninguna  (con\u00e9ctate con: uxyngraphar iniciar-sesion)")
-    elif out["tipo"] == "sesion":
+    elif out["tipo"] == "session":
         state = {
             True: "activa",
             False: "caducada o revocada (vuelve a ejecutar \u00abuxyngraphar iniciar-sesion\u00bb)",
@@ -215,9 +215,9 @@ def cmd_session_status(args) -> int:
 
 
 def cmd_my_systems(args) -> int:
-    import mis_sistemas as ms
+    import my_systems as ms
 
-    if args.cmd == "mis-sistemas":
+    if args.cmd == "my-systems":
         if args.json:
             _json(ms.vista())
             return 0
@@ -226,7 +226,7 @@ def cmd_my_systems(args) -> int:
         count = len(ms.papelera())
         if count:
             print(f"\nEn la papelera: {count} (uxyngraphar papelera)")
-    elif args.cmd == "eliminar":
+    elif args.cmd == "delete":
         for sid in args.ids:
             catalog.carpeta(sid)
         installed = {sid: ms.instalado_en(sid) for sid in args.ids}
@@ -245,12 +245,12 @@ def cmd_my_systems(args) -> int:
         for item in ms.eliminar(args.ids):
             print(f"{item['id']}: en la papelera ({item['entrada']}). Para recuperarlo: uxyngraphar restaurar {item['id']}")
         print("Un borrador web o lo publicado en el servidor no se tocan.")
-    elif args.cmd == "papelera" and args.accion == "vaciar":
+    elif args.cmd == "trash" and args.action == "vaciar":
         if not args.si:
             raise ValueError("vaciar la papelera borra para siempre: a\u00f1ade --si para confirmarlo")
         count = ms.vaciar(args.entrada)
         print(f"Borrado para siempre: {count} {'entrada' if count == 1 else 'entradas'} de la papelera.")
-    elif args.cmd == "papelera":
+    elif args.cmd == "trash":
         entries = ms.papelera()
         if args.json:
             _json(entries)
@@ -262,28 +262,28 @@ def cmd_my_systems(args) -> int:
             "Restaurar: uxyngraphar restaurar <entrada|id> \u00b7 vaciar: uxyngraphar papelera vaciar [ENTRADA] --si"
             if entries else f"La papelera est\u00e1 vac\u00eda ({ms.carpeta_papelera()})."
         )
-    elif args.cmd == "restaurar":
+    elif args.cmd == "restore":
         res = ms.restaurar(ms.resolver_entrada(args.entrada))
         folder_note = f" (carpeta \u00ab{res['carpeta']}\u00bb)" if res.get("carpeta") else ""
         print(f"{res['id']}: de vuelta en el cat\u00e1logo{folder_note}")
-    elif args.cmd == "duplicar":
-        res = ms.duplicar(args.id, args.nuevo_id, args.titulo)
+    elif args.cmd == "duplicate":
+        res = ms.duplicar(args.id, args.nuevo_id, args.title)
         print(f"{res['id']}: copia de {args.id} con prefijos {', '.join(res['prefijos'].values()) or '(sin fichas)'}")
         if res["frases_quitadas"]:
             print(f"Frases de activaci\u00f3n que no se copian porque chocar\u00edan con {args.id}: {', '.join(res['frases_quitadas'])}")
-    elif args.cmd == "renombrar":
-        res = ms.renombrar(args.id, args.titulo, args.nuevo_id)
+    elif args.cmd == "rename":
+        res = ms.renombrar(args.id, args.title, args.nuevo_id)
         if not res["anterior"]:
             print(f"{args.id}: t\u00edtulo cambiado a \u00ab{res['titulo']}\u00bb")
         else:
             print(f"{res['id']}: nombre nuevo de {args.id}; el anterior est\u00e1 en la papelera ({res['anterior']['entrada']}).")
             print("Los proyectos que ten\u00edan instalado el anterior lo conservan con su id hasta que instales el nuevo;"
                   " un borrador web o lo publicado siguen con el id anterior.")
-    elif args.cmd in ("archivar", "desarchivar"):
-        ms.archivar(args.ids, args.cmd == "archivar")
+    elif args.cmd in ("archive", "unarchive"):
+        ms.archivar(args.ids, args.cmd == "archive")
         for sid in args.ids:
             is_local = spec.base.tiene_manifiesto(catalog.catalogo() / sid)
-            if args.cmd == "desarchivar":
+            if args.cmd == "unarchive":
                 print(f"{sid}: de vuelta en el Taller")
             elif is_local:
                 print(f"{sid}: archivado: ya no sale en el Taller (sigue en tu cat\u00e1logo y en tus proyectos)")
@@ -294,6 +294,8 @@ def cmd_my_systems(args) -> int:
 
 
 from .cli_device import _ids_o_todos  # noqa: E402
+import remote
+remoto = remote
 
 # 1.x compatibility aliases
 CAMBIAN = MUTATING_COMMANDS

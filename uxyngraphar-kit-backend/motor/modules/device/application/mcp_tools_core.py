@@ -6,8 +6,8 @@ import os
 import re
 from pathlib import Path
 
-import especificacion as spec
-import nucleo as core
+import specification as spec
+import core
 
 base = spec.base
 MAX_TEXT = 60_000
@@ -20,196 +20,196 @@ _ID_OK = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 def _tool(
     name: str,
     description: str,
-    capa: str,
+    layer: str,
     properties: dict | None = None,
     required: list[str] | None = None,
 ) -> dict:
     props = dict(properties or {})
     req = list(required or [])
-    if capa == "escritura":
-        props.setdefault("confirmado_por_persona", {
+    if layer in ("write", "escritura"):
+        props.setdefault("confirmed_by_human", {
             "type": "boolean",
-            "description": "true solo si la persona aprob\u00f3 en este chat la frase_confirmacion",
+            "description": "true only if the human approved confirmation_phrase in this chat",
         })
-        props.setdefault("frase_confirmacion", {
+        props.setdefault("confirmation_phrase", {
             "type": "string",
-            "description": "Debe coincidir con la frase del intento previo (p. ej. INSTALAR id)",
+            "description": "Must match the prior attempt phrase (e.g. INSTALL id)",
         })
     schema: dict = {"type": "object", "properties": props}
     if req:
         schema["required"] = req
     return {
         "name": name,
-        "description": f"[{capa}] {description}",
+        "description": f"[{layer}] {description}",
         "inputSchema": schema,
-        "annotations": {"capa": capa},
-        "_capa": capa,
+        "annotations": {"layer": layer, "capa": {"read":"lectura","write":"escritura","core_query":"consulta_nucleo"}.get(layer, layer)},
+        "_capa": {"read":"lectura","write":"escritura","core_query":"consulta_nucleo"}.get(layer, layer), "_layer": layer,
     }
 
 
 TOOLS: list[dict] = [
-    _tool("buscar_sistemas", "Busca sistemas en el cat\u00e1logo remoto por el problema que resuelven.",
-          "lectura",
-          {"texto": {"type": "string", "description": "Qu\u00e9 problema quieres resolver"},
-           "limite": {"type": "integer", "description": f"M\u00e1ximo de resultados (1\u2013{MAX_SEARCH}, defecto 15)"}},
-          ["texto"]),
-    _tool("sistemas_del_proyecto",
+    _tool("search_systems", "Busca sistemas en el cat\u00e1logo remoto por el problema que resuelven.",
+          "read",
+          {"text": {"type": "string", "description": "Qu\u00e9 problema quieres resolver"},
+           "limit": {"type": "integer", "description": f"M\u00e1ximo de resultados (1\u2013{MAX_SEARCH}, defecto 15)"}},
+          ["text"]),
+    _tool("project_systems",
           "Sistemas instalados en este proyecto: activaci\u00f3n, familia, motor, integridad y recibo.",
-          "lectura"),
-    _tool("verificar_integridad",
+          "read"),
+    _tool("verify_integrity",
           "Comprueba integridad y recibo externo. isError si hay alteraci\u00f3n.",
           "consulta_nucleo",
           {"id": {"type": "string", "description": "Id del sistema; vac\u00edo = todos"}}),
-    _tool("leer_sistema",
+    _tool("read_system",
           "Lee piezas de un sistema instalado solo si est\u00e1 \u00edntegro. Por defecto el n\u00facleo; opcional piezas[].",
-          "lectura",
+          "read",
           {"id": {"type": "string"},
-           "piezas": {"type": "array", "items": {"type": "string"},
+           "pieces": {"type": "array", "items": {"type": "string"},
                       "description": "Rutas relativas (p. ej. readme.uxyn.md, skills/x/SKILL.md)"}},
           ["id"]),
-    _tool("flujo",
+    _tool("flow",
           "Flujo activo (.uxyngraphar/flujo.uxyn.json) y presets del proyecto; aviso si cambi\u00f3 fuera del motor.",
-          "lectura"),
-    _tool("permisos_del_sistema",
+          "read"),
+    _tool("system_permissions",
           "Permisos del manifiesto y permisos.uxyn.md de un sistema \u00edntegro.",
-          "lectura", {"id": {"type": "string"}}, ["id"]),
-    _tool("estado_proyecto",
+          "read", {"id": {"type": "string"}}, ["id"]),
+    _tool("project_status",
           "Motor, integridad, flujo, protecciones y avisos compactos de este proyecto.",
           "consulta_nucleo"),
-    _tool("alertas",
+    _tool("alerts",
           "Alertas locales (integridad, flujo, protecciones). Por defecto solo no vistas.",
           "consulta_nucleo",
-          {"limite": {"type": "integer", "description": "M\u00e1ximo (1\u2013100, defecto 30)"},
-           "solo_no_vistas": {"type": "boolean", "description": "Por defecto true"}}),
-    _tool("leer_indice", "Contenido de .uxyngraphar/indice.uxyn.md.", "lectura"),
-    _tool("listar_piezas_sistema",
+          {"limit": {"type": "integer", "description": "M\u00e1ximo (1\u2013100, defecto 30)"},
+           "unseen_only": {"type": "boolean", "description": "Por defecto true"}}),
+    _tool("read_index", "Contenido de .uxyngraphar/indice.uxyn.md.", "read"),
+    _tool("list_system_pieces",
           "\u00c1rbol de archivos legibles de un sistema \u00edntegro (md/json bajo el sistema).",
-          "lectura", {"id": {"type": "string"}}, ["id"]),
-    _tool("leer_pieza",
+          "read", {"id": {"type": "string"}}, ["id"]),
+    _tool("read_piece",
           "Lee un archivo relativo de un sistema \u00edntegro (sin path escape; solo texto).",
-          "lectura",
-          {"id": {"type": "string"}, "ruta": {"type": "string", "description": "Ruta relativa dentro del sistema"}},
+          "read",
+          {"id": {"type": "string"}, "path": {"type": "string", "description": "Ruta relativa dentro del sistema"}},
           ["id", "ruta"]),
-    _tool("memorias_vigentes",
+    _tool("active_memories",
           "Memorias del proyecto (.uxyngraphar/trabajo/*/memorias/), solo lectura.",
-          "lectura",
+          "read",
           {"id": {"type": "string", "description": "Filtrar por sistema; vac\u00edo = todos"}}),
-    _tool("diagnostico",
+    _tool("diagnostics",
           "Avisos del diagn\u00f3stico del motor para este proyecto (integridad, flujo, protecciones\u2026).",
           "consulta_nucleo"),
-    _tool("guia_mcp",
+    _tool("mcp_guide",
           "Gu\u00eda corta: qu\u00e9 herramienta MCP usar y cu\u00e1ndo; reglas de escritura confirmada.",
-          "lectura"),
-    _tool("enrutar_acto",
+          "read"),
+    _tool("route_act",
           "N\u00facleo motor: enruta un acto can\u00f3nico a planificador/instrucciones/herramientas o sistemas instalados.",
-          "lectura",
-          {"acto": {"type": "string", "description": "Acto can\u00f3nico (planificar, crear, continuar-plan, \u2026)"}},
-          ["acto"]),
-    _tool("clasificar_pedido",
+          "read",
+          {"act": {"type": "string", "description": "Acto can\u00f3nico (planificar, crear, continuar-plan, \u2026)"}},
+          ["act"]),
+    _tool("classify_request",
           "N\u00facleo motor: clasifica un pedido en lenguaje natural y enruta (o pide clarificaci\u00f3n PRE).",
-          "lectura",
-          {"texto": {"type": "string", "description": "Pedido en lenguaje natural"},
-           "forzar": {"type": "boolean", "description": "Si true, ignora PRE abiertas"}},
-          ["texto"]),
-    _tool("mapa_vinculos",
+          "read",
+          {"text": {"type": "string", "description": "Pedido en lenguaje natural"},
+           "force": {"type": "boolean", "description": "Si true, ignora PRE abiertas"}},
+          ["text"]),
+    _tool("link_map",
           "N\u00facleo motor: mapa de v\u00ednculos del proyecto; con escribir=true regenera MAPA-DE-VINCULOS.md.",
-          "lectura",
-          {"escribir": {"type": "boolean", "description": "Si true, escribe .uxyngraphar/proceso/MAPA-DE-VINCULOS.md"}}),
-    _tool("listar_planes",
+          "read",
+          {"write": {"type": "boolean", "description": "Si true, escribe .uxyngraphar/proceso/MAPA-DE-VINCULOS.md"}}),
+    _tool("list_plans",
           "N\u00facleo motor: lista planes PLN-* en .uxyngraphar/proceso/planes/.",
-          "lectura"),
-    _tool("estado_plan",
+          "read"),
+    _tool("plan_status",
           "N\u00facleo motor: estado y paso_actual de un plan PLN-*.",
-          "lectura",
+          "read",
           {"id": {"type": "string", "description": "Id del plan (PLN-\u2026)"}},
           ["id"]),
-    _tool("siguiente_paso_plan",
+    _tool("next_plan_step",
           "N\u00facleo motor: paquete m\u00ednimo de handoff del paso_actual.",
-          "lectura",
+          "read",
           {"id": {"type": "string", "description": "Id del plan (PLN-\u2026)"}},
           ["id"]),
-    _tool("aprobar_plan",
+    _tool("approve_plan",
           "N\u00facleo motor: aprueba un plan PLN-* (requiere confirmaci\u00f3n humana).",
-          "escritura",
+          "write",
           {"id": {"type": "string", "description": "Id del plan (PLN-\u2026)"}},
           ["id"]),
-    _tool("avanzar_plan",
+    _tool("advance_plan",
           "N\u00facleo motor: avanza paso_actual tras verificar el paso activo.",
-          "escritura",
+          "write",
           {"id": {"type": "string", "description": "Id del plan (PLN-\u2026)"}},
           ["id"]),
-    _tool("listar_instrucciones",
+    _tool("list_instructions",
           "N\u00facleo motor: lista instrucciones INS-*.",
-          "lectura"),
-    _tool("estado_instruccion",
+          "read"),
+    _tool("instruction_status",
           "N\u00facleo motor: estado y contexto de una INS-*.",
-          "lectura",
+          "read",
           {"id": {"type": "string", "description": "Id de la instrucci\u00f3n (INS-\u2026)"}},
           ["id"]),
-    _tool("aprobar_instruccion",
+    _tool("approve_instruction",
           "N\u00facleo motor: aprueba una INS-* (requiere confirmaci\u00f3n humana).",
-          "escritura",
+          "write",
           {"id": {"type": "string", "description": "Id de la instrucci\u00f3n (INS-\u2026)"}},
           ["id"]),
-    _tool("listar_preguntas",
+    _tool("list_questions",
           "N\u00facleo motor: lista preguntas PRE-*.",
-          "lectura",
-          {"abiertas": {"type": "boolean", "description": "Si true, solo abiertas"}}),
-    _tool("resolver_pregunta",
+          "read",
+          {"open_only": {"type": "boolean", "description": "Si true, solo abiertas"}}),
+    _tool("resolve_question",
           "N\u00facleo motor: resuelve una PRE-* (requiere confirmaci\u00f3n humana).",
-          "escritura",
+          "write",
           {"id": {"type": "string", "description": "Id PRE-\u2026"},
-           "respuesta": {"type": "string", "description": "Respuesta de la persona"}},
+           "answer": {"type": "string", "description": "Respuesta de la persona"}},
           ["id"]),
-    _tool("listar_pendientes",
+    _tool("list_pending",
           "N\u00facleo motor: bandeja humana agregada (PENDIENTES.md).",
-          "lectura"),
-    _tool("verificar_cierre",
+          "read"),
+    _tool("verify_close",
           "N\u00facleo motor: verifica cierre de turno (R-16) y regenera ESTADO/PENDIENTES.",
-          "lectura"),
-    _tool("estado_sesion",
+          "read"),
+    _tool("session_state",
           "N\u00facleo motor: snapshot de ESTADO.md; con escribir=true lo regenera.",
-          "lectura",
-          {"escribir": {"type": "boolean", "description": "Si true, regenera ESTADO.md"}}),
-    _tool("listar_herramientas_autorizadas",
+          "read",
+          {"write": {"type": "boolean", "description": "Si true, regenera ESTADO.md"}}),
+    _tool("list_authorized_tools",
           "N\u00facleo motor: lista HER vigentes y PRO propuestas.",
-          "lectura"),
-    _tool("listar_areas",
+          "read"),
+    _tool("list_areas",
           "N\u00facleo motor: mapa m\u00ednimo ARE-*.",
-          "lectura"),
-    _tool("instalar_sistema",
+          "read"),
+    _tool("install_system",
           "Instala uno o m\u00e1s sistemas en el proyecto (desde cach\u00e9/cat\u00e1logo). Requiere confirmaci\u00f3n.",
-          "escritura",
+          "write",
           {"ids": {"type": "array", "items": {"type": "string"}, "description": "Ids a instalar"},
            "base": {"type": "string", "description": "Opcional: sistema base (trabajar_con)"}},
           ["ids"]),
-    _tool("actualizar_sistema",
+    _tool("update_system",
           "Actualiza sistemas instalados a la versi\u00f3n del cat\u00e1logo/cach\u00e9. Requiere confirmaci\u00f3n.",
-          "escritura",
+          "write",
           {"ids": {"type": "array", "items": {"type": "string"}, "description": "Ids; vac\u00edo = todos actualizables"},
-           "forzar": {"type": "boolean", "description": "Reinstalar aunque la versi\u00f3n coincida"}}),
-    _tool("quitar_sistema",
+           "force": {"type": "boolean", "description": "Reinstalar aunque la versi\u00f3n coincida"}}),
+    _tool("remove_system",
           "Quita un sistema instalado del proyecto. Destructivo. Requiere confirmaci\u00f3n.",
-          "escritura",
+          "write",
           {"id": {"type": "string"},
-           "con_trabajo": {"type": "boolean", "description": "Tambi\u00e9n borrar .uxyngraphar/trabajo/<id>"}},
+           "with_work": {"type": "boolean", "description": "Tambi\u00e9n borrar .uxyngraphar/trabajo/<id>"}},
           ["id"]),
-    _tool("reparar_proyecto",
+    _tool("repair_project",
           "Repara sistemas del proyecto desde origen verificado (nunca reescribe hashes a mano).",
-          "escritura"),
-    _tool("cambiar_flujo",
+          "write"),
+    _tool("change_flow",
           "Cambia campos seguros del flujo activo (modo, leer_por_defecto, secuencia, trabajar_con).",
-          "escritura",
-          {"modo": {"type": "string"},
-           "leer_por_defecto": {"type": "array", "items": {"type": "string"}},
-           "secuencia": {"type": "array", "items": {"type": "string"}},
-           "trabajar_con": {"type": "string", "description": "Id o '-' para quitar"}}),
-    _tool("regenerar_indice",
+          "write",
+          {"mode": {"type": "string"},
+           "read_by_default": {"type": "array", "items": {"type": "string"}},
+           "sequence": {"type": "array", "items": {"type": "string"}},
+           "work_with": {"type": "string", "description": "Id o '-' para quitar"}}),
+    _tool("regenerate_index",
           "Regenera indice.uxyn.md, bloque de agentes y protecciones del proyecto.",
-          "escritura"),
-    _tool("marcar_alertas_vistas",
+          "write"),
+    _tool("mark_alerts_seen",
           "Marca las alertas locales como vistas (no repara la causa).",
-          "escritura"),
+          "write"),
 ]
 
 _BY_NAME = {t["name"]: t for t in TOOLS}
@@ -223,9 +223,24 @@ def tools_for_list() -> list[dict]:
     out = [mcp_aliases.tool_schema_to_en(t) for t in TOOLS]
     if env_aliases.env_bool("UXYNGRAPHAR_MCP_LEGACY_TOOLS"):
         for tool in TOOLS:
-            item = {k: v for k, v in tool.items() if not k.startswith("_")}
-            if item["name"] not in {x["name"] for x in out}:
-                out.append(item)
+            es_name = mcp_aliases.TOOL_EN_TO_ES.get(tool["name"])
+            if not es_name or es_name == tool["name"]:
+                continue
+            item = mcp_aliases.tool_schema_to_en(tool)
+            item = dict(item)
+            item["name"] = es_name
+            # expose ES arg keys in legacy listing
+            schema = dict(item.get("inputSchema") or {})
+            props = {
+                mcp_aliases.ARG_EN_TO_ES.get(k, k): v
+                for k, v in (schema.get("properties") or {}).items()
+            }
+            req = [mcp_aliases.ARG_EN_TO_ES.get(r, r) for r in (schema.get("required") or [])]
+            schema["properties"] = props
+            if req:
+                schema["required"] = req
+            item["inputSchema"] = schema
+            out.append(item)
     return out
 
 
@@ -271,15 +286,15 @@ def _system_folder(root: Path, system_id: str) -> Path:
 def _require_human_ok(args: dict, expected_phrase: str) -> None:
     if os.environ.get(base.VARIABLE_HUMANO, "").strip() in ("1", "true", "s\u00ed", "si", "yes"):
         return
-    if args.get("confirmado_por_persona") is True and str(args.get("frase_confirmacion") or "").strip() == expected_phrase:
+    if args.get("confirmed_by_human") is True and str(args.get("confirmation_phrase") or "").strip() == expected_phrase:
         return
     raise ValueError(_to_json({
         "requiere_confirmacion": True,
         "frase": expected_phrase,
         "efecto": "La persona debe aprobar esta frase en el chat; luego rellama con "
-                  "confirmado_por_persona=true y frase_confirmacion igual a \u00abfrase\u00bb. "
+                  "confirmed_by_human=true y confirmation_phrase igual a \u00abfrase\u00bb. "
                   "Tambi\u00e9n vale UXYNGRAPHAR_HUMANO=1 en el proceso del MCP.",
-        "como": {"confirmado_por_persona": True, "frase_confirmacion": expected_phrase},
+        "como": {"confirmed_by_human": True, "confirmation_phrase": expected_phrase},
     }))
 
 

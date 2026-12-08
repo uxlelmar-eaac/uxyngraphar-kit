@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.repo.application.git_ignore (API estable)."""
+"""Spanish 1.x alias facade → `git_ignore`."""
 import path_motor
-from modules.repo.application import git_ignore as _mod
+import git_ignore as _mod
+
 path_motor.enlazar(__name__, _mod)

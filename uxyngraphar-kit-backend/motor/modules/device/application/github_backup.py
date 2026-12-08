@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
-import casa as home_mod
+import kit_home as home_mod
 
 CONFIG_FILE = "github.json"
 STATE_FILE = "github-estado.json"
@@ -106,7 +106,7 @@ def _public_config(cfg: dict | None) -> dict | None:
 
 
 def _validate_system(system_id: str) -> str:
-    import catalogo
+    import catalog
 
     catalogo.carpeta(system_id)
     return system_id
@@ -303,3 +303,6 @@ from .github_backup_sync import (  # noqa: E402, F401
     _ahora, _archivos_de, _contenido, _info_repo, _leeme, _manifiesto_previo, _primer_commit, _puede_escribir,
     _segundos, _sha_git, _sin_acceso, _subir, _vacio, huella, probar, respaldar,
 )
+
+import catalog  # noqa: E402
+catalogo = catalog

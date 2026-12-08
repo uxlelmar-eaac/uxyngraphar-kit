@@ -6,7 +6,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-import remoto as remote
+import remote
 
 from .agent import (
     SEGUNDOS_TURNO,

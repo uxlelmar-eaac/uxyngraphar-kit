@@ -14,10 +14,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-import catalogo
+import _paths as _rutas  # noqa: F401
+import catalog
 import cli
-import especificacion as esp
+import specification as esp
 import implementado
 import importar
 from test_nucleo_1_6_0 import sistema_implementado
@@ -41,7 +41,7 @@ class Base(unittest.TestCase):
         return base.leer_manifiesto(self.c)
 
     def escribir(self, m: dict) -> None:
-        catalogo._escribir_manifiesto(self.c, m)
+        catalog._escribir_manifiesto(self.c, m)
 
 
 class Normalizacion(Base):
@@ -62,13 +62,13 @@ class Normalizacion(Base):
         m["extensiones"] = ["prompts", "config"]
         self.escribir(m)
         antes = _hashes(self.c, ("prompts", "config"))
-        self.assertTrue(catalogo.indice_sistema(self.pid, self.tmp))
+        self.assertTrue(catalog.indice_sistema(self.pid, self.tmp))
         ext = self.manifiesto()["extensiones"]
         self.assertIsInstance(ext, dict)
         self.assertEqual(set(ext), {"prompts", "config"})
         self.assertTrue(all(v == base.EXTENSION_PROVISIONAL for v in ext.values()))
         self.assertEqual(_hashes(self.c, ("prompts", "config")), antes)
-        self.assertFalse(catalogo.indice_sistema(self.pid, self.tmp), "segunda vez: ya está al día")
+        self.assertFalse(catalog.indice_sistema(self.pid, self.tmp), "segunda vez: ya está al día")
 
     def test_lista_bloquea_publicar(self):
         m = self.manifiesto()
@@ -104,7 +104,7 @@ class SinDeclarar(Base):
                             for e in r["errores"]), r["errores"])
 
     def test_indice_la_declara_sola(self):
-        catalogo.indice_sistema(self.pid, self.tmp)
+        catalog.indice_sistema(self.pid, self.tmp)
         self.assertEqual(self.manifiesto()["extensiones"]["guias"], base.EXTENSION_PROVISIONAL)
         self.assertTrue((self.c / "guias" / "a.md").is_file())
         self.assertTrue(implementado.evaluar(self.c)["implementado"])
@@ -141,7 +141,7 @@ class Declarar(Base):
 
     def test_declara_sin_tocar_la_carpeta(self):
         antes = _hashes(self.c, ("guias",))
-        errores = catalogo.declarar_extension(self.pid, "guias/", "Guías de estilo del equipo", self.tmp)
+        errores = catalog.declarar_extension(self.pid, "guias/", "Guías de estilo del equipo", self.tmp)
         self.assertEqual(errores, [])
         self.assertEqual(self.manifiesto()["extensiones"]["guias"], "Guías de estilo del equipo")
         self.assertEqual(_hashes(self.c, ("guias",)), antes)
@@ -150,7 +150,7 @@ class Declarar(Base):
         m = self.manifiesto()
         m["extensiones"] = ["prompts", "config"]
         self.escribir(m)
-        catalogo.declarar_extension(self.pid, "config", "Ajustes propios", self.tmp)
+        catalog.declarar_extension(self.pid, "config", "Ajustes propios", self.tmp)
         ext = self.manifiesto()["extensiones"]
         self.assertEqual(ext["config"], "Ajustes propios")
         self.assertEqual(ext["prompts"], base.EXTENSION_PROVISIONAL)
@@ -158,7 +158,7 @@ class Declarar(Base):
     def test_rechazos(self):
         for nombre, para in (("proceso", "x"), ("no-existe", "x"), ("guias", "  "), ("a/b", "x"), ("../fuera", "x")):
             with self.assertRaises(ValueError, msg=nombre):
-                catalogo.declarar_extension(self.pid, nombre, para, self.tmp)
+                catalog.declarar_extension(self.pid, nombre, para, self.tmp)
 
     def test_cli_json(self):
         out = io.StringIO()
@@ -181,7 +181,7 @@ class Importar(unittest.TestCase):
         shutil.rmtree(origen / "scripts")
         m = base.leer_manifiesto(origen)
         m["extensiones"] = ["prompts", "config"]   # como lo dejó uxyn en el borrador real
-        catalogo._escribir_manifiesto(origen, m)
+        catalog._escribir_manifiesto(origen, m)
         return origen
 
     def test_adaptar_acepta_la_lista(self):

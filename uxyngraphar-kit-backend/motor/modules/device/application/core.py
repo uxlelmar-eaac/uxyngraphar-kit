@@ -8,9 +8,9 @@ import threading
 import time
 from pathlib import Path
 
-import casa as home_mod
-import especificacion as spec
-import generar as generate
+import kit_home as home_mod
+import specification as spec
+import generate
 
 base = spec.base
 RECEIPTS_DIR = "recibos"
@@ -50,9 +50,9 @@ def _integrity_sha(system_dir: Path) -> str | None:
 def _cached_artifact_sha(editor: str, system_id: str, version: str) -> str | None:
     """Read artifact SHA256 from local remote cache marker without network access."""
     try:
-        import remoto
+        import remote
 
-        marker = remoto.cache() / editor / system_id / version / remoto.MARCA_COMPLETO
+        marker = remote.cache() / editor / system_id / version / remote.MARCA_COMPLETO
         if not marker.is_file():
             return None
         data = json.loads(marker.read_text(encoding="utf-8"))
@@ -65,11 +65,11 @@ def _cached_artifact_sha(editor: str, system_id: str, version: str) -> str | Non
 def _index_sha(editor: str, system_id: str, version: str) -> str | None:
     """Compare against cached remote index without raising on offline errors."""
     try:
-        import remoto
+        import remote
 
         try:
-            data = remoto.indice(refrescar=False)
-        except remoto.SinServidor:
+            data = remote.indice(refrescar=False)
+        except remote.SinServidor:
             return None
         for item in data.get("sistemas") or []:
             if item.get("id") != system_id or item.get("editor", "uxyngraphar") != editor:

@@ -7,21 +7,21 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
-from _sistemas import completar
-import catalogo
+import _paths as _rutas  # noqa: F401
+from _systems import completar
+import catalog
 import entrada
-import piezas
+import pieces
 
-base = catalogo.base
-esp = catalogo.esp
+base = catalog.base
+esp = catalog.esp
 
 
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.cat = Path(self.tmp.name)
-        self.c = completar(catalogo.crear("pruebas-piezas", "Pruebas piezas", "", self.cat, piezas=catalogo.PIEZAS_MINIMAS))
+        self.c = completar(catalog.crear("pruebas-piezas", "Pruebas piezas", "", self.cat, piezas=catalog.PIEZAS_MINIMAS))
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -42,50 +42,50 @@ class Base(unittest.TestCase):
 
 class TestAgregarYQuitar(Base):
     def test_el_registro_cubre_todas_las_piezas(self):
-        self.assertEqual(set(piezas.VALIDADORES), set(base.PIEZAS))
-        self.assertEqual({d.name for d in catalogo.SEMILLAS.iterdir() if d.is_dir()}, set(base.PIEZAS))
+        self.assertEqual(set(pieces.VALIDADORES), set(base.PIEZAS))
+        self.assertEqual({d.name for d in catalog.SEMILLAS.iterdir() if d.is_dir()}, set(base.PIEZAS))
 
     def test_cada_semilla_se_agrega_y_se_quita_sin_errores(self):
         for pieza in base.PIEZAS:
             if pieza in base.leer_manifiesto(self.c)["piezas"]:
                 continue
             with self.subTest(pieza=pieza):
-                self.assertEqual(catalogo.agregar_pieza("pruebas-piezas", pieza, self.cat), [])
+                self.assertEqual(catalog.agregar_pieza("pruebas-piezas", pieza, self.cat), [])
                 self.assertTrue((self.c / base.PIEZAS[pieza]).exists())
                 self.assertTrue(entrada.al_dia(self.c))
                 with self.assertRaises(FileExistsError):
-                    catalogo.agregar_pieza("pruebas-piezas", pieza, self.cat)
+                    catalog.agregar_pieza("pruebas-piezas", pieza, self.cat)
         for pieza in ("proceso", "andamiaje", "skills", "componentes"):
             with self.subTest(quitar=pieza):
-                self.assertEqual(catalogo.quitar_pieza("pruebas-piezas", pieza, self.cat), [])
+                self.assertEqual(catalog.quitar_pieza("pruebas-piezas", pieza, self.cat), [])
                 m = base.leer_manifiesto(self.c)
                 self.assertNotIn(pieza, m["piezas"])
                 self.assertNotIn(pieza, m)
                 self.assertFalse((self.c / base.PIEZAS[pieza]).exists())
 
     def test_el_bloque_de_entrada_sigue_las_piezas(self):
-        catalogo.agregar_pieza("pruebas-piezas", "componentes", self.cat)
+        catalog.agregar_pieza("pruebas-piezas", "componentes", self.cat)
         self.assertIn("COMPONENTES.md", (self.c / base.ENTRADA).read_text(encoding="utf-8"))
-        catalogo.quitar_pieza("pruebas-piezas", "componentes", self.cat)
+        catalog.quitar_pieza("pruebas-piezas", "componentes", self.cat)
         self.assertNotIn("COMPONENTES.md", (self.c / base.ENTRADA).read_text(encoding="utf-8"))
         self.assertIn("limites.uxyn.md", (self.c / base.ENTRADA).read_text(encoding="utf-8"), "límites y permisos: paso fijo")
 
     def test_limites_ya_no_es_pieza(self):
-        for accion in (catalogo.agregar_pieza, catalogo.quitar_pieza):
+        for accion in (catalog.agregar_pieza, catalog.quitar_pieza):
             with self.assertRaisesRegex(ValueError, "núcleo"):
                 accion("pruebas-piezas", "limites", self.cat)
 
     def test_no_quita_plantillas_con_fichas(self):
         with self.assertRaises(ValueError):
-            catalogo.quitar_pieza("pruebas-piezas", "plantillas", self.cat)
+            catalog.quitar_pieza("pruebas-piezas", "plantillas", self.cat)
         with self.assertRaises(ValueError):
-            catalogo.quitar_pieza("pruebas-piezas", "componentes", self.cat)
+            catalog.quitar_pieza("pruebas-piezas", "componentes", self.cat)
 
     def test_readme_libre_fuera_del_bloque(self):
         texto = (self.c / base.ENTRADA).read_text(encoding="utf-8") + "\n## Lo propio del sistema\n\nTexto libre.\n"
-        self.assertEqual(catalogo.guardar_archivo("pruebas-piezas", base.ENTRADA, texto, self.cat), [])
+        self.assertEqual(catalog.guardar_archivo("pruebas-piezas", base.ENTRADA, texto, self.cat), [])
         roto = texto.replace(entrada.FIN, "")
-        self.assertTrue(catalogo.guardar_archivo("pruebas-piezas", base.ENTRADA, roto, self.cat))
+        self.assertTrue(catalog.guardar_archivo("pruebas-piezas", base.ENTRADA, roto, self.cat))
 
 
 class TestEstructura(Base):
@@ -95,7 +95,7 @@ class TestEstructura(Base):
         (self.c / "diagramas" / "flujo.md").write_text("# Flujo\n", encoding="utf-8")
         self.assertFalse(any(e.startswith("diagramas:") for e in self.errores()))
         self.assertTrue(any(a.startswith("diagramas: carpeta propia sin declarar") for a in self.avisos()))
-        de_serie = catalogo.base.leer_manifiesto(self.c)["extensiones"]   # prompts/ y config/ (esqueleto de 1.5.26)
+        de_serie = catalog.base.leer_manifiesto(self.c)["extensiones"]   # prompts/ y config/ (esqueleto de 1.5.26)
         self.manifiesto(extensiones={**de_serie, "diagramas/": "diagramas del flujo"})
         self.assertEqual(self.errores(), [])
         self.manifiesto(extensiones={**de_serie, "diagramas/": "diagramas del flujo", "otra/": "no existe"})
@@ -108,7 +108,7 @@ class TestEstructura(Base):
         self.assertTrue(any(e.startswith("CHANGELOG.md: existe pero") for e in self.errores()))
 
     def test_marcadores_del_nucleo_son_error_y_de_las_piezas_aviso(self):
-        catalogo.agregar_pieza("pruebas-piezas", "componentes", self.cat)
+        catalog.agregar_pieza("pruebas-piezas", "componentes", self.cat)
         self.assertEqual(self.errores(), [])
         self.assertTrue(any(a.startswith("COMPONENTES.md: marcadores") for a in self.avisos()))
         descripcion = self.c / base.DESCRIPCION
@@ -124,8 +124,8 @@ class TestEstructura(Base):
         self.assertTrue(any("Fuera de alcance" in e for e in self.errores()))
 
     def test_formato_de_fase_y_de_skill(self):
-        catalogo.agregar_pieza("pruebas-piezas", "skills", self.cat)
-        catalogo.agregar_pieza("pruebas-piezas", "proceso", self.cat)
+        catalog.agregar_pieza("pruebas-piezas", "skills", self.cat)
+        catalog.agregar_pieza("pruebas-piezas", "proceso", self.cat)
         self.assertEqual(self.errores(), [])
         skill = self.c / "skills" / "accion-principal" / "SKILL.md"
         skill.write_text(skill.read_text(encoding="utf-8").replace("name: accion-principal", "name: otra"), encoding="utf-8")
@@ -146,7 +146,7 @@ class TestAvisos(Base):
         self.assertTrue(any("posible sistema generalista" in a for a in self.avisos()))
 
     def test_problema_sin_cubrir_avisa(self):
-        catalogo.agregar_pieza("pruebas-piezas", "proceso", self.cat)
+        catalog.agregar_pieza("pruebas-piezas", "proceso", self.cat)
         self.assertFalse(any("no lo cubre" in a for a in self.avisos()))
         m = base.leer_manifiesto(self.c)
         m["alcance"]["problemas"].append({"id": "problema-suelto", "descripcion": "x"})
@@ -156,7 +156,7 @@ class TestAvisos(Base):
     def test_recomendadas_por_familia_son_avisos(self):
         self.manifiesto(familia="arquitectura")
         self.assertEqual(self.errores(), [])
-        faltan = catalogo.completitud("pruebas-piezas", self.cat)["faltan_recomendadas"]
+        faltan = catalog.completitud("pruebas-piezas", self.cat)["faltan_recomendadas"]
         self.assertEqual(faltan, ["proceso", "componentes", "ejemplos"])
         self.assertTrue(any(a.startswith("completitud:") for a in self.avisos()))
 
@@ -177,7 +177,7 @@ class TestCalidadSkills(Base):
         )
 
     def test_secciones_recomendadas_son_aviso_no_error(self):
-        catalogo.agregar_pieza("pruebas-piezas", "skills", self.cat)
+        catalog.agregar_pieza("pruebas-piezas", "skills", self.cat)
         skill = self.c / "skills" / "accion-principal" / "SKILL.md"
         skill.write_text(
             "---\nname: accion-principal\n"
@@ -192,14 +192,14 @@ class TestCalidadSkills(Base):
             self.assertTrue(any(f"«## {seccion}»" in a for a in avisos), seccion)
 
     def test_skill_completa_sin_avisos_de_secciones(self):
-        catalogo.agregar_pieza("pruebas-piezas", "skills", self.cat)
+        catalog.agregar_pieza("pruebas-piezas", "skills", self.cat)
         skill = self.c / "skills" / "accion-principal" / "SKILL.md"
         skill.write_text(self._skill_completa(), encoding="utf-8")
         self.assertEqual(self.errores(), [])
         self.assertFalse(any("sección recomendada" in a for a in self.avisos()))
 
     def test_aviso_por_curl_pipe_y_secreto(self):
-        catalogo.agregar_pieza("pruebas-piezas", "skills", self.cat)
+        catalog.agregar_pieza("pruebas-piezas", "skills", self.cat)
         skill = self.c / "skills" / "accion-principal" / "SKILL.md"
         clave_ficticia = "sk_live_" + "abcdefghijklmnopqrstuv"
         cuerpo = self._skill_completa() + (

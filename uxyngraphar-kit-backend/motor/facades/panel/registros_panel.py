@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.panel.application.panel_logs (API estable)."""
+"""Spanish 1.x alias facade → `panel_logs`."""
 import path_motor
-from modules.panel.application import panel_logs as _mod
+import panel_logs as _mod
+
 path_motor.enlazar(__name__, _mod)

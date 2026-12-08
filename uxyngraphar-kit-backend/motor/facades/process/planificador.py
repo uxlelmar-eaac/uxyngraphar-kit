@@ -1,5 +1,5 @@
-"""Facade: re-exports modules.process.application.planner."""
+"""Spanish 1.x alias facade → `planner`."""
 import path_motor
-from modules.process.application import planner as _mod
+import planner as _mod
 
 path_motor.enlazar(__name__, _mod)

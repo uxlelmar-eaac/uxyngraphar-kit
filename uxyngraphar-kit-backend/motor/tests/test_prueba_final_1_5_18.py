@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
-import catalogo
+import _paths as _rutas  # noqa: F401
+import catalog
 
 VISTAS = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend" / "js" / "views"
 
@@ -19,7 +19,7 @@ VISTAS = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend" / "js"
 class TestPlantillaDelNucleo(unittest.TestCase):
     def test_sistemas_complementarios_no_se_cita_a_si_mismo(self):
         with tempfile.TemporaryDirectory() as t:
-            c = catalogo.crear("revision-de-codigo", "Revisión de código", "", Path(t), familia="codigo")
+            c = catalog.crear("revision-de-codigo", "Revisión de código", "", Path(t), familia="codigo")
             texto = (c / "sistema.uxyn.md").read_text(encoding="utf-8")
             complementarios = texto.split("## Sistemas complementarios", 1)[1]
             self.assertNotIn("revision-de-codigo", complementarios)
@@ -52,7 +52,7 @@ class TestFormularioLoBasico(unittest.TestCase):
         self.assertEqual(len(datos["ids"][3]), 40)
         self.assertTrue(all(len(i) <= 40 and not i.endswith("-") for i in datos["ids"]))
         self.assertEqual(datos["frases"], ["revisar un pr", "revision de codigo", "revision-de-codigo", "foo-bar"])
-        frase = re.compile(r"^[a-z0-9]+(?:[ -][a-z0-9]+)*$")   # nomenclatura.FRASE
+        frase = re.compile(r"^[a-z0-9]+(?:[ -][a-z0-9]+)*$")   # naming.FRASE
         self.assertTrue(all(frase.match(f) for f in datos["frases"]))
 
     def test_activacion_se_normaliza_al_guardar(self):

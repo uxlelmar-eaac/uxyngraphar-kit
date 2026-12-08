@@ -1,4 +1,4 @@
-"""API estable de transacciones (import plano con solo motor/ en sys.path)."""
-import path_motor  # noqa: F401
-from modules.repo.application import transaction as _mod
-path_motor.enlazar(__name__, _mod)
+"""Spanish 1.x flat-API alias → `transaction`."""
+import path_motor as _pm
+import transaction as _target
+_pm.enlazar(__name__, _target)

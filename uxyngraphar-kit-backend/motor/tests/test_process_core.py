@@ -22,47 +22,47 @@ class LinkerTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_route_planificar_goes_to_motor_planner(self) -> None:
-        import vinculador as linker
+        import linker as linker
 
         data = linker.route(self.root, "planificar")
         self.assertEqual(data["destino"]["type"], "motor")
         self.assertEqual(data["destino"]["id"], "planner")
 
     def test_route_crear_goes_to_motor_instructions(self) -> None:
-        import vinculador as linker
+        import linker as linker
 
         data = linker.route(self.root, "crear")
         self.assertEqual(data["destino"]["type"], "motor")
         self.assertEqual(data["destino"]["id"], "instructions")
 
     def test_route_revisar_pendientes_goes_to_inbox(self) -> None:
-        import vinculador as linker
+        import linker as linker
 
         data = linker.route(self.root, "revisar-pendientes")
         self.assertEqual(data["destino"]["id"], "inbox")
 
     def test_unknown_act_raises(self) -> None:
-        import vinculador as linker
+        import linker as linker
 
         with self.assertRaises(ValueError):
             linker.route(self.root, "no-existe")
 
     def test_classify_planificar(self) -> None:
-        import vinculador as linker
+        import linker as linker
 
         data = linker.classify("planifica un módulo de pagos multi-sesión con varios archivos")
         self.assertEqual(data["acto"], "planificar")
         self.assertFalse(data["ambiguo"])
 
     def test_classify_ambiguous_opens_gate(self) -> None:
-        import vinculador as linker
+        import linker as linker
 
         data = linker.classify_and_route(self.root, "xyz")
         self.assertTrue(data["requiere_clarificacion"])
         self.assertIsNone(data["ruta"])
 
     def test_write_map(self) -> None:
-        import vinculador as linker
+        import linker as linker
 
         path = linker.write_map(self.root)
         self.assertTrue(path.is_file())
@@ -93,7 +93,7 @@ class PlannerTests(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
 
     def test_create_approve_next_advance(self) -> None:
-        import planificador as planner
+        import planner as planner
 
         created = planner.create_plan(self.root, "Módulo pagos", slug="pagos")
         self.assertTrue(created["id"].startswith("PLN-"))
@@ -112,7 +112,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(done["estado"], "hecha")
 
     def test_derive_batch_creates_ins(self) -> None:
-        import planificador as planner
+        import planner as planner
 
         created = planner.create_plan(self.root, "Batch", slug="batch")
         self._fill_plan(Path(created["ruta"]))
@@ -123,14 +123,14 @@ class PlannerTests(unittest.TestCase):
         self.assertTrue(Path(batch["ins_ruta"]).is_file())
 
     def test_approve_requires_human(self) -> None:
-        import planificador as planner
+        import planner as planner
 
         created = planner.create_plan(self.root, "X", slug="x")
         with self.assertRaises(ValueError):
             planner.approve_plan(self.root, created["id"], human=False)
 
     def test_settings_and_index(self) -> None:
-        import planificador as planner
+        import planner as planner
         from modules.process.application import work_paths as wp
 
         planner.create_plan(self.root, "Uno", slug="uno")
@@ -163,7 +163,7 @@ class InstructionsClarifyCloseTests(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
 
     def test_instruction_lifecycle(self) -> None:
-        import instrucciones as instructions
+        import instructions as instructions
 
         created = instructions.create_instruction(self.root, "Fix login", acto="corregir", slug="login")
         self._fill_ins(Path(created["ruta"]))
@@ -175,8 +175,8 @@ class InstructionsClarifyCloseTests(unittest.TestCase):
         self.assertEqual(closed["estado"], "hecha")
 
     def test_clarify_blocks_route(self) -> None:
-        import preguntas as clarify
-        import vinculador as linker
+        import clarify as clarify
+        import linker as linker
 
         clarify.open_question(self.root, "¿Alcance?", question="¿Solo API?")
         data = linker.classify_and_route(self.root, "arregla el bug del login")
@@ -184,10 +184,10 @@ class InstructionsClarifyCloseTests(unittest.TestCase):
         self.assertTrue(data.get("pre_abiertas"))
 
     def test_verify_close_and_inbox(self) -> None:
-        import instrucciones as instructions
-        import pendientes as inbox
-        import verificar_cierre as close_check
-        import estado_sesion as session_state
+        import instructions as instructions
+        import inbox as inbox
+        import close_check as close_check
+        import session_state as session_state
 
         created = instructions.create_instruction(self.root, "Doc", acto="mejorar-docs", slug="doc")
         self._fill_ins(Path(created["ruta"]))
@@ -210,7 +210,7 @@ class ToolsAreasTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_her_promote_and_match(self) -> None:
-        import herramientas_autorizadas as tools
+        import authorized_tools as tools
 
         pro = tools.propose(self.root, "Smoke deploy", scope="despliegue staging smoke")
         her = tools.promote(self.root, pro["id"], human=True)
@@ -243,9 +243,9 @@ class AgentBlockTests(unittest.TestCase):
 
 class ProtectionsProcessTests(unittest.TestCase):
     def test_fixed_paths_include_proceso(self) -> None:
-        import protecciones
+        import protections
 
-        rules = protecciones.reglas_deny([])
+        rules = protections.reglas_deny([])
         joined = "\n".join(rules)
         self.assertIn(".uxyngraphar/proceso/MAPA-DE-VINCULOS.md", joined)
         self.assertIn(".uxyngraphar/proceso/planes/**", joined)
@@ -255,11 +255,11 @@ class ProtectionsProcessTests(unittest.TestCase):
 
 class FullCycleTests(unittest.TestCase):
     def test_nl_classify_pre_plan_ins_close(self) -> None:
-        import vinculador as linker
-        import preguntas as clarify
-        import planificador as planner
-        import instrucciones as instructions
-        import verificar_cierre as close_check
+        import linker as linker
+        import clarify as clarify
+        import planner as planner
+        import instructions as instructions
+        import close_check as close_check
 
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

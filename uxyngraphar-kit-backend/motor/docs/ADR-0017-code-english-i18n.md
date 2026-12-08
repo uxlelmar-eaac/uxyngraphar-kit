@@ -1,6 +1,6 @@
 # ADR 0017 — Code in English ASCII + Runtime i18n with Locale Packs
 
-- **Status:** accepted (kit 1.9.0; completed in 1.9.6)
+- **Status:** accepted (kit 1.9.0; identifiers in 1.9.6; **internal wire finished in 1.12.0 / ADR-0020**)
 
 ## Context
 

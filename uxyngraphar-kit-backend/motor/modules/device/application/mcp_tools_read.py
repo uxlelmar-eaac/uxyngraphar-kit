@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import especificacion as spec
-import generar as generate
-import nucleo as core
-import remoto as remote
+import specification as spec
+import generate
+import core
+import remote
 
 from .mcp_tools_core import (
     LECTURAS_NUCLEO, MAX_BUSCAR, MAX_TEXTO, _carpeta_sistema, _exigir_integro,
@@ -104,7 +104,7 @@ def _system_permissions(args: dict) -> str:
 
 
 def _project_status(_args: dict) -> str:
-    import diagnostico
+    import diagnostics as diagnostico
 
     root = _proyecto()
     core.asegurar_recibos(root, origen="mcp")
@@ -186,7 +186,7 @@ def _active_memories(args: dict) -> str:
 
 
 def _diagnostics(_args: dict) -> str:
-    import diagnostico
+    import diagnostics as diagnostico
 
     root = _proyecto()
     warnings = [w for w in diagnostico.avisos(red=False) if not w.get("ruta") or Path(w["ruta"]).resolve() == root]

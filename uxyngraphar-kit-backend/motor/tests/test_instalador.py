@@ -137,7 +137,7 @@ class TestPublicado(Entorno):
         # el instalador llega vacío: de governance-systems/ solo va _base (protocolo y scripts/uxyn)
         raiz = f"uxyngraphar-{VERSION}/governance-systems/"
         self.assertEqual({n[len(raiz):].split("/")[0] for n in nombres if n.startswith(raiz)}, {"_base"})
-        for rel in ("motor/uxyngraphar.py", "motor/VERSION", "motor/cli.py", "motor/remoto.py", "motor/artefacto.py",
+        for rel in ("motor/uxyngraphar.py", "motor/VERSION", "motor/cli.py", "motor/remote.py", "motor/artefacto.py",
                     "motor/i18n.py", "locales/es/panel.json", "locales/en/panel.json",
                     "governance-systems/_base/scripts/uxyn/fichas.py",
                     "uxyngraphar-kit-frontend/index.html", "uxyngraphar-kit-frontend/js/app.js"):

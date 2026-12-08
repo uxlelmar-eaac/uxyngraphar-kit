@@ -5,12 +5,14 @@ import os
 import sys
 from pathlib import Path
 
-import casa as home_mod
-import herramienta as tool_mod
-import proyectos as projects_mod
+import kit_home as home_mod
+import tool as tool_mod
+import projects as projects_mod
 import repo
 
 from .kit_home import ar
+import core
+nucleo = core
 
 
 def _launcher_python(path: str) -> str:
@@ -110,7 +112,7 @@ def repair_home(download: bool = True) -> dict:
 
 
 def repair_projects() -> list[dict]:
-    import nucleo
+    import core
 
     out = []
     for path in projects_mod.listar():

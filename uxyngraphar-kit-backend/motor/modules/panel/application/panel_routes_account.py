@@ -6,9 +6,9 @@ import time
 from pathlib import Path
 from typing import Any
 
-import catalogo as catalog
-import proyectos as projects_mod
-import remoto as remote
+import catalog
+import projects as projects_mod
+import remote
 import repo
 
 from . import panel_routes_helpers as _helpers
@@ -129,7 +129,7 @@ def _ai_params(payload: dict) -> tuple[str, str]:
 
 
 def _creator_improve(payload: dict) -> dict:
-    import ia_local
+    import local_ai
 
     system_id, rel = _require_field(payload, "id", str), _require_field(payload, "rel", str)
     original = payload["contenido"] if isinstance(payload.get("contenido"), str) else catalog.leer_archivo(system_id, rel)
@@ -139,7 +139,7 @@ def _creator_improve(payload: dict) -> dict:
 
 def _improve_fragment(payload: dict) -> dict:
     """Rewrite a selected file fragment using AI with the full file as context."""
-    import ia_local
+    import local_ai
 
     system_id = _require_field(payload, "id", str)
     rel = _require_field(payload, "rel", str)
@@ -155,7 +155,7 @@ def _improve_fragment(payload: dict) -> dict:
 
 def _creator_review(payload: dict) -> dict:
     import creador
-    import ia_local
+    import local_ai
 
     system_id = _require_field(payload, "id", str)
     return ia_local.revisar(*_ai_params(payload), creador.leer(catalog.catalogo(), system_id))
@@ -163,7 +163,7 @@ def _creator_review(payload: dict) -> dict:
 
 def _creator_chat(payload: dict) -> dict:
     import creador
-    import ia_local
+    import local_ai
 
     system_id = _require_field(payload, "id", str)
     files = creador.leer(catalog.catalogo(), system_id)
@@ -243,7 +243,7 @@ def _market_flows() -> dict:
 
 def _report_action(payload: dict, send: bool) -> dict:
     """Build report preview or send it to the system author."""
-    import reportes
+    import reports
 
     data = reportes.armar(
         _require_field(payload, "ref", str), _require_field(payload, "tipo", str),
@@ -266,14 +266,14 @@ def _install_into(path: str, ids: list[str]) -> dict:
 
 
 def _diagnostics(payload: dict) -> dict:
-    import diagnostico
+    import diagnostics as diagnostico
 
     data = diagnostico.informe()
     return diagnostico.anonimizar(data) if payload.get("anonimizar") else data
 
 
 def _integration_action(payload: dict) -> dict:
-    import integracion
+    import integration as integracion
 
     root = _writable_root(payload)
     kind, action = _require_field(payload, "tipo", str), _require_field(payload, "accion", str)

@@ -98,53 +98,75 @@ PHRASE_PREFIX_EN_TO_ES: dict[str, str] = {
 
 
 def resolve_tool_name(name: str) -> str:
-    return TOOL_EN_TO_ES.get(name, name)
+    """Map EN or ES tool name to canonical English registry name."""
+    if name in TOOL_EN_TO_ES:
+        return name
+    return TOOL_ES_TO_EN.get(name, name)
 
 
 def resolve_prompt_name(name: str) -> str:
-    return PROMPT_EN_TO_ES.get(name, name)
+    if name in PROMPT_EN_TO_ES:
+        return name
+    return PROMPT_ES_TO_EN.get(name, name)
+
+
+PHRASE_PREFIX_ES_TO_EN: dict[str, str] = {v: k for k, v in PHRASE_PREFIX_EN_TO_ES.items()}
 
 
 def normalize_confirmation_phrase(phrase: str) -> str:
-    """Normalize an English confirmation phrase (INSTALL/UPDATE/REMOVE/REPAIR/...) to internal form."""
+    """Normalize EN or ES confirmation phrase to canonical English internal form."""
     text = phrase.strip()
-    for en_pref, es_pref in PHRASE_PREFIX_EN_TO_ES.items():
+    # Already EN?
+    for en_pref in PHRASE_PREFIX_EN_TO_ES:
         if text.startswith(en_pref):
-            rest = text[len(en_pref):]
-            rest = rest.replace("ALL", "TODOS").replace(";FORCE", ";FORZAR").replace(";WORK", ";TRABAJO")
+            return text
+    for es_pref, en_pref in PHRASE_PREFIX_ES_TO_EN.items():
+        if text.startswith(es_pref):
+            rest = text[len(es_pref):]
+            rest = rest.replace("TODOS", "ALL").replace(";FORZAR", ";FORCE").replace(";TRABAJO", ";WORK")
             if en_pref == "CHANGE_FLOW ":
-                fields = [ARG_EN_TO_ES.get(f.strip(), f.strip()) for f in rest.split(",") if f.strip()]
+                fields = [ARG_ES_TO_EN.get(f.strip(), f.strip()) for f in rest.split(",") if f.strip()]
                 rest = ",".join(sorted(fields))
-            return es_pref + rest
+            return en_pref + rest
     return text
 
 
 def normalize_arguments(args: dict | None) -> dict:
-    """Translate English MCP argument keys (and confirmation phrase) to internal ES keys."""
+    """Translate ES (or EN) MCP argument keys to canonical English keys."""
     if not isinstance(args, dict):
         return {}
     out: dict = {}
     for k, v in args.items():
-        key = ARG_EN_TO_ES.get(k, k)
+        key = ARG_ES_TO_EN.get(k, k)
+        if key not in ARG_EN_TO_ES and k in ARG_EN_TO_ES:
+            key = k
         value = v
-        if key == "frase_confirmacion" and isinstance(value, str):
+        if key == "confirmation_phrase" and isinstance(value, str):
             value = normalize_confirmation_phrase(value)
         out[key] = value
     return out
 
 
+LAYER_EN_TO_ES: dict[str, str] = {v: k for k, v in LAYER_ES_TO_EN.items()}
+
+
 def tool_schema_to_en(tool: dict) -> dict:
-    """Return a copy of a tool descriptor with canonical English name, layer, and argument schema."""
-    en_name = TOOL_ES_TO_EN.get(tool["name"], tool["name"])
+    """Ensure tool descriptor is in canonical English (identity if already EN)."""
+    en_name = resolve_tool_name(tool["name"])
     schema = dict(tool.get("inputSchema") or {})
     props = schema.get("properties") or {}
-    en_props = {ARG_ES_TO_EN.get(k, k): v for k, v in props.items()}
-    en_req = [ARG_ES_TO_EN.get(r, r) for r in (schema.get("required") or [])]
+    en_props = {}
+    for k, v in props.items():
+        en_props[ARG_ES_TO_EN.get(k, k) if k not in ARG_EN_TO_ES else k] = v
+    en_req = []
+    for r in (schema.get("required") or []):
+        en_req.append(ARG_ES_TO_EN.get(r, r) if r not in ARG_EN_TO_ES else r)
     new_schema: dict = {"type": "object", "properties": en_props}
     if en_req:
         new_schema["required"] = en_req
-    layer_es = tool.get("_capa") or (tool.get("annotations") or {}).get("capa") or "lectura"
-    layer_en = LAYER_ES_TO_EN.get(layer_es, layer_es)
+    layer = tool.get("_capa") or (tool.get("annotations") or {}).get("capa") or tool.get("annotations", {}).get("layer") or "read"
+    layer_en = LAYER_ES_TO_EN.get(layer, layer)
+    layer_es = LAYER_EN_TO_ES.get(layer_en, layer if layer in LAYER_ES_TO_EN else "lectura")
     return {
         "name": en_name,
         "description": tool.get("description", ""),

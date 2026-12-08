@@ -9,7 +9,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 
 WEB = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend"
 ESTILOS = WEB / "styles.css"

@@ -4,10 +4,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-import casa as home_mod
-import especificacion as spec
+import kit_home as home_mod
+import specification as spec
 import fuentes as sources_mod
-import generar as generate
+import generate
 import repo
 
 FILE_NAME = "proyectos.json"
@@ -41,7 +41,7 @@ def add_projects(paths: list[str], *, integration: bool | None = None) -> list[s
     if integration is None:
         integration = os.environ.get("UXYNGRAPHAR_SIN_INTEGRACION", "").strip() not in ("1", "true", "si", "s\u00ed")
     if integration:
-        import integracion as integ
+        import integration as integ
 
         for path in added:
             root = Path(path)

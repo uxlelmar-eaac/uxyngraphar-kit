@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `artefacto`."""
-import path_motor as _pm
-import artefacto as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `artifact`."""
+import path_motor  # noqa: F401
+from modules.catalog.application import artifact as _mod
+path_motor.enlazar(__name__, _mod)

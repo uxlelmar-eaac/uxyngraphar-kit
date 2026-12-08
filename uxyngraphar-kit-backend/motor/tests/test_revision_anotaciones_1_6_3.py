@@ -12,10 +12,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 import anotaciones
-import catalogo
-import ia_local
+import catalog
+import local_ai
 from test_panel_api import ConServidor
 
 WEB = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend"
@@ -23,7 +23,7 @@ WEB = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend"
 
 class TestAnotacionesPanel(ConServidor):
     def test_crear_listar_resolver_y_borrar(self):
-        texto = catalogo.leer_archivo("pruebas-demo", "limites.uxyn.md")
+        texto = catalog.leer_archivo("pruebas-demo", "limites.uxyn.md")
         cita = texto.strip().splitlines()[0]
         inicio = texto.index(cita)
         a = self.pedir("/api/anotaciones/crear", {"id": "pruebas-demo", "archivo": "limites.uxyn.md", "tipo": "resaltado",

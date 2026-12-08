@@ -10,10 +10,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
-import conexiones
-import generar
-import mcp_servidor
+import _paths as _rutas  # noqa: F401
+import connections
+import generate
+import mcp_server
 
 
 def proyecto(raiz: Path) -> Path:
@@ -38,39 +38,39 @@ class PruebasConexiones(unittest.TestCase):
         parche = mock.patch.dict(os.environ, {"UXYNGRAPHAR_INICIO_AGENTES": str(self.inicio)})
         parche.start()
         self.addCleanup(parche.stop)
-        conexiones.casa.escribir_json(conexiones.ESTADO, {})
+        connections.kit_home.escribir_json(connections.ESTADO, {})
 
     def test_detectar_por_carpeta(self):
-        import ia_local
+        import local_ai
         (self.inicio / ".gemini").mkdir()
         with mock.patch.object(ia_local, "ejecutable", return_value=None):
-            self.assertTrue(conexiones.detectar("gemini"))
-            self.assertFalse(conexiones.detectar("cursor"))
+            self.assertTrue(connections.detectar("gemini"))
+            self.assertFalse(connections.detectar("cursor"))
 
     def test_conectar_y_desconectar_respeta_lo_de_la_persona(self):
         cfg = self.p / ".mcp.json"
         cfg.write_text(json.dumps({"mcpServers": {"otro": {"command": "x"}}, "extra": 1}), encoding="utf-8")
-        r = conexiones.conectar("claude", [str(self.p)])
+        r = connections.conectar("claude", [str(self.p)])
         self.assertTrue(r[0]["mcp"].endswith(".mcp.json"))
         datos = json.loads(cfg.read_text(encoding="utf-8"))
         self.assertEqual(datos["mcpServers"]["otro"], {"command": "x"})
         self.assertEqual(datos["mcpServers"]["uxyngraphar"]["args"][-1], "mcp")
-        self.assertIn(generar.INICIO, (self.p / "CLAUDE.md").read_text(encoding="utf-8"))
-        resumen = {a["id"]: a for a in conexiones.resumen([str(self.p)])}
+        self.assertIn(generate.INICIO, (self.p / "CLAUDE.md").read_text(encoding="utf-8"))
+        resumen = {a["id"]: a for a in connections.resumen([str(self.p)])}
         self.assertEqual(resumen["claude"]["proyectos"], [str(self.p.resolve())])
         self.assertEqual(resumen["cursor"]["proyectos"], [])
-        conexiones.desconectar("claude", [str(self.p)])
+        connections.desconectar("claude", [str(self.p)])
         datos = json.loads(cfg.read_text(encoding="utf-8"))
         self.assertEqual(datos, {"mcpServers": {"otro": {"command": "x"}}, "extra": 1})
 
     def test_gemini_crea_y_quita_su_archivo_y_copilot_usa_servers(self):
-        conexiones.conectar("gemini", [str(self.p)])
-        conexiones.conectar("copilot", [str(self.p)])
-        self.assertIn(generar.INICIO, (self.p / "GEMINI.md").read_text(encoding="utf-8"))
+        connections.conectar("gemini", [str(self.p)])
+        connections.conectar("copilot", [str(self.p)])
+        self.assertIn(generate.INICIO, (self.p / "GEMINI.md").read_text(encoding="utf-8"))
         self.assertIn("uxyngraphar", json.loads((self.p / ".gemini/settings.json").read_text())["mcpServers"])
         vscode = json.loads((self.p / ".vscode/mcp.json").read_text())
         self.assertEqual(vscode["servers"]["uxyngraphar"]["type"], "stdio")
-        conexiones.desconectar("gemini", [str(self.p)])
+        connections.desconectar("gemini", [str(self.p)])
         self.assertFalse((self.p / "GEMINI.md").exists())
         self.assertFalse((self.p / ".gemini/settings.json").exists())
 
@@ -78,28 +78,28 @@ class PruebasConexiones(unittest.TestCase):
         toml = self.inicio / ".codex" / "config.toml"
         toml.parent.mkdir()
         toml.write_text('model = "o3"\n', encoding="utf-8")
-        conexiones.conectar("codex", [str(self.p)])
-        conexiones.conectar("codex", [str(self.p)])
+        connections.conectar("codex", [str(self.p)])
+        connections.conectar("codex", [str(self.p)])
         texto = toml.read_text(encoding="utf-8")
         self.assertEqual(texto.count("[mcp_servers.uxyngraphar]"), 1)
         self.assertTrue(texto.startswith('model = "o3"'))
-        conexiones.desconectar("codex", [str(self.p)])
+        connections.desconectar("codex", [str(self.p)])
         self.assertEqual(toml.read_text(encoding="utf-8"), 'model = "o3"\n')
 
     def test_json_invalido_no_se_toca(self):
         (self.p / ".mcp.json").write_text("{roto", encoding="utf-8")
-        with self.assertRaises(conexiones.ConfiguracionInvalida):
-            conexiones.conectar("claude", [str(self.p)])
+        with self.assertRaises(connections.ConfiguracionInvalida):
+            connections.conectar("claude", [str(self.p)])
         self.assertEqual((self.p / ".mcp.json").read_text(encoding="utf-8"), "{roto")
 
     def test_sin_uxyngraphar_o_agente_desconocido(self):
         with self.assertRaises(ValueError):
-            conexiones.conectar("claude", [self.tmp.name])
+            connections.conectar("claude", [self.tmp.name])
         with self.assertRaises(ValueError):
-            conexiones.conectar("nadie", [str(self.p)])
+            connections.conectar("nadie", [str(self.p)])
 
     def test_opencode_formato_local(self):
-        conexiones.conectar("opencode", [str(self.p)])
+        connections.conectar("opencode", [str(self.p)])
         entrada = json.loads((self.p / "opencode.json").read_text())["mcp"]["uxyngraphar"]
         self.assertEqual(entrada["type"], "local")
         self.assertEqual(entrada["command"][-1], "mcp")
@@ -118,7 +118,7 @@ class PruebasMcp(unittest.TestCase):
 
     def _servir(self, *mensajes):
         salida = io.StringIO()
-        mcp_servidor.servir(io.StringIO("\n".join(json.dumps(m) for m in mensajes) + "\n"), salida)
+        mcp_server.servir(io.StringIO("\n".join(json.dumps(m) for m in mensajes) + "\n"), salida)
         return [json.loads(x) for x in salida.getvalue().splitlines()]
 
     def test_dialogo_completo(self):
@@ -147,11 +147,11 @@ class PruebasMcp(unittest.TestCase):
 
     def test_json_mal_formado(self):
         salida = io.StringIO()
-        mcp_servidor.servir(io.StringIO("{no json\n"), salida)
+        mcp_server.servir(io.StringIO("{no json\n"), salida)
         self.assertEqual(json.loads(salida.getvalue())["error"]["code"], -32700)
 
     def test_resumen_panel_expone_herramientas_y_comando(self):
-        datos = mcp_servidor.resumen_panel([])
+        datos = mcp_server.resumen_panel([])
         self.assertEqual(datos["comando"], "uxyngraphar mcp")
         self.assertFalse(datos["solo_lectura"])
         self.assertTrue(datos["escritura_confirmada"])
@@ -189,13 +189,13 @@ class TestSeccionMcpDelPanel(unittest.TestCase):
         self.assertIn("conectar:", (web / "js" / "ui.js").read_text(encoding="utf-8"))
 
     def test_texto_conectar_incluye_cli_y_verificacion(self):
-        import conexiones
-        t = conexiones.texto_conectar("cursor", "/tmp/demo-proyecto")
+        import connections
+        t = connections.texto_conectar("cursor", "/tmp/demo-proyecto")
         self.assertIn("uxyngraphar conexiones conectar cursor", t["comando_cli"])
         self.assertIn("estado_proyecto", t["prompt"])
         self.assertIn("Cursor", t["nombre"])
         self.assertTrue(t["mcp_automatico"])
-        grok = conexiones.texto_conectar("grok", "/tmp/demo-proyecto")
+        grok = connections.texto_conectar("grok", "/tmp/demo-proyecto")
         self.assertFalse(grok["mcp_automatico"])
         self.assertIn("mcpServers", grok["prompt"])
 

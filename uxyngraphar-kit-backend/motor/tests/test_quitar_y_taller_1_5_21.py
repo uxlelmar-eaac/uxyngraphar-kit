@@ -12,18 +12,18 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _rutas  # noqa: F401
+import _paths as _rutas  # noqa: F401
 import agente
-import catalogo
+import catalog
 import cli
-import grupos
-import mis_sistemas as ms
-import proyectos
+import groups
+import my_systems as ms
+import projects
 import quitar_proyecto as qp
-import remoto
+import remote
 import repo
 from test_panel_api import ConServidor
-from test_proyectos import Entorno
+from test_projects import Entorno
 
 WEB = Path(__file__).resolve().parents[3] / "uxyngraphar-kit-frontend"
 SISTEMAS = Path(".uxyngraphar") / "sistemas-de-gobernanza"
@@ -36,7 +36,7 @@ class ConProyecto(Entorno):
         (r / "src" / "main.py").write_text("print('mío')\n", encoding="utf-8")
         (r / "AGENTS.md").write_text("# Mis reglas\n\nNo toques esto.\n", encoding="utf-8")
         repo.instalar(r, ["pruebas-demo"])
-        proyectos.agregar([str(r)])
+        projects.agregar([str(r)])
         return r
 
 
@@ -78,7 +78,7 @@ class TestPlanYQuitar(ConProyecto):
         respaldo = Path(res["respaldo"])
         self.assertEqual((respaldo / SISTEMAS / "pruebas-demo" / "sistema.uxyn.md").read_text(encoding="utf-8"), "# cambiado por mí\n")
         self.assertTrue(str(respaldo).startswith(str(self.t / "casa")))
-        self.assertFalse(proyectos.registrado(str(r)))
+        self.assertFalse(projects.registrado(str(r)))
         self.assertEqual(res["grupos_borrados"], ["pareja"])
         self.assertEqual(res["grupos_actualizados"], ["trio"])
         self.assertEqual(grupos.listar(), {"trio": [str(otro), str(tercero)]})
@@ -90,7 +90,7 @@ class TestPlanYQuitar(ConProyecto):
         res = qp.quitar(str(r))
         self.assertFalse(res["todo"])
         self.assertTrue((r / SISTEMAS / "pruebas-demo").is_dir())
-        self.assertFalse(proyectos.registrado(str(r)))
+        self.assertFalse(projects.registrado(str(r)))
 
     def test_carpeta_que_ya_no_existe_solo_se_desvincula(self):
         r = self.proyecto()
@@ -100,7 +100,7 @@ class TestPlanYQuitar(ConProyecto):
         self.assertEqual(p["borrar"], [])
         res = qp.quitar(str(r), todo=True)
         self.assertIn("la carpeta ya no existe: solo se quita de la lista", res["hechos"])
-        self.assertEqual(proyectos.listar(), [])
+        self.assertEqual(projects.listar(), [])
 
 
 class TestCliQuitar(ConProyecto):
@@ -120,7 +120,7 @@ class TestCliQuitar(ConProyecto):
         self.assertEqual(codigo, 0, texto)
         self.assertIn("borrar  .uxyngraphar/sistemas-de-gobernanza/pruebas-demo/", texto)
         self.assertFalse((r / SISTEMAS / "pruebas-demo").exists())
-        self.assertFalse(proyectos.registrado(str(r)))
+        self.assertFalse(projects.registrado(str(r)))
 
     def test_archivar_y_desarchivar(self):
         codigo, texto = self.correr("archivar", "pruebas-demo")
@@ -150,23 +150,23 @@ class TestArchivar(Entorno):
 
 class TestArchivosDelSistema(Entorno):
     def test_renombrar_mover_y_borrar_archivos_y_carpetas(self):
-        catalogo.guardar_archivo("pruebas-demo", "ejemplos/uno.md", "# uno\n")
-        catalogo.guardar_archivo("pruebas-demo", "ejemplos/sub/dos.md", "# dos\n")
-        self.assertEqual(catalogo.renombrar_archivo("pruebas-demo", "ejemplos/uno.md", "ejemplos/primero.md"), ["ejemplos/primero.md"])
-        self.assertEqual(sorted(catalogo.renombrar_archivo("pruebas-demo", "ejemplos", "casos")), ["casos/primero.md", "casos/sub/dos.md"])
+        catalog.guardar_archivo("pruebas-demo", "ejemplos/uno.md", "# uno\n")
+        catalog.guardar_archivo("pruebas-demo", "ejemplos/sub/dos.md", "# dos\n")
+        self.assertEqual(catalog.renombrar_archivo("pruebas-demo", "ejemplos/uno.md", "ejemplos/primero.md"), ["ejemplos/primero.md"])
+        self.assertEqual(sorted(catalog.renombrar_archivo("pruebas-demo", "ejemplos", "casos")), ["casos/primero.md", "casos/sub/dos.md"])
         self.assertFalse((self.cat / "pruebas-demo" / "ejemplos").exists(), "la carpeta vacía se recoge")
         with self.assertRaises(FileExistsError):
-            catalogo.renombrar_archivo("pruebas-demo", "casos/primero.md", "casos/sub/dos.md")
+            catalog.renombrar_archivo("pruebas-demo", "casos/primero.md", "casos/sub/dos.md")
         with self.assertRaises(ValueError):
-            catalogo.renombrar_archivo("pruebas-demo", "sistema.uxyn.md", "otro.md")
+            catalog.renombrar_archivo("pruebas-demo", "sistema.uxyn.md", "otro.md")
         with self.assertRaises(ValueError):
-            catalogo.renombrar_archivo("pruebas-demo", "casos/primero.md", "../fuera.md")
+            catalog.renombrar_archivo("pruebas-demo", "casos/primero.md", "../fuera.md")
         with self.assertRaises(ValueError):
-            catalogo.renombrar_archivo("pruebas-demo", "casos/primero.md", "con espacio.md")
-        self.assertEqual(sorted(catalogo.borrar_carpeta_de_sistema("pruebas-demo", "casos")), ["casos/primero.md", "casos/sub/dos.md"])
+            catalog.renombrar_archivo("pruebas-demo", "casos/primero.md", "con espacio.md")
+        self.assertEqual(sorted(catalog.borrar_carpeta_de_sistema("pruebas-demo", "casos")), ["casos/primero.md", "casos/sub/dos.md"])
         self.assertFalse((self.cat / "pruebas-demo" / "casos").exists())
         with self.assertRaises(FileNotFoundError):
-            catalogo.borrar_carpeta_de_sistema("pruebas-demo", "casos")
+            catalog.borrar_carpeta_de_sistema("pruebas-demo", "casos")
 
 
 class TestPropuestasSinAtascos(unittest.TestCase):
@@ -229,7 +229,7 @@ class TestApi(ConServidor):
     def test_rutas_de_quitar_archivar_y_archivos(self):
         r = self.repo_git("app")
         repo.instalar(r, ["pruebas-demo"])
-        proyectos.agregar([str(r)])
+        projects.agregar([str(r)])
         plan = self.pedir(f"/api/proyectos/plan-quitar?ruta={r}")
         self.assertEqual([s["id"] for s in plan["sistemas"]], ["pruebas-demo"])
         codigo, _ = self.error("/api/proyectos/quitar", {"ruta": str(r), "todo": True})

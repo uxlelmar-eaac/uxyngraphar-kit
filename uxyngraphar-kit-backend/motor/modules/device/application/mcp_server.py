@@ -7,10 +7,12 @@ from __future__ import annotations
 import json
 import sys
 
-import especificacion as spec
-import herramientas_mcp as mcp_catalog
-import nucleo as core
-import remoto as remote
+import specification as spec
+import mcp_tools as mcp_catalog
+import core
+import remote
+import connections
+conexiones = connections
 
 PROTOCOL = "2025-06-18"
 TOOLS = mcp_catalog.herramientas_para_list()
@@ -73,7 +75,7 @@ def handle_message(message: dict) -> dict | None:
 
 def panel_summary(projects: list | None = None) -> dict:
     """Return panel MCP overview: tools by layer, command, and connected agents."""
-    import conexiones
+    import connections
 
     tools = []
     for item in mcp_catalog.HERRAMIENTAS:

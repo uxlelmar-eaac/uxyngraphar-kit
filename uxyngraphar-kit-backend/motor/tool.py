@@ -1,4 +1,4 @@
-"""Canonical English flat-API facade for `herramienta`."""
-import path_motor as _pm
-import herramienta as _target
-_pm.enlazar(__name__, _target)
+"""Canonical English flat-API for `tool`."""
+import path_motor  # noqa: F401
+from modules.device.application import tool as _mod
+path_motor.enlazar(__name__, _mod)

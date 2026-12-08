@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.device.application.groups (API estable)."""
+"""Spanish 1.x alias facade → `groups`."""
 import path_motor
-from modules.device.application import groups as _mod
+import groups as _mod
+
 path_motor.enlazar(__name__, _mod)

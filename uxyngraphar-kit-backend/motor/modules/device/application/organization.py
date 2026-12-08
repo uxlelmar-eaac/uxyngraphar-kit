@@ -4,8 +4,8 @@ from __future__ import annotations
 import re
 import secrets
 
-import casa as home_mod
-import proyectos as projects_mod
+import kit_home as home_mod
+import projects as projects_mod
 
 FILE_NAME = "organizacion.json"
 COLORS = (

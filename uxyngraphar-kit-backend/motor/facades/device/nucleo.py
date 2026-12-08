@@ -1,4 +1,5 @@
-"""Fachada: reexporta modules.device.application.core (API estable)."""
+"""Spanish 1.x alias facade → `core`."""
 import path_motor
-from modules.device.application import core as _mod
+import core as _mod
+
 path_motor.enlazar(__name__, _mod)
