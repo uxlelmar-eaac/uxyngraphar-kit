@@ -352,11 +352,11 @@ class Mejoras(unittest.TestCase):
     def test_reportar_mejora_admite_mas_texto_y_marca_enviada(self):
         import uxyn_mejoras as mejoras
         ruta = mejoras.crear(self.sistema, "larga", "Propuesta larga", "x" * 5000)
-        _, propuesta = reportes.propuesta_instalada("yo/revision-de-pull-requests", ruta.stem, self.proyecto)
-        datos = reportes.armar("yo/revision-de-pull-requests", "mejora", propuesta.cuerpo)
+        _, propuesta = reports.propuesta_instalada("yo/revision-de-pull-requests", ruta.stem, self.proyecto)
+        datos = reports.armar("yo/revision-de-pull-requests", "mejora", propuesta.cuerpo)
         self.assertEqual(datos["tipo"], "MEJORA")
         with self.assertRaises(ValueError):
-            reportes.armar("yo/revision-de-pull-requests", "problema", "x" * 5000)
+            reports.armar("yo/revision-de-pull-requests", "problema", "x" * 5000)
         mejoras.marcar_enviada(propuesta)
         self.assertEqual(mejoras.listar(self.sistema)[0].status, "enviada")
 

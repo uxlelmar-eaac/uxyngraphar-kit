@@ -136,7 +136,7 @@ def cmd_self_update(args: argparse.Namespace) -> int:
 
 def cmd_use(args: argparse.Namespace) -> int:
     requested = args.version.lstrip("v")
-    if requested == "anterior":
+    if requested in ("anterior", "previous"):
         requested = ar.leer_registro(str(home())).get("anterior", "")
         if not requested:
             print("No hay una versi\u00f3n anterior registrada.  (versiones guardadas:  uxyngraphar version)", file=sys.stderr)
@@ -372,7 +372,7 @@ class _LineBufferedStdout:
 
 
 # 1.x compatibility aliases
-RAIZ, HERRAMIENTA, MODULOS, ALCANCES = ROOT, TOOL_COMMANDS, MODULES, UNINSTALL_SCOPES
+RAIZ, HERRAMIENTA, MODULOS, ALCANCES = ROOT, TOOL_COMMANDS, MODULES, ("todo", "herramienta", "proyectos", "accesos")
 analizador, _autoactualizar, cmd_autoactualizar, cmd_usar = build_tool_parser, _self_update, cmd_self_update, cmd_use
 cmd_reparar, _se_borrarian, _confirmar, cmd_desinstalar = cmd_repair, _would_delete_msg, _confirm, cmd_uninstall
 cmd__autocomprobar, cmd__casa, _ejecutar, _SalidaPorLineas = cmd_self_check, cmd_home_migrate, _execute, _LineBufferedStdout

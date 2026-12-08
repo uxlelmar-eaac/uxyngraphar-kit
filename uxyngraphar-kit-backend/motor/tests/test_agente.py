@@ -18,7 +18,7 @@ class PruebasAgente(unittest.TestCase):
             llamadas.append((ruta, dict(cuerpo) if isinstance(cuerpo, dict) else cuerpo, metodo, con_sesion))
             return respuestas.pop(0)
 
-        return mock.patch.object(remoto, "_pedir_json", side_effect=falso), llamadas
+        return mock.patch.object(remote, "_pedir_json", side_effect=falso), llamadas
 
     def test_turno_envia_mensaje_borrador_y_conversacion(self):
         parche, llamadas = self._con([(200, {"conversacion": 3, "respuesta": "Hola", "acciones": [], "propuestas": []})])
@@ -80,7 +80,7 @@ class PruebasAgente(unittest.TestCase):
         import rutas_panel
         with self.assertRaisesRegex(ValueError, "uxyn_en_la_web"):
             rutas_panel._agente_turno({"mensaje": "hola", "progreso": "turno-123456"})
-        self.assertIn("/api/agente/progreso", rutas_panel.GET)
+        self.assertIn("/api/agente/progreso", rutas_panel.GET)  # ES alias of /api/agent/progress
         with self.assertRaisesRegex(ValueError, "uxyn_en_la_web"):
             rutas_panel.GET["/api/agente/info"]({})
 

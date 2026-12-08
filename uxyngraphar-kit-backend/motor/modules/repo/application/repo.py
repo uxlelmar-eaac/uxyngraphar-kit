@@ -26,16 +26,49 @@ TIMEOUT_EXIT_CODE = 124
 
 
 def _force_writable(func, path, _exc):
-    os.chmod(path, stat.S_IWRITE | stat.S_IREAD | stat.S_IEXEC)
+    target = Path(path)
+    for candidate in (target, target.parent):
+        try:
+            os.chmod(candidate, stat.S_IRWXU)
+        except OSError:
+            pass
     func(path)
 
 
 def remove_tree(path: Path) -> None:
-    if Path(path).exists():
-        if sys.version_info >= (3, 12):
-            shutil.rmtree(path, onexc=_force_writable)
-        else:
-            shutil.rmtree(path, onerror=_force_writable)
+    """Delete a tree; installed systems are often read-only so chmod before unlink."""
+    root = Path(path)
+    if not root.exists():
+        return
+    for dirpath, dirnames, filenames in os.walk(root, topdown=False):
+        for name in filenames:
+            file_path = Path(dirpath) / name
+            try:
+                file_path.chmod(stat.S_IRWXU)
+            except OSError:
+                pass
+            try:
+                file_path.unlink()
+            except OSError:
+                pass
+        for name in dirnames:
+            dir_path = Path(dirpath) / name
+            try:
+                dir_path.chmod(stat.S_IRWXU)
+            except OSError:
+                pass
+            try:
+                dir_path.rmdir()
+            except OSError:
+                pass
+    try:
+        root.chmod(stat.S_IRWXU)
+    except OSError:
+        pass
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(root, onexc=_force_writable)
+    else:
+        shutil.rmtree(root, onerror=_force_writable)
 
 
 def make_read_only(folder: Path) -> None:

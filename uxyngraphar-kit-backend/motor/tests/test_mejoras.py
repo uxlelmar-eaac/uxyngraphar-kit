@@ -150,11 +150,11 @@ class TestVocabulario(unittest.TestCase):
         self.addCleanup(self._t.cleanup)
         self.app = Path(self._t.name).resolve() / "app"
         (self.app / ".git").mkdir(parents=True)
-        cat = catalogo_de_prueba(Path(self._t.name) / "catalogo", "pruebas-demo", "pruebas-otras")
+        cat = catalog_de_prueba(Path(self._t.name) / "catalogo", "pruebas-demo", "pruebas-otras")
         self.parche = mock.patch.dict(os.environ, {"UXYNGRAPHAR_HOME": str(Path(self._t.name) / "casa"), "UXYNGRAPHAR_CATALOGO": str(cat)})
         self.parche.start()
         self.addCleanup(self.parche.stop)
-        import vocabulary
+        import vocabulary as vocabulario
         tabla = {"pruebas-demo": {"done": "cerrada"}, "pruebas-otras": {"abierta": "en-curso"}}
         parche_tabla = mock.patch.object(vocabulario, "migraciones", return_value=tabla)
         parche_tabla.start()
@@ -168,26 +168,26 @@ class TestVocabulario(unittest.TestCase):
             ruta.write_text(f"---\nid: {ruta.stem}\nstatus: {status}\n---\n# {ruta.stem}\n\nTrabajo de la persona.\n", encoding="utf-8")
 
     def test_simula_aplica_y_mueve(self):
-        import vocabulary
+        import vocabulary as vocabulario
         antes = {r: r.read_text(encoding="utf-8") for r in (self.ins, self.eva)}
-        cambios = vocabulary.plan(self.app)
+        cambios = vocabulario.plan(self.app)
         self.assertEqual({(c["antes"], c["despues"]) for c in cambios}, {("done", "cerrada"), ("abierta", "en-curso")})
         self.assertEqual({r: r.read_text(encoding="utf-8") for r in (self.ins, self.eva)}, antes, "simular no toca nada")
-        self.assertEqual(vocabulary.pendientes(self.app), 2)
-        r = vocabulary.aplicar(self.app)
+        self.assertEqual(vocabulario.pendientes(self.app), 2)
+        r = vocabulario.aplicar(self.app)
         self.assertEqual(len(r["cambios"]), 2)
         self.assertIn("status: cerrada\n", self.ins.read_text(encoding="utf-8"))
         self.assertFalse(self.eva.exists())
         movida = self.eva.parent.parent / "en-progreso" / self.eva.name
         self.assertEqual(movida.read_text(encoding="utf-8"), antes[self.eva].replace("status: abierta", "status: en-curso"))
-        self.assertEqual(vocabulary.pendientes(self.app), 0)
+        self.assertEqual(vocabulario.pendientes(self.app), 0)
 
     def test_un_fallo_restaura(self):
-        import vocabulary
+        import vocabulary as vocabulario
         antes = self.ins.read_text(encoding="utf-8")
         with mock.patch.object(vocabulario, "_aplicar_cambio", side_effect=[None, OSError("disco lleno")]):
             with self.assertRaises(OSError):
-                vocabulary.aplicar(self.app)
+                vocabulario.aplicar(self.app)
         self.assertEqual(self.ins.read_text(encoding="utf-8"), antes)
         self.assertTrue(self.eva.is_file())
 
@@ -292,7 +292,7 @@ class TestAuditoria(ConServidor):
         self.error("/api/repo/quitar", {"repo": str(app), "id": "pruebas-demo"})
         lineas = audit.leer()
         self.assertEqual([(x["accion"], x["resultado"]) for x in reversed(lineas)],
-                         [("instalar", "ok"), ("instalar", "error"), ("quitar", "ok"), ("quitar", "error")])
+                         [("install", "ok"), ("install", "error"), ("quitar", "ok"), ("quitar", "error")])
         self.assertEqual(lineas[0]["origen"], "cli", "este proceso no es el panel lanzado")
         self.assertEqual(lineas[-1]["ids"], ["pruebas-demo"])
         self.assertEqual(self.pedir("/api/historial?limite=2")[0]["accion"], "quitar")
@@ -300,7 +300,7 @@ class TestAuditoria(ConServidor):
     def test_rota_por_tamano(self):
         import audit
         audit.kit_home.carpeta().mkdir(parents=True, exist_ok=True)
-        with mock.patch.object(auditoria, "MAX_BYTES", 200):
+        with mock.patch.object(audit, "MAX_BYTES", 200):
             for i in range(20):
                 audit.registrar("instalar", f"/p/{i}")
         self.assertTrue(audit.ruta().with_name("acciones.jsonl.1").is_file())
@@ -317,7 +317,7 @@ class TestProteccionesAmpliadas(unittest.TestCase):
         self.addCleanup(self._t.cleanup)
         self.app = Path(self._t.name).resolve() / "app"
         (self.app / ".git").mkdir(parents=True)
-        cat = catalogo_de_prueba(Path(self._t.name) / "catalogo", "pruebas-demo")
+        cat = catalog_de_prueba(Path(self._t.name) / "catalogo", "pruebas-demo")
         parche = mock.patch.dict(os.environ, {"UXYNGRAPHAR_HOME": str(Path(self._t.name) / "casa"), "UXYNGRAPHAR_CATALOGO": str(cat)})
         parche.start()
         self.addCleanup(parche.stop)
@@ -381,7 +381,7 @@ class TestVerificarJson(unittest.TestCase):
         self.app = Path(self._t.name).resolve() / "app"
         subprocess.run(["git", "init", "-q", str(self.app)], check=True)
         ids = ["pruebas-demo", "pruebas-otras", "pruebas-terceras"]
-        cat = catalogo_de_prueba(Path(self._t.name) / "catalogo", *ids)
+        cat = catalog_de_prueba(Path(self._t.name) / "catalogo", *ids)
         parche = mock.patch.dict(os.environ, {"UXYNGRAPHAR_HOME": str(Path(self._t.name) / "casa"), "UXYNGRAPHAR_CATALOGO": str(cat)})
         parche.start()
         self.addCleanup(parche.stop)
@@ -466,35 +466,35 @@ class TestGrupos(ConServidor):
         import projects
         import repo
         api, web = self.repo_git("api"), self.repo_git("web")
-        cat = catalogo_de_prueba(self.t / "catalogo-grupos", grupos.CONTRATOS, "pruebas-demo")
+        cat = catalog_de_prueba(self.t / "catalogo-grupos", groups.CONTRATOS, "pruebas-demo")
         # el motor solo lanza «contratos.py comparar <otros repos>» y lee su código de salida
-        (cat / grupos.CONTRATOS / "scripts" / "contratos.py").write_text(
+        (cat / groups.CONTRATOS / "scripts" / "contratos.py").write_text(
             "import pathlib, sys\n"
             "faltan = [o for o in sys.argv[2:] if not (pathlib.Path(o) / 'documentado').exists()]\n"
             "print(*(f'{pathlib.Path(o).name} no documenta el contrato' for o in faltan))\n"
             "sys.exit(1 if faltan else 0)\n", encoding="utf-8")
         for app in (api, web):
-            repo.instalar(app, [grupos.CONTRATOS, "pruebas-demo"], cat=cat)
+            repo.instalar(app, [groups.CONTRATOS, "pruebas-demo"], cat=cat)
         projects.agregar([str(api), str(web)])
         with self.assertRaises(ValueError):
-            grupos.guardar("Sistema", [str(api), str(web)])
-        grupos.guardar("sistema", [str(api), str(web)])
+            groups.guardar("Sistema", [str(api), str(web)])
+        groups.guardar("sistema", [str(api), str(web)])
         (web / "documentado").write_text("", encoding="utf-8")
-        filas = {f["nombre"]: f for f in grupos.verificar("sistema")}
+        filas = {f["nombre"]: f for f in groups.verificar("sistema")}
         self.assertEqual(filas["web"]["contratos"], "divergentes")
         self.assertIn("api no documenta", filas["web"]["contratos_salida"])
         self.assertEqual(filas["web"]["codigo"], 1)
         (api / "documentado").write_text("", encoding="utf-8")
-        self.assertEqual({f["nombre"]: f["contratos"] for f in grupos.verificar("sistema")}, {"api": "alineados", "web": "alineados"})
+        self.assertEqual({f["nombre"]: f["contratos"] for f in groups.verificar("sistema")}, {"api": "alineados", "web": "alineados"})
         with mock.patch.dict(os.environ, {"UXYNGRAPHAR_CATALOGO": str(cat)}):
-            informe = grupos.actualizar("sistema")
+            informe = groups.actualizar("sistema")
         self.assertEqual([f["error"] for f in informe], ["", ""])
-        m = grupos.matriz("sistema")
-        self.assertEqual(m["sistemas"], [grupos.CONTRATOS, "pruebas-demo"])
+        m = groups.matriz("sistema")
+        self.assertEqual(m["sistemas"], [groups.CONTRATOS, "pruebas-demo"])
         self.assertTrue(all(c["integro"] for r in m["repos"] for c in r["sistemas"].values()))
         self.assertEqual(sorted(self.pedir("/api/grupos")), ["sistema"])
         self.pedir("/api/grupos/borrar", {"nombre": "sistema"})
-        self.assertEqual(grupos.listar(), {})
+        self.assertEqual(groups.listar(), {})
 
 
 class TestErroresConCodigo(ConServidor):
@@ -534,7 +534,7 @@ class TestRespaldosLigeros(unittest.TestCase):
         self.app = Path(self._t.name).resolve() / "app"
         (self.app / ".git").mkdir(parents=True)
         self.diez = [f"pruebas-sistema-{n}" for n in ("uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez")]
-        cat = catalogo_de_prueba(Path(self._t.name) / "catalogo", *self.diez, "pruebas-ultimo")
+        cat = catalog_de_prueba(Path(self._t.name) / "catalogo", *self.diez, "pruebas-ultimo")
         parche = mock.patch.dict(os.environ, {"UXYNGRAPHAR_HOME": str(Path(self._t.name) / "casa"), "UXYNGRAPHAR_CATALOGO": str(cat)})
         parche.start()
         self.addCleanup(parche.stop)
@@ -554,7 +554,7 @@ class TestRespaldosLigeros(unittest.TestCase):
         uno = len(self.archivos_respaldados(transaction.ultimo(self.app)))
         self.assertLess(uno * 5, instalados, "solo se respalda el sistema que se actualiza")
         antes = {q.relative_to(self.app).as_posix(): q.read_bytes() for q in (self.app / ".uxyngraphar" / "sistemas-de-gobernanza").rglob("*") if q.is_file()}
-        with mock.patch.object(repo.generar, "regenerar", side_effect=RuntimeError("fallo")):
+        with mock.patch.object(repo.generate, "regenerar", side_effect=RuntimeError("fallo")):
             with self.assertRaises(RuntimeError):
                 repo.actualizar(self.app, [diez[0]], forzar=True)
         despues = {q.relative_to(self.app).as_posix(): q.read_bytes() for q in (self.app / ".uxyngraphar" / "sistemas-de-gobernanza").rglob("*") if q.is_file()}

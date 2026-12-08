@@ -17,6 +17,7 @@ import connections
 conexiones = connections
 
 SCOPES = ("todo", "herramienta", "proyectos", "accesos")
+SCOPE_ALIASES = {"all": "todo", "tool": "herramienta", "projects": "proyectos", "shortcuts": "accesos"}
 DESCRIPTIONS = {
     "todo": "la herramienta y uxyngraphar de todos los proyectos registrados",
     "herramienta": "solo la herramienta (n\u00facleo, panel, comando, PATH y accesos directos); tus proyectos no se tocan",
@@ -110,6 +111,7 @@ class UnconfirmedCatalog(ValueError):
 
 
 def plan_uninstall(scope: str, paths: list[str] | None = None, with_work: bool = False) -> dict:
+    scope = SCOPE_ALIASES.get(scope, scope)
     if scope not in SCOPES:
         raise ValueError(f"alcance no v\u00e1lido: {scope} (usa {', '.join(SCOPES)})")
     home = str(home_mod.carpeta())
@@ -192,13 +194,16 @@ def _delete_home(home: str) -> str:
     if ar.ES_WINDOWS:
         cmd = f'ping -n 3 127.0.0.1 >nul & rmdir /s /q "{home}"'
         subprocess.Popen(["cmd", "/c", cmd], creationflags=0x00000008 | 0x00000200, close_fds=True)
-        return f"{home}: se borrar\u00e1 en unos segundos, al cerrarse uxyngraphar"
+        return f"{home}: se borrará en unos segundos, al cerrarse uxyngraphar"
     repo_mod.borrar_arbol(Path(home))
+    if os.path.isdir(home):
+        raise OSError(f"no se pudo borrar {home}")
     return f"{home}: borrada"
 
 
 def execute_uninstall(scope: str, paths: list[str] | None = None, with_work: bool = False, dry_run: bool = False,
                       from_panel_pid: int | None = None, with_catalog: bool = False) -> dict:
+    scope = SCOPE_ALIASES.get(scope, scope)
     plan = plan_uninstall(scope, paths, with_work)
     if dry_run:
         return {**plan, "simulado": True}

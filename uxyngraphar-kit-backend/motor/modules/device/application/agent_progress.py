@@ -168,9 +168,9 @@ def list_proposals(draft: str, with_status: bool = False) -> list[dict]:
     )
     if with_status and has_pending:
         try:
-            import creador
+            import creator
 
-            _, current = creador._web(draft)
+            _, current = creator._web(draft)
         except Exception:  # noqa: BLE001
             current = None
         if current is not None:

@@ -1,6 +1,8 @@
 """Panel API handlers for account, library sync, creator AI, imports, reports, and projects."""
 from __future__ import annotations
 
+import creator
+
 import threading
 import time
 from pathlib import Path
@@ -119,8 +121,8 @@ def _creator_sync(action: str, payload: dict) -> dict:
     if keep not in (None, "web", "local"):
         raise ValueError("conservar: web o local")
     try:
-        return (creador.bajar if action == "bajar" else creador.subir)(_require_field(payload, "slug", str), keep)
-    except creador.Conflicto as exc:
+        return (creator.bajar if action == "bajar" else creator.subir)(_require_field(payload, "slug", str), keep)
+    except creator.Conflicto as exc:
         return {"conflicto": True, "slug": exc.slug, "revision_web": exc.revision_web, "diferencias": exc.diferencias}
 
 
@@ -133,7 +135,7 @@ def _creator_improve(payload: dict) -> dict:
 
     system_id, rel = _require_field(payload, "id", str), _require_field(payload, "rel", str)
     original = payload["contenido"] if isinstance(payload.get("contenido"), str) else catalog.leer_archivo(system_id, rel)
-    res = ia_local.mejorar(*_ai_params(payload), rel, original, str(payload.get("instruccion") or ""))
+    res = local_ai.mejorar(*_ai_params(payload), rel, original, str(payload.get("instruccion") or ""))
     return {"id": system_id, "rel": rel, "original": original, "propuesta": res["propuesta"], "modelo": res["modelo"]}
 
 
@@ -147,7 +149,7 @@ def _improve_fragment(payload: dict) -> dict:
     provider, model = _ai_params(payload)
     if provider == "agente":
         provider, model = "servidor", ""
-    res = ia_local.mejorar_fragmento(
+    res = local_ai.mejorar_fragmento(
         provider, model, rel, catalog.leer_archivo(system_id, rel), fragment, str(payload.get("instruccion") or ""),
     )
     return {"id": system_id, "rel": rel, "fragmento": fragment, "propuesta": res["propuesta"], "modelo": res["modelo"]}
@@ -158,7 +160,7 @@ def _creator_review(payload: dict) -> dict:
     import local_ai
 
     system_id = _require_field(payload, "id", str)
-    return ia_local.revisar(*_ai_params(payload), creador.leer(catalog.catalogo(), system_id))
+    return local_ai.revisar(*_ai_params(payload), creator.leer(catalog.catalogo(), system_id))
 
 
 def _creator_chat(payload: dict) -> dict:
@@ -166,7 +168,7 @@ def _creator_chat(payload: dict) -> dict:
     import local_ai
 
     system_id = _require_field(payload, "id", str)
-    files = creador.leer(catalog.catalogo(), system_id)
+    files = creator.leer(catalog.catalogo(), system_id)
     context = "\n\n".join(f"=== {rel} ===\n{txt}" for rel, txt in sorted(files.items()))[:60_000]
     if payload.get("simulador"):
         sys_prompt = (
@@ -176,7 +178,7 @@ def _creator_chat(payload: dict) -> dict:
     else:
         sys_prompt = "Ayudas a escribir este sistema de gobernanza de uxyngraphar. Responde en espa\u00f1ol, breve y concreto."
     provider, model = _ai_params(payload)
-    return ia_local.completar(
+    return local_ai.completar(
         provider, list(_require_field(payload, "mensajes", list)),
         f"{sys_prompt}\n\nArchivos del sistema:\n{context}", model,
     )
@@ -205,7 +207,7 @@ def _web_draft(slug: str) -> dict:
 
     if not __import__("uxyn_base").ID_VALIDO.match(slug):
         raise ValueError(f"borrador inv\u00e1lido \u00ab{slug}\u00bb")
-    revision, files = creador._web(slug)
+    revision, files = creator._web(slug)
     return {"slug": slug, "revision": revision, "rutas": sorted(files), "archivos": files}
 
 
@@ -245,12 +247,12 @@ def _report_action(payload: dict, send: bool) -> dict:
     """Build report preview or send it to the system author."""
     import reports
 
-    data = reportes.armar(
+    data = reports.armar(
         _require_field(payload, "ref", str), _require_field(payload, "tipo", str),
         _require_field(payload, "texto", str), _repo_root(payload) if payload.get("repo") else None,
     )
-    out = {"datos": data, "vista_previa": reportes.vista_previa(data)}
-    return {**out, **reportes.enviar(data)} if send else out
+    out = {"datos": data, "vista_previa": reports.vista_previa(data)}
+    return {**out, **reports.enviar(data)} if send else out
 
 
 def _install_into(path: str, ids: list[str]) -> dict:

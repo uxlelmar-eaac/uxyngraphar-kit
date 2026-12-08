@@ -60,7 +60,7 @@ def detect(agent: str) -> bool:
     info = AGENTS[agent]
     if any((_agents_home() / c).exists() and not _is_own_folder(agent, _agents_home() / c) for c in info["carpetas"]):
         return True
-    return any(ia_local.ejecutable(prog) for prog in info["programas"])
+    return any(local_ai.ejecutable(prog) for prog in info["programas"])
 
 
 def _write_instructions(agent: str, project: Path) -> str:
@@ -207,7 +207,7 @@ def summary(projects: list[str]) -> list[dict]:
 
 
 # 1.x compatibility aliases (defined before submodule imports)
-casa, generar = home_mod, generate
+casa, kit_home, generar = home_mod, home_mod, generate
 NOMBRE, ESTADO, TOML_INI, TOML_FIN, AGENTES = SERVER_NAME, STATE_FILE, TOML_START, TOML_END, AGENTS
 ConfiguracionInvalida, _inicio, _carpeta_propia, detectar = InvalidConfig, _agents_home, _is_own_folder, detect
 _poner_instrucciones, _quitar_instrucciones, _estado, _comprobar = _write_instructions, _remove_instructions, _read_state, _validate_projects

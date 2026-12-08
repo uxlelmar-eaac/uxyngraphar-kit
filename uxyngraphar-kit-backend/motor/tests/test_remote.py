@@ -400,24 +400,24 @@ class TestRemoto(unittest.TestCase):
         import reports
         os.environ.pop("UXYNGRAPHAR_TOKEN", None)
         repo.instalar(self.app, ["pruebas-demo"])
-        datos = reportes.armar("pruebas-demo", "Problema", "  El agente se salta la fase 2.\r\n", self.app)
+        datos = reports.armar("pruebas-demo", "Problema", "  El agente se salta la fase 2.\r\n", self.app)
         version = Falso.fichas[0]["version"]
         self.assertEqual((datos["editor"], datos["id"], datos["version"], datos["tipo"]),
                          ("uxyngraphar", "pruebas-demo", version, "PROBLEMA"))
         self.assertEqual(set(datos["contexto"]), {"kit", "sistema_operativo", "python"})
-        previa = reportes.vista_previa(datos)
+        previa = reports.vista_previa(datos)
         self.assertIn("El agente se salta la fase 2.", previa)
         self.assertNotIn(str(self.app), previa + json.dumps(datos))       # nunca rutas del proyecto
         with self.assertRaises(PermissionError):
-            reportes.enviar(datos)                                        # sin sesión
+            reports.enviar(datos)                                        # sin sesión
         remote.guardar_token(SESION)
-        self.assertEqual(reportes.enviar(datos), {"id": 1, "repetido": False})
+        self.assertEqual(reports.enviar(datos), {"id": 1, "repetido": False})
         (recibido,) = Falso.reportes
         self.assertEqual(recibido, {"editor": "uxyngraphar", "id": "pruebas-demo", "tipo": "PROBLEMA",
                                     "texto": "El agente se salta la fase 2.", "version": version,
                                     "contexto": datos["contexto"]})
         with self.assertRaises(PermissionError) as caso:
-            reportes.enviar({**datos, "editor": "ajeno"})
+            reports.enviar({**datos, "editor": "ajeno"})
         self.assertIn("biblioteca", str(caso.exception))
         remote.borrar_token()
 
@@ -426,8 +426,8 @@ class TestRemoto(unittest.TestCase):
         for ref, tipo, texto in (("../x", "duda", "texto suficiente"), ("pruebas-demo", "queja", "texto suficiente"),
                                  ("pruebas-demo", "duda", "corto"), ("desconocido", "duda", "texto suficiente")):
             with self.subTest(ref=ref, tipo=tipo), self.assertRaises(ValueError):
-                reportes.armar(ref, tipo, texto)
-        self.assertEqual(reportes.armar("ana/otro@2.0.0", "mejora", "Falta un ejemplo")["version"], "2.0.0")
+                reports.armar(ref, tipo, texto)
+        self.assertEqual(reports.armar("ana/otro@2.0.0", "mejora", "Falta un ejemplo")["version"], "2.0.0")
 
     def test_reportar_desde_la_cli_simula_o_envia_con_si(self):
         import contextlib

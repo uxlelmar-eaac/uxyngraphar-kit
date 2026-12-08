@@ -66,7 +66,7 @@ class TestContrato(unittest.TestCase):
         self.assertEqual(r["conversacion"], 12)
         cambios = [c for a in r["acciones"] for c in a.get("cambios") or []]
         self.assertEqual({c["ruta"] for c in cambios}, {"prompts/agente.uxyn.md", "config/limites.json"})
-        with mock.patch.object(remoto, "_pedir_json") as servidor:
+        with mock.patch.object(remote, "_pedir_json") as servidor:
             p = agente.progreso("turno-123456")
         servidor.assert_not_called()
         self.assertTrue(p["en_vivo"])
@@ -92,7 +92,7 @@ class TestTurnoEnVivo(unittest.TestCase):
         agente._ESTADO["sin_stream"] = False
         agente._PROGRESO_LOCAL.clear()
         self.addCleanup(agente._ESTADO.__setitem__, "sin_stream", False)
-        servidor = mock.patch.object(remoto, "servidor", return_value="http://127.0.0.1:9/v1")
+        servidor = mock.patch.object(remote, "servidor", return_value="http://127.0.0.1:9/v1")
         servidor.start()
         self.addCleanup(servidor.stop)
 
@@ -103,7 +103,7 @@ class TestTurnoEnVivo(unittest.TestCase):
             pedidos.append(pedido)
             return _Respuesta(_sse(CONTRATO["ejemplo_eventos"]))
 
-        with mock.patch("urllib.request.urlopen", side_effect=abrir), mock.patch.object(remoto, "_pedir_json") as clasico:
+        with mock.patch("urllib.request.urlopen", side_effect=abrir), mock.patch.object(remote, "_pedir_json") as clasico:
             r = agente.turno("mejora los prompts", borrador="contratos-de-pago", progreso_id="turno-abcdef12")
         clasico.assert_not_called()
         self.assertEqual(pedidos[0].full_url, "http://127.0.0.1:9/v1/me/agente/turno/stream")
@@ -118,7 +118,7 @@ class TestTurnoEnVivo(unittest.TestCase):
 
         respuesta = (200, {"conversacion": 1, "respuesta": "ok", "acciones": [], "propuestas": []})
         with mock.patch("urllib.request.urlopen", side_effect=no_existe) as abrir, \
-                mock.patch.object(remoto, "_pedir_json", return_value=respuesta) as clasico:
+                mock.patch.object(remote, "_pedir_json", return_value=respuesta) as clasico:
             self.assertEqual(agente.turno("hola")["respuesta"], "ok")
             self.assertEqual(agente.turno("otra vez")["respuesta"], "ok")
         self.assertEqual(abrir.call_count, 1)
@@ -128,19 +128,19 @@ class TestTurnoEnVivo(unittest.TestCase):
     def test_sin_conexion_no_desactiva_el_stream(self):
         respuesta = (200, {"conversacion": 1, "respuesta": "ok", "acciones": [], "propuestas": []})
         with mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("rechazada")), \
-                mock.patch.object(remoto, "_pedir_json", return_value=respuesta):
+                mock.patch.object(remote, "_pedir_json", return_value=respuesta):
             agente.turno("hola")
         self.assertFalse(agente._ESTADO["sin_stream"])
 
     def test_respuesta_que_no_es_sse_vuelve_al_clasico(self):
         respuesta = (200, {"conversacion": 1, "respuesta": "clásico", "acciones": [], "propuestas": []})
         with mock.patch("urllib.request.urlopen", return_value=_Respuesta([b"{}"], tipo="application/json")), \
-                mock.patch.object(remoto, "_pedir_json", return_value=respuesta):
+                mock.patch.object(remote, "_pedir_json", return_value=respuesta):
             self.assertEqual(agente.turno("hola")["respuesta"], "clásico")
 
     def test_error_sin_ia_en_el_stream_llega_con_codigo(self):
         with mock.patch("urllib.request.urlopen", return_value=_Respuesta(_sse([CONTRATO["ejemplo_error"]]))), \
-                mock.patch.object(remoto, "_pedir_json") as clasico, self.assertRaises(agente.AgenteError) as ctx:
+                mock.patch.object(remote, "_pedir_json") as clasico, self.assertRaises(agente.AgenteError) as ctx:
             agente.turno("hola")
         clasico.assert_not_called()
         self.assertEqual(ctx.exception.codigo, "SIN_IA")
@@ -154,7 +154,7 @@ class TestTurnoEnVivo(unittest.TestCase):
 
     def test_tiempo_agotado_no_repite_el_turno(self):
         with mock.patch("urllib.request.urlopen", side_effect=TimeoutError()), \
-                mock.patch.object(remoto, "_pedir_json") as clasico, self.assertRaises(agente.AgenteNoDisponible):
+                mock.patch.object(remote, "_pedir_json") as clasico, self.assertRaises(agente.AgenteNoDisponible):
             agente.turno("hola")
         clasico.assert_not_called()
 

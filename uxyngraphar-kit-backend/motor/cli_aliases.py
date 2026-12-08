@@ -166,7 +166,7 @@ SUBACTION_EN_TO_ES: dict[str, dict[str, str]] = {
         "activate": "activar", "delete": "borrar",
     },
     "conexiones": {"show": "ver", "connect": "conectar", "disconnect": "desconectar"},
-    "git": {"show": "ver", "ignore": "ignorar", "track": "subir"},
+    "git": {"show": "ver", "ignore": "ignorar", "push": "subir"},
     "respaldo": {
         "show": "ver", "token": "token", "configure": "configurar",
         "test": "probar", "now": "ahora", "remove": "quitar", "if-due": "si-toca",
@@ -200,6 +200,7 @@ CHOICE_EN_TO_ES: dict[str, dict[str, str]] = {
     },
     "--formato": {"text": "texto", "json": "json"},
     "--tipo": {"issue": "problema", "improvement": "mejora", "question": "duda"},
+    "--type": {"issue": "problema", "improvement": "mejora", "question": "duda"},
     "--alcance": {"all": "todo", "tool": "herramienta", "projects": "proyectos", "shortcuts": "accesos"},
     "--frecuencia": {"change": "cambio", "daily": "diaria", "weekly": "semanal", "manual": "manual"},
 }

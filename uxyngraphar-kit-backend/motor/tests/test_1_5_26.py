@@ -303,7 +303,7 @@ class TestMismosSistemasEnLosDosSitios(ConCatalogo):
 
     def test_borradores_solo_en_la_web_aparecen_y_se_organizan(self):
         filas = [{"slug": "revision-de-codigo", "titulo": "Revisión de código", "publicado": False}]
-        with mock.patch.object(creador, "borradores", return_value=filas):
+        with mock.patch.object(creator, "borradores", return_value=filas):
             v = my_systems.vista(self.cat)
             my_systems.crear_carpeta("Web", raiz=self.cat)
             cid = my_systems.leer(self.cat)["carpetas"][0]["id"]
@@ -313,7 +313,7 @@ class TestMismosSistemasEnLosDosSitios(ConCatalogo):
         self.assertEqual(ids["revision-de-codigo"]["estado"], "web")
         self.assertEqual(ids["contratos-de-pago"]["estado"], "local")
         # sin red, la carpeta del borrador web no se pierde: se usa lo recordado
-        with mock.patch.object(creador, "borradores", side_effect=OSError("sin red")):
+        with mock.patch.object(creator, "borradores", side_effect=OSError("sin red")):
             v2 = my_systems.vista(self.cat)
         self.assertEqual(v2["web"], "recordados")
         self.assertEqual({s["id"]: s["carpeta"] for s in v2["sistemas"]}["revision-de-codigo"], cid)
@@ -327,7 +327,7 @@ class TestMismosSistemasEnLosDosSitios(ConCatalogo):
 class TestSesionCaducadaNoRompeProyectos(unittest.TestCase):
     def test_versiones_remotas_sin_sesion_son_vacias(self):
         import fuentes
-        with mock.patch.object(fuentes.remoto, "versiones_disponibles", side_effect=PermissionError("sin sesión")):
+        with mock.patch.object(fuentes.remote, "versiones_disponibles", side_effect=PermissionError("sin sesión")):
             self.assertEqual(fuentes.remotas(), {})
 
 

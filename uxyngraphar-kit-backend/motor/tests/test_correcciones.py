@@ -152,17 +152,17 @@ class TestHerramienta(Entorno):
     def test_actualizar_en_fondo_con_oserror_termina_en_error_y_se_puede_reintentar(self):   # C-05
         def esperar():
             for _ in range(200):
-                if herramienta.progreso()["estado"] != "en_curso":
+                if tool.progreso()["estado"] != "en_curso":
                     break
                 time.sleep(0.05)
-            return herramienta.progreso()
+            return tool.progreso()
 
-        with mock.patch.object(herramienta, "descargar_instalador", side_effect=OSError(28, "No queda espacio")) as descarga:
-            herramienta.actualizar()
+        with mock.patch.object(tool, "descargar_instalador", side_effect=OSError(28, "No queda espacio")) as descarga:
+            tool.actualizar()
             p = esperar()
             self.assertEqual(p["estado"], "error")
             self.assertTrue(any("No queda espacio" in linea for linea in p["lineas"]), p["lineas"])
-            herramienta.actualizar()
+            tool.actualizar()
             self.assertEqual(esperar()["estado"], "error")
             self.assertEqual(descarga.call_count, 2, "se puede volver a intentar: no se queda «en_curso»")
 
@@ -179,7 +179,7 @@ class TestHerramienta(Entorno):
             return real(raiz, *a, **k)
 
         with mock.patch.object(repo, "actualizar", side_effect=actualizar) as llamado:
-            filas = {f["nombre"]: f for f in herramienta.actualizar_proyectos()}
+            filas = {f["nombre"]: f for f in tool.actualizar_proyectos()}
         self.assertEqual(llamado.call_count, 3)
         self.assertEqual((filas["a"]["error"], filas["c"]["error"]), ("", ""))
         self.assertIn("PermissionError", filas["b"]["error"])
@@ -299,10 +299,10 @@ class TestApi(ConServidor):
         self.assertFalse(generate.ruta_flujo(self.app).exists())
 
     def test_error_no_previsto_responde_500_con_registro(self):   # C-13
-        with mock.patch.dict(rutas_panel.GET, {"/api/catalogo": mock.Mock(side_effect=RuntimeError("fallo raro"))}):
+        with mock.patch.dict(rutas_panel.GET, {"/api/catalog": mock.Mock(side_effect=RuntimeError("fallo raro")), "/api/catalogo": mock.Mock(side_effect=RuntimeError("fallo raro"))}):
             codigo, _ = self.error("/api/catalogo")
         self.assertEqual(codigo, 500)
-        with mock.patch.dict(rutas_panel.GET, {"/api/catalogo": mock.Mock(side_effect=KeyError("interno"))}):
+        with mock.patch.dict(rutas_panel.GET, {"/api/catalog": mock.Mock(side_effect=KeyError("interno")), "/api/catalogo": mock.Mock(side_effect=KeyError("interno"))}):
             try:
                 self.pedir("/api/catalogo")
             except Exception as e:  # noqa: BLE001
@@ -393,7 +393,7 @@ class TestHallazgosNuevos(Entorno):
         a, b = self.repo_git("a"), self.repo_git("b")
         projects.agregar([str(a), str(b)])
         real = projects.resumen
-        with mock.patch.object(proyectos, "resumen", side_effect=lambda r, v=None: (_ for _ in ()).throw(OSError("roto"))
+        with mock.patch.object(projects, "resumen", side_effect=lambda r, v=None: (_ for _ in ()).throw(OSError("roto"))
                                if Path(r).name == "a" else real(r, v)):
             filas = {f["nombre"]: f for f in projects.resumenes()}
         self.assertIn("roto", filas["a"]["error"])
@@ -425,7 +425,7 @@ class TestClaudeMd(Entorno):
     def test_un_fallo_restaura_claude_md(self):
         app = self.repo_git("app")
         (app / "CLAUDE.md").write_text("propio\n", encoding="utf-8")
-        with mock.patch.object(generar, "flujo_inicial", side_effect=RuntimeError("fallo")):
+        with mock.patch.object(generate, "flujo_inicial", side_effect=RuntimeError("fallo")):
             with self.assertRaises(RuntimeError):
                 repo.instalar(app, ["pruebas-demo"])
         self.assertEqual((app / "CLAUDE.md").read_text(encoding="utf-8"), "propio\n")

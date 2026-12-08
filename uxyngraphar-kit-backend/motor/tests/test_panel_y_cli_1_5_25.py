@@ -121,11 +121,11 @@ class TestCliQuitar(ConProyecto):
 
 class TestSinIA(unittest.TestCase):
     def test_ayuda_solo_cuando_falta_la_ia(self):
-        ayuda = ia_local.ayuda_sin_ia("Añade una clave de IA en «Cuenta → IA y conexiones» para usar el agente.")
+        ayuda = local_ai.ayuda_sin_ia("Añade una clave de IA en «Cuenta → IA y conexiones» para usar el agente.")
         for texto in ("Cuenta → IA y conexiones", "Ollama", "LM Studio", "Claude Code", "Codex", "Copilot", "Qwen Code",
                       "uxyngraphar creador modelos"):
             self.assertIn(texto, ayuda)
-        self.assertEqual(ia_local.ayuda_sin_ia("HTTP 500"), "")
+        self.assertEqual(local_ai.ayuda_sin_ia("HTTP 500"), "")
 
     def test_la_cli_imprime_la_ayuda(self):
         err = io.StringIO()

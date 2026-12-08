@@ -158,7 +158,7 @@ class TestRepo(Base):
         repo.instalar(self.repo, ["pruebas-otras"], self.cat, sistema_base="pruebas-otras")
         flujo = generate.leer_flujo(self.repo)
         self.assertEqual((flujo["modo"], flujo["trabajar_con"]), ("trabajar_con", "pruebas-otras"))
-        self.assertIn("aplícalo en **cada** pedido", (self.repo / "AGENTES.md").read_text(encoding="utf-8"))
+        self.assertIn("se aplica en cada pedido", (self.repo / "AGENTES.md").read_text(encoding="utf-8"))
 
     def test_protecciones_siguen_a_los_sistemas(self):
         ajustes = self.repo / ".claude" / "settings.json"
@@ -180,7 +180,11 @@ class TestRepo(Base):
         self.assertEqual(json.loads(ajustes.read_text(encoding="utf-8"))["permissions"]["deny"], deny)
         repo.quitar(self.repo, "pruebas-demo")
         repo.quitar(self.repo, "pruebas-otras")
-        self.assertEqual(json.loads(ajustes.read_text(encoding="utf-8"))["permissions"]["deny"], ["Read(.env)"])
+        deny_final = json.loads(ajustes.read_text(encoding="utf-8"))["permissions"]["deny"]
+        self.assertIn("Read(.env)", deny_final)
+        self.assertNotIn("Edit(.uxyngraphar/trabajo/pruebas-demo/reglas/**)", deny_final)
+        self.assertIn("Edit(.uxyngraphar/sistemas-de-gobernanza/**)", deny_final,
+                      "el núcleo proceso/ sigue protegido aunque no queden sistemas de catálogo")
         self.assertFalse((self.repo / ".cursorignore").exists())
 
     def test_catalogo_completo_no_instala_ci(self):
@@ -208,7 +212,7 @@ class TestLanzador(unittest.TestCase):
         with mock.patch.object(uxyngraphar.cli, "main", return_value=0) as catalogo_main, \
                 mock.patch.object(uxyngraphar, "cmd_version", return_value=0) as herramienta:
             uxyngraphar.main(["version", "pruebas-demo", "menor"])
-            catalogo_main.assert_called_once_with(["version", "pruebas-demo", "menor"])
+            catalogo_main.assert_called_once_with(["version", "pruebas-demo", "minor"])
             uxyngraphar.main(["version"])
             herramienta.assert_called_once()
 

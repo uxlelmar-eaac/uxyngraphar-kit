@@ -1,4 +1,4 @@
-"""Pruebas de los flujos guardados: guardar, validar, aplicar a proyectos, duplicar, exportar e importar."""
+"""Pruebas de los flujos guardados: guardar, validar, aplicar a projects, duplicar, exportar e importar."""
 
 from __future__ import annotations
 

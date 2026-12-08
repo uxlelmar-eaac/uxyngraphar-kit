@@ -41,8 +41,8 @@ class TestCarpetas(Entorno):
         ms.mover(["pruebas-otras"], b, antes="pruebas-demo")
         v = ms.vista()
         self.assertEqual([s["id"] for s in v["sistemas"] if s["carpeta"] == b], ["pruebas-otras", "pruebas-demo"])
-        # persistido en .organization.json dentro del catálogo y sin mover carpetas en el disco
-        datos = json.loads((self.cat / ".organization.json").read_text(encoding="utf-8"))
+        # persistido en .organizacion.json dentro del catálogo y sin mover carpetas en el disco
+        datos = json.loads((self.cat / ".organizacion.json").read_text(encoding="utf-8"))
         self.assertEqual(datos["sistemas"]["pruebas-demo"]["carpeta"], b)
         self.assertTrue((self.cat / "pruebas-demo" / "sistema.uxyn.json").is_file())
         self.assertEqual(sorted(m["id"] for m in catalog.listar()), ["pruebas-demo", "pruebas-otras"])
@@ -72,7 +72,7 @@ class TestCarpetas(Entorno):
         self.assertTrue((self.cat / "pruebas-demo").is_dir(), "borrar una carpeta no borra sistemas")
 
     def test_lo_que_falta_va_a_la_raiz_y_lo_viejo_se_olvida(self):
-        (self.cat / ".organization.json").write_text(json.dumps({
+        (self.cat / ".organizacion.json").write_text(json.dumps({
             "carpetas": [{"id": "c-1", "nombre": "A", "padre": "c-2"}, {"id": "c-2", "nombre": "B", "padre": "c-1"},
                          {"id": "c-1", "nombre": "repetida"}, {"nombre": "sin id"}],
             "sistemas": {"ya-no-existe": {"carpeta": "c-1"}, "pruebas-demo": {"carpeta": "c-9"}},
@@ -82,13 +82,13 @@ class TestCarpetas(Entorno):
         self.assertIn(None, [c["padre"] for c in org["carpetas"]], "el ciclo se rompe")
         self.assertEqual(org["sistemas"], {})
         self.assertEqual(org["orden"], ["pruebas-otras"])
-        self.assertEqual(json.loads((self.cat / ".organization.json").read_text(encoding="utf-8")), org, "se guarda limpio")
-        (self.cat / ".organization.json").write_text("{roto", encoding="utf-8")
+        self.assertEqual(json.loads((self.cat / ".organizacion.json").read_text(encoding="utf-8")), org, "se guarda limpio")
+        (self.cat / ".organizacion.json").write_text("{roto", encoding="utf-8")
         self.assertEqual(ms.vista()["carpetas"], [])
 
     def test_el_archivo_no_es_un_sistema(self):
         ms.crear_carpeta("A")
-        self.assertNotIn(".organization.json", catalog._sistemas(None))  # noqa: SLF001
+        self.assertNotIn(".organizacion.json", catalog._sistemas(None))  # noqa: SLF001
         self.assertEqual(catalog.versiones(), {"pruebas-demo": "0.1.0", "pruebas-otras": "0.1.0"})
 
 

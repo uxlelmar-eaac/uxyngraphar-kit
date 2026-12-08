@@ -192,7 +192,7 @@ class ConAgentes(Entorno):
 class TestDeteccion(ConAgentes):
     def test_codex_no_se_detecta_por_nuestra_carpeta_ni_deja_restos(self):
         import local_ai
-        with mock.patch.object(ia_local, "ejecutable", return_value=None):
+        with mock.patch.object(local_ai, "ejecutable", return_value=None):
             connections.conectar("codex", [str(self.app)])
             self.assertFalse(connections.detectar("codex"), "~/.codex solo con nuestro bloque no es Codex instalado")
             connections.desconectar("codex", [str(self.app)])
@@ -201,7 +201,7 @@ class TestDeteccion(ConAgentes):
 
     def test_claude_de_claude_desktop(self):
         import local_ai
-        with mock.patch.object(ia_local, "ejecutable", side_effect=lambda p: "/apps/Claude/claude" if p == "claude" else None):
+        with mock.patch.object(local_ai, "ejecutable", side_effect=lambda p: "/apps/Claude/claude" if p == "claude" else None):
             self.assertTrue(connections.detectar("claude"))
             self.assertFalse(connections.detectar("gemini"))
 
@@ -225,7 +225,7 @@ class TestDesinstalarConexiones(ConAgentes):
 
     def test_comprobacion_final_veraz(self):
         connections.conectar("cursor", [str(self.app)])
-        with mock.patch.object(conexiones, "retirar_proyecto", return_value=([], [])):
+        with mock.patch.object(connections, "retirar_proyecto", return_value=([], [])):
             informe = uninstall.ejecutar("proyectos", [str(self.app)])
         self.assertTrue(informe["pendiente"], "si queda la entrada MCP, lo dice")
         self.assertNotIn("no queda nada", uninstall.texto_informe(informe))
@@ -239,7 +239,7 @@ class TestAccesos(Entorno):
             self.assertEqual(codigo, 1)
             self.assertIn("no he cambiado nada", err)
             with self.assertRaises(ValueError):
-                herramienta.cambiar_accesos(["menu", "fooo"])
+                tool.cambiar_accesos(["menu", "fooo"])
             quitar.assert_not_called()
 
 
@@ -334,7 +334,7 @@ class TestHTTPErrorCerrado(Entorno):
     def test_pedir_y_pedir_json_cierran(self):
         for funcion in (lambda: remote._pedir("/a"), lambda: remote._pedir_json("/a")):
             e = self.error_http(500)
-            with mock.patch.object(remoto, "servidor", return_value="http://x"), \
+            with mock.patch.object(remote, "servidor", return_value="http://x"), \
                     mock.patch.object(remote.urllib.request, "urlopen", side_effect=e):
                 with contextlib.suppress(Exception):
                     funcion()

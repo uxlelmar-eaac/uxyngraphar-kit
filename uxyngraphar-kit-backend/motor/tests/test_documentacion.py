@@ -90,11 +90,15 @@ class TestDocumentacion(unittest.TestCase):
     def test_la_skill_crear_sistema_cita_comandos_que_existen(self):   # M-19
         import cli
         texto = (MOTOR / "skills" / "crear-sistema" / "SKILL.md").read_text(encoding="utf-8")
+        import cli_aliases
         comandos = set(cli.analizador()._subparsers._group_actions[0].choices)
+        comandos |= set(cli_aliases.ALL_ES_TO_EN) | set(cli_aliases.ALL_EN_TO_ES)
         citados = set(re.findall(r"\$U ([a-z][a-z-]+)", texto))
         self.assertTrue(citados)
         self.assertEqual(citados - comandos, set())
-        gen = set(cli.analizador()._subparsers._group_actions[0].choices["generar"]._subparsers._group_actions[0].choices)
+        gen_parser = cli.analizador()._subparsers._group_actions[0].choices.get("generate") or cli.analizador()._subparsers._group_actions[0].choices.get("generar")
+        gen = set(gen_parser._subparsers._group_actions[0].choices)
+        gen |= set(cli_aliases.SUBACTION_EN_BY_CMD.get("generate", {}))
         self.assertEqual(set(re.findall(r"\$U generar ([a-z]+)", texto)) - gen, set())
 
 

@@ -134,7 +134,7 @@ def matrix(name: str) -> dict:
 
 
 # 1.x compatibility aliases
-casa, fuentes, flujos_guardados, generar, proyectos = home_mod, sources_mod, saved_flows, generate, projects_mod
+casa, kit_home, fuentes, flujos_guardados, generar, proyectos = home_mod, home_mod, sources_mod, saved_flows, generate, projects_mod
 ARCHIVO, NOMBRE, CONTRATOS = FILE_NAME, NAME_RE, CONTRACTS_SYSTEM
 listar, _guardar, miembros, guardar, borrar = list_groups, _write_groups, members, save_group, delete_group
 _por_miembro, actualizar, aplicar_flujo = _per_member, update_group, apply_flow

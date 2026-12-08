@@ -60,8 +60,8 @@ AUDITED_ROUTES = {
     "/api/catalog/import": "importar sistema (zip, archivos o carpeta)",
 }
 for _en_path, _es_path in _api_aliases.EN_TO_ES.items():
-    if _es_path in AUDITED_ROUTES:
-        AUDITED_ROUTES.setdefault(_en_path, AUDITED_ROUTES[_es_path])
+    if _en_path in AUDITED_ROUTES:
+        AUDITED_ROUTES.setdefault(_es_path, AUDITED_ROUTES[_en_path])
 
 
 class MissingField(ValueError):

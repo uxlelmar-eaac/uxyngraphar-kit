@@ -64,8 +64,8 @@ class TestPlanYQuitar(ConProyecto):
         r = self.proyecto()
         otro = self.proyecto("otro")
         tercero = self.proyecto("tercero")
-        grupos.guardar("pareja", [str(r), str(otro)])
-        grupos.guardar("trio", [str(r), str(otro), str(tercero)])
+        groups.guardar("pareja", [str(r), str(otro)])
+        groups.guardar("trio", [str(r), str(otro), str(tercero)])
         modificar(r / SISTEMAS / "pruebas-demo" / "sistema.uxyn.md", "# cambiado por mí\n")
         (r / SISTEMAS / "notas-mias.md").write_text("mías\n", encoding="utf-8")
         res = qp.quitar(str(r), todo=True)
@@ -81,7 +81,7 @@ class TestPlanYQuitar(ConProyecto):
         self.assertFalse(projects.registrado(str(r)))
         self.assertEqual(res["grupos_borrados"], ["pareja"])
         self.assertEqual(res["grupos_actualizados"], ["trio"])
-        self.assertEqual(grupos.listar(), {"trio": [str(otro), str(tercero)]})
+        self.assertEqual(groups.listar(), {"trio": [str(otro), str(tercero)]})
         self.assertEqual(res["conservados"], [f"{SISTEMAS.as_posix()}/notas-mias.md"])
         self.assertEqual(res["restos"], [])
 
@@ -177,7 +177,7 @@ class TestPropuestasSinAtascos(unittest.TestCase):
             llamadas.append((ruta, dict(cuerpo) if isinstance(cuerpo, dict) else cuerpo, metodo))
             return respuestas.pop(0)
 
-        return mock.patch.object(remoto, "_pedir_json", side_effect=falso), llamadas
+        return mock.patch.object(remote, "_pedir_json", side_effect=falso), llamadas
 
     def test_una_propuesta_desfasada_devuelve_las_rutas_en_vez_de_un_error(self):
         conflicto = {"message": "Estos archivos cambiaron después de la propuesta; si la aceptas, se pierden esos cambios.",

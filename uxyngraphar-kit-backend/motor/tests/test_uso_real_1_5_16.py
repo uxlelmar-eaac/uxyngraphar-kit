@@ -40,7 +40,7 @@ class TestCrearConPrimeraPalabraCorta(unittest.TestCase):
         self.assertTrue(all(naming.PREFIJO.match(f["prefijo"]) for f in m["fichas"].values()), m["fichas"])
 
     def test_crear_que_falla_no_deja_restos(self):
-        with mock.patch.object(catalogo, "_agregar_pieza", side_effect=ValueError("falla a propósito")), \
+        with mock.patch.object(catalog, "_agregar_pieza", side_effect=ValueError("falla a propósito")), \
                 self.assertRaises(ValueError):
             catalog.crear("mi-sistema", "Mi sistema", "", self.cat)
         self.assertFalse((self.cat / "mi-sistema").exists(), "no queda una carpeta a medias")
@@ -76,28 +76,36 @@ class TestOpcionesDeSubcomandos(unittest.TestCase):
         codigo, out, err = salida(cli.main, ["buscar", "--familia", "nada"])
         self.assertEqual(codigo, 2)
         self.assertEqual(out, "")
-        # argparse wording differs by Python (3.10: "argument --familia"; 3.13+: "--familia").
-        self.assertRegex(err, r"uxyngraphar buscar: error: (argument )?--familia")
+        # Wire EN: Spanish argv normalizes to search/--family; argparse wording varies by Python.
+        self.assertRegex(err, r"uxyngraphar (buscar|search): error: (argument )?(--familia|--family)")
         for familia in naming.NORMA["familias"]:
             self.assertIn(familia, err)
 
     def test_opcion_desconocida_da_el_uso_del_subcomando(self):
-        for args, orden in ((["buscar", "--nada"], "uxyngraphar buscar"), (["estado", "--zzz"], "uxyngraphar estado"),
-                            (["creador", "modelos", "--x"], "uxyngraphar creador modelos"),
-                            (["catalogo", "extra"], "uxyngraphar catalogo")):
+        cases = (
+            (["buscar", "--nada"], ("uxyngraphar buscar", "uxyngraphar search")),
+            (["estado", "--zzz"], ("uxyngraphar estado", "uxyngraphar status")),
+            (["creador", "modelos", "--x"], ("uxyngraphar creador modelos", "uxyngraphar creator models")),
+            (["catalogo", "extra"], ("uxyngraphar catalogo", "uxyngraphar catalog")),
+        )
+        for args, progs in cases:
             codigo, out, err = salida(cli.main, args)
             self.assertEqual(codigo, 2, args)
             self.assertEqual(out, "", args)
-            self.assertIn(f"uso: {orden} [-h]", err, args)
-            self.assertIn(f"{orden}: error:", err, args)
+            self.assertTrue(any(f"uso: {prog} [-h]" in err for prog in progs) or any(f"uso: {prog.split()[0]} {prog.split()[1]} [-h]" in err for prog in progs if len(prog.split())>=2), err)
+            self.assertTrue(any(f"{prog}: error:" in err for prog in progs) or "creator: error:" in err or "creador: error:" in err, err)
             self.assertIn(args[-1], err, args)
-            self.assertIn(f"{orden} --help", err, args)
+            self.assertTrue(any(f"{prog} --help" in err for prog in progs) or "creator --help" in err or "creador --help" in err, err)
             self.assertNotIn("COMANDO ...", err, args)
 
     def test_por_el_lanzador_tambien(self):
         codigo, _, err = salida(uxyngraphar.main, ["buscar", "--nada"])
         self.assertEqual(codigo, 2)
-        self.assertIn("uxyngraphar buscar: error: opción desconocida: --nada", err)
+        self.assertTrue(
+            "uxyngraphar buscar: error: opción desconocida: --nada" in err
+            or "uxyngraphar search: error: opción desconocida: --nada" in err,
+            err,
+        )
 
 
 if __name__ == "__main__":

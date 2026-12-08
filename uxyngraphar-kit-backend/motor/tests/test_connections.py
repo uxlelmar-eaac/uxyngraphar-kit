@@ -38,12 +38,12 @@ class PruebasConexiones(unittest.TestCase):
         parche = mock.patch.dict(os.environ, {"UXYNGRAPHAR_INICIO_AGENTES": str(self.inicio)})
         parche.start()
         self.addCleanup(parche.stop)
-        connections.kit_home.escribir_json(connections.ESTADO, {})
+        connections.casa.escribir_json(connections.ESTADO, {})
 
     def test_detectar_por_carpeta(self):
         import local_ai
         (self.inicio / ".gemini").mkdir()
-        with mock.patch.object(ia_local, "ejecutable", return_value=None):
+        with mock.patch.object(local_ai, "ejecutable", return_value=None):
             self.assertTrue(connections.detectar("gemini"))
             self.assertFalse(connections.detectar("cursor"))
 
@@ -156,8 +156,8 @@ class PruebasMcp(unittest.TestCase):
         self.assertFalse(datos["solo_lectura"])
         self.assertTrue(datos["escritura_confirmada"])
         nombres = {h["nombre"] for h in datos["herramientas"]}
-        self.assertIn("guia_mcp", nombres)
-        self.assertIn("reparar_proyecto", nombres)
+        self.assertIn("mcp_guide", nombres)
+        self.assertIn("repair_project", nombres)
         self.assertTrue(any(h.get("capa") == "escritura" for h in datos["herramientas"]))
         self.assertIn("command", datos["mcp_manual"])
         self.assertIn("args", datos["mcp_manual"])

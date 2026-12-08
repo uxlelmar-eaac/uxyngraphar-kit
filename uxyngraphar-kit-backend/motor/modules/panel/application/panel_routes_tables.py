@@ -125,9 +125,9 @@ GET = {
     "/api/catalog/completeness": lambda d: catalog.completitud(_require_field(d, "id")),
     "/api/catalog/pending": lambda d: generator.pendientes(_require_field(d, "id")),
     "/api/catalog/template-spec": lambda d: generator.plantilla_spec(d.get("id") or "contratos-de-pago", d.get("familia") or "proceso"),
-    "/api/creator/models": lambda _d: __import__("ia_local").modelos(),
-    "/api/ai/subscriptions": lambda _d: __import__("ia_local").suscripciones(),
-    "/api/ai/subscriptions/status": lambda d: __import__("ia_local").estado_sesion_cli(_require_field(d, "id", str)),
+    "/api/creator/models": lambda _d: __import__("local_ai").modelos(),
+    "/api/ai/subscriptions": lambda _d: __import__("local_ai").suscripciones(),
+    "/api/ai/subscriptions/status": lambda d: __import__("local_ai").estado_sesion_cli(_require_field(d, "id", str)),
     "/api/creator/drafts": lambda _d: __import__("creador").borradores(),
     "/api/agent/info": _uxyn_retired,
     "/api/github": lambda _d: __import__("respaldo_github").configuracion(),
@@ -206,10 +206,10 @@ POST = {
     "/api/repo/git": lambda d: __import__("git_ignorar").cambiar(_writable_root(d), bool(_require_field(d, "ignorar", bool)), bool(d.get("dejar_de_seguir"))),
     "/api/connections/connect": lambda d: __import__("conexiones").conectar(_require_field(d, "agente", str), list(_require_field(d, "proyectos", list))),
     "/api/connections/disconnect": lambda d: __import__("conexiones").desconectar(_require_field(d, "agente", str), list(_require_field(d, "proyectos", list))),
-    "/api/ai/subscriptions/start": lambda d: __import__("ia_local").iniciar_sesion_cli(
+    "/api/ai/subscriptions/start": lambda d: __import__("local_ai").iniciar_sesion_cli(
         _require_field(d, "proveedor", str), abrir_navegador=d.get("abrir_navegador", True) is not False,
     ),
-    "/api/ai/subscriptions/cancel": lambda d: __import__("ia_local").cancelar_sesion_cli(_require_field(d, "id", str)),
+    "/api/ai/subscriptions/cancel": lambda d: __import__("local_ai").cancelar_sesion_cli(_require_field(d, "id", str)),
     "/api/agent/decide": _agent_decide,
     "/api/agent/fix": _uxyn_retired,
     "/api/reports/preview": lambda d: _report_action(d, send=False),
@@ -296,10 +296,10 @@ POST = {
 }
 
 for _en_path, _es_path in _api_aliases.EN_TO_ES.items():
-    if _es_path in GET:
-        GET.setdefault(_en_path, GET[_es_path])
-    if _es_path in POST:
-        POST.setdefault(_en_path, POST[_es_path])
+    if _en_path in GET:
+        GET.setdefault(_es_path, GET[_en_path])
+    if _en_path in POST:
+        POST.setdefault(_es_path, POST[_en_path])
 
 # 1.x compatibility aliases
 _conectar = _connect_view

@@ -47,7 +47,7 @@ class TestAnotacionesPanel(ConServidor):
         self.assertEqual(self.error("/api/anotaciones/crear", {**base, "tipo": "resaltado", "id": "no-existe"})[0], 400)
 
     def test_mejorar_fragmento_usa_la_ia_de_la_cuenta_con_uxyn(self):
-        with mock.patch.object(ia_local, "completar", return_value={"texto": "Nuevo texto", "modelo": "m", "proveedor": "servidor"}) as c:
+        with mock.patch.object(local_ai, "completar", return_value={"texto": "Nuevo texto", "modelo": "m", "proveedor": "servidor"}) as c:
             r = self.pedir("/api/creador/mejorar-fragmento", {"id": "pruebas-demo", "rel": "limites.uxyn.md", "fragmento": "algo",
                                                               "proveedor": "agente"})
         self.assertEqual(r["propuesta"], "Nuevo texto")

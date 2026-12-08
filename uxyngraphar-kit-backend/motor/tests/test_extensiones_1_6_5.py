@@ -162,7 +162,7 @@ class Declarar(Base):
 
     def test_cli_json(self):
         out = io.StringIO()
-        with mock.patch.object(catalogo, "catalogo", return_value=self.tmp), redirect_stdout(out):
+        with mock.patch.object(catalog, "catalogo", return_value=self.tmp), redirect_stdout(out):
             codigo = cli.main(["extension", self.pid, "declarar", "guias", "Guías del equipo", "--json"])
         self.assertIn(codigo, (0, None))
         r = json.loads(out.getvalue())

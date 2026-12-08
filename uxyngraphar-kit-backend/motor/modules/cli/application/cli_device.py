@@ -56,7 +56,7 @@ def cmd_projects(args) -> int:
             res = remove_proj.quitar(path, bool(getattr(args, "todo", False)))
             for done in res["hechos"]:
                 print(f"  {done}")
-            if res["backup"]:
+            if res.get("backup") or res.get("respaldo"):
                 print(f"  copia de lo que hab\u00edas modificado: {res['respaldo']}")
             for grp in res["grupos_borrados"]:
                 print(f"  grupo \u00ab{grp}\u00bb borrado (se quedaba con un solo proyecto)")
@@ -284,9 +284,9 @@ def cmd_backup(args) -> int:
 
 def _ids_or_all(args) -> list[str]:
     """Return requested ids or all local catalog ids when --todos is set."""
-    if not args.todos and not args.ids:
+    if not (getattr(args, "all", False) or getattr(args, "todos", False)) and not args.ids:
         raise ValueError(f"{args.cmd}: indica los ids de los sistemas o --todos")
-    ids = [m["id"] for m in catalog.listar()] if args.todos else list(args.ids)
+    ids = [m["id"] for m in catalog.listar()] if (getattr(args, "all", False) or getattr(args, "todos", False)) else list(args.ids)
     if not ids:
         raise ValueError(f"{args.cmd} --todos: el cat\u00e1logo local est\u00e1 vac\u00edo ({catalog.catalogo()})")
     return ids

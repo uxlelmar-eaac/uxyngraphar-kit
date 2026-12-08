@@ -245,7 +245,7 @@ def search_remote(query: str = "", family: str = "") -> list[dict]:
 
 
 # 1.x compatibility aliases (defined before submodule imports)
-artefacto, casa, esp = artifact, home_mod, spec
+artefacto, casa, kit_home, esp = artifact, home_mod, home_mod, spec
 SERVIDOR_POR_DEFECTO, CARPETA_CACHE = DEFAULT_SERVER, CACHE_DIR_NAME
 ARCHIVO_INDICE, ARCHIVO_BIBLIOTECA, ARCHIVO_SESION = INDEX_FILE, LIBRARY_FILE, SESSION_FILE
 VIGENCIA_INDICE, SEGUNDOS_RED, SEGUNDOS_INDICE, PAUSA_TRAS_FALLO = INDEX_TTL, NET_TIMEOUT, INDEX_TIMEOUT, FAIL_COOLDOWN

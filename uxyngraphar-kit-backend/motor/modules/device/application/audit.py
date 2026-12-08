@@ -67,5 +67,6 @@ def read_entries(limit: int = 100) -> list[dict]:
 
 # 1.x compatibility aliases
 casa = home_mod
+kit_home = home_mod
 ARCHIVO, ORIGEN, _candado = LOG_FILE, SOURCE, _lock
 ruta, registrar, leer = log_path, record, read_entries

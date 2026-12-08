@@ -87,7 +87,7 @@ def completar(carpeta: Path) -> Path:
     return carpeta
 
 
-def catalogo_de_prueba(carpeta: Path, *ids: str) -> Path:
+def catalog_de_prueba(carpeta: Path, *ids: str) -> Path:
     """Un catálogo con un sistema mínimo y válido por id (el kit llega sin sistemas)."""
     import catalog
     carpeta = Path(carpeta)

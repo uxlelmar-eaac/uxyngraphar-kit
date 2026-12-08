@@ -174,7 +174,7 @@ def list_summaries() -> list[dict]:
 
 
 # 1.x compatibility aliases
-casa, fuentes, esp, generar = home_mod, sources_mod, spec, generate
+casa, kit_home, fuentes, esp, generar = home_mod, home_mod, sources_mod, spec, generate
 ARCHIVO, IGNORAR, MAX_BUSQUEDA = FILE_NAME, IGNORED_DIRS, MAX_RESULTS
 listar, _guardar, _normalizar = list_projects, _save_projects, _normalize_path
 misma_carpeta, registrado, quitar = same_folder, is_registered, remove_project

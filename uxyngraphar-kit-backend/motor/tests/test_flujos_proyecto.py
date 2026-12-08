@@ -19,7 +19,7 @@ class TestBloqueGobernanza(unittest.TestCase):
         self.assertIn("no inventes un sistema ni codifiques a ciegas", texto.lower())
         self.assertIn("flujos/", texto)
         self.assertNotIn("No leas ni apliques", texto)
-        self.assertIn("aplícalo en **cada** pedido", texto)
+        self.assertIn("se aplica en cada pedido", texto)
 
 
 class TestFlujosProyecto(Entorno):
@@ -74,18 +74,18 @@ class TestFlujosProyecto(Entorno):
         repo.instalar(app, ["pruebas-demo"], self.cat, sistema_base="pruebas-demo")
 
         def args(**kw):
-            base = dict(repo=str(app), accion_flujo=None, nombre_o_id=None, descripcion="",
-                        modo=None, leer=None, secuencia=None, trabajar_con=None)
+            base = dict(repo=str(app), flow_action=None, nombre_o_id=None, description="",
+                        mode=None, read=None, sequence=None, work_with=None)
             base.update(kw)
             return Namespace(**base)
 
-        self.assertEqual(cmd_flujo(args(accion_flujo="guardar-como", nombre_o_id="Base")), 0)
-        self.assertEqual(cmd_flujo(args(accion_flujo="listar-presets")), 0)
-        self.assertEqual(cmd_flujo(args(modo="manual")), 0)
+        self.assertEqual(cmd_flujo(args(flow_action="save-as", nombre_o_id="Base")), 0)
+        self.assertEqual(cmd_flujo(args(flow_action="list-presets")), 0)
+        self.assertEqual(cmd_flujo(args(mode="manual")), 0)
         self.assertIsNone(generate.leer_flujo(app).get("preset"))
-        self.assertEqual(cmd_flujo(args(accion_flujo="activar", nombre_o_id="base")), 0)
+        self.assertEqual(cmd_flujo(args(flow_action="activate", nombre_o_id="base")), 0)
         self.assertEqual(generate.leer_flujo(app)["preset"], "base")
-        self.assertEqual(cmd_flujo(args(accion_flujo="borrar", nombre_o_id="base")), 0)
+        self.assertEqual(cmd_flujo(args(flow_action="delete", nombre_o_id="base")), 0)
 
 
 if __name__ == "__main__":

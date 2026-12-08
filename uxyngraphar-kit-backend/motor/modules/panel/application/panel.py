@@ -281,7 +281,7 @@ def make_handler(server_ref: dict):
 is_alive = procs.vivo
 
 # 1.x compatibility aliases
-casa, auditoria, procesos, rutas_panel = home_mod, audit, procs, panel_routes
+casa, kit_home, auditoria, procesos, rutas_panel = home_mod, home_mod, audit, procs, panel_routes
 ESTADO, INACTIVIDAD, MAX_CUERPO, MAX_CUERPO_IMPORTAR = STATE_FILE, IDLE_TIMEOUT, MAX_BODY, MAX_IMPORT_BODY
 CODIGO_SEGUNDOS, CABECERAS_SEGURIDAD, REGISTRO_ERRORES = CODE_TTL, SECURITY_HEADERS, ERROR_LOG_REL
 MAX_REGISTRO, TIPOS, METODOS, ERRORES_HTTP = MAX_LOG_BYTES, MIME_TYPES, ALLOWED_METHODS, HTTP_ERRORS

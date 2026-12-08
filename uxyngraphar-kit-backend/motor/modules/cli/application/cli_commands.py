@@ -28,7 +28,7 @@ def _missing_repo_error(args) -> str:
     needed = (
         args.cmd in REPO_REQUIRED_COMMANDS
         or (args.cmd == "naming" and args.action == "migrate")
-        or (args.cmd == "saved-flows" and args.action == "guardar")
+        or (args.cmd == "saved-flows" and args.action in ("save", "guardar"))
     )
     path = Path(str(getattr(args, "repo", "") or ".")).expanduser()
     if not needed or os.path.isdir(path):
@@ -121,7 +121,7 @@ def cmd_status(args) -> int:
 
 def cmd_verify(args) -> int:
     root = Path(args.repo).resolve()
-    results = repo.verificar(root, args.segundos, max(1, args.jobs))
+    results = repo.verificar(root, getattr(args, "seconds", getattr(args, "segundos", None)), max(1, args.jobs))
     code = repo.codigo_verificacion(results)
     if args.format == "json":
         _print_json({"formato": 1, "repo": str(root), "codigo": code, "resultados": results})
@@ -145,7 +145,7 @@ def cmd_scaffold(args) -> int:
     if not args.nombre:
         print("error: falta --nombre", file=sys.stderr)
         return 1
-    if not args.aplicar:
+    if not (getattr(args, "apply", False) or getattr(args, "aplicar", False)):
         for rel, exists in scaffolding.simular(root, args.id, args.variante, args.nombre):
             verb = "existe, se omitir\u00eda" if exists else "crear\u00eda"
             print(f"{verb}: {rel}")
@@ -183,19 +183,20 @@ def _print_pending(report: dict) -> None:
 
 
 def cmd_generate(args) -> int:
-    if args.action == "plantilla":
+    if args.action in ("template", "plantilla"):
         _print_json(generator.plantilla_spec(args.id, args.family))
         return 0
     if args.action == "pending":
         report = generator.pendientes(args.id)
         _print_json(report) if args.json else _print_pending(report)
         return 0 if report["listo"] else 1
-    raw = sys.stdin.read() if args.spec == "-" else Path(args.spec).read_text(encoding="utf-8")
+    spec_path = getattr(args, "spec", None) or getattr(args, "especificacion", None)
+    raw = sys.stdin.read() if spec_path == "-" else Path(spec_path).read_text(encoding="utf-8")
     try:
         spec_data = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise ValueError(f"la especificaci\u00f3n {home_mod.mensaje_de_error(exc)}") from exc
-    res = generator.desde_spec(spec_data, aplicar=args.aplicar)
+    res = generator.desde_spec(spec_data, aplicar=getattr(args, "apply", getattr(args, "aplicar", False)))
     if args.json:
         _print_json(res)
     else:
@@ -234,7 +235,7 @@ def cmd_validate(args) -> int:
             {
                 "id": m["id"], "version": m["version"], "titulo": m["titulo"],
                 "errores": m["errores"], "avisos": m.get("avisos", []),
-                **({"completitud": catalog.completitud(m["id"])} if args.completitud else {}),
+                **({"completitud": catalog.completitud(m["id"])} if getattr(args, "completeness", getattr(args, "completitud", False)) else {}),
                 **({"implementado": impl_map[m["id"]]} if require_impl else {}),
             }
             for m in rows
@@ -271,16 +272,18 @@ def cmd_validate(args) -> int:
 def cmd_groups(args) -> int:
     import groups
 
+    grupos = groups
+
     if args.action and not args.args:
         raise ValueError(f"grupos {args.action}: falta el nombre del grupo")
-    if args.action == "guardar":
+    if args.action in ("save", "guardar"):
         print("\n".join(f"{args.args[0]}: {r}" for r in grupos.guardar(args.args[0], args.args[1:])))
         return 0
-    if args.action == "borrar":
+    if args.action in ("delete", "borrar"):
         grupos.borrar(args.args[0])
         print(f"grupo borrado: {args.args[0]}")
         return 0
-    if args.action == "matriz":
+    if args.action in ("matrix", "matriz"):
         matrix = grupos.matriz(args.args[0])
         if args.json:
             _print_json(matrix)
@@ -294,8 +297,8 @@ def cmd_groups(args) -> int:
             ]
             print(sid + "\t" + "\t".join(formatted))
         return 0
-    if args.action in ("update", "verify", "aplicar-flujo"):
-        if args.action == "aplicar-flujo" and len(args.args) < 2:
+    if args.action in ("update", "verify", "apply-flow", "aplicar-flujo"):
+        if args.action in ("apply-flow", "aplicar-flujo") and len(args.args) < 2:
             raise ValueError("grupos aplicar-flujo NOMBRE ID")
         rows = (
             grupos.actualizar(args.args[0]) if args.action == "update"
@@ -323,8 +326,9 @@ def cmd_groups(args) -> int:
 def cmd_vocabulary(args) -> int:
     import vocabulary
 
+    vocabulario = vocabulary
     root = Path(args.repo).resolve()
-    if not args.aplicar:
+    if not (getattr(args, "apply", False) or getattr(args, "aplicar", False)):
         changes = vocabulario.plan(root)
         for change in changes:
             moved = f" \u2192 {change['destino']}" if change["destino"] != change["origen"] else ""
@@ -333,7 +337,7 @@ def cmd_vocabulary(args) -> int:
         print(f"{len(changes)} fichas por migrar{suffix}")
         return 0
     res = vocabulario.aplicar(root)
-    backup_note = f"; respaldo en {res['respaldo']}" if res["backup"] else ""
+    backup_note = f"; respaldo en {res.get('respaldo') or res.get('backup') or ''}" if (res.get("backup") or res.get("respaldo")) else ""
     print(f"{len(res['cambios'])} fichas migradas{backup_note}")
     return 0
 
