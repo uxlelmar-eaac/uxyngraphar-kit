@@ -14,7 +14,7 @@ La herramienta en este equipo (cada uno con --help):
                           [--con-catalogo] [--simular] [--si]       sin --alcance pregunta qué quitar
 
 Los sistemas que escribes (crear, generar, Taller) viven en el catálogo local, fuera de las versiones:
-~/.uxyngraphar/catalogo/ (o UXYNGRAPHAR_CATALOGO). Reparar, actualizar o cambiar de versión no los tocan.
+~/.uxyngraphar-local/catalogo/ (o UXYNGRAPHAR_CATALOGO). Reparar, actualizar o cambiar de versión no los tocan.
 """
 
 from __future__ import annotations

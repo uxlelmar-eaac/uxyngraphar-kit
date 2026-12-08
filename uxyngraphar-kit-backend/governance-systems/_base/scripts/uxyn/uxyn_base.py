@@ -2,7 +2,7 @@
 
 Parte del propio sistema (`scripts/uxyn/`); los sistemas nuevos lo reciben de `sistemas-de-gobernanza/_base/`. Solo librería estándar.
 El sistema vive en `<raiz-app>/.uxyngraphar/sistemas-de-gobernanza/<id>/` y escribe su trabajo en `<raiz-app>/.uxyngraphar/trabajo/<id>/`.
-La casa del kit en el equipo (`~/.uxyngraphar`) es otra ruta; aquí solo se habla de la carpeta del proyecto.
+La casa del kit en el equipo (`~/.uxyngraphar-local`) es otra ruta; aquí solo se habla de la carpeta del proyecto.
 """
 
 from __future__ import annotations
@@ -757,8 +757,19 @@ def carpeta_casa() -> Path:
     if propia:
         return Path(propia).expanduser().resolve()
     if os.name == "nt":
-        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "uxyngraphar"
-    return Path.home() / ".uxyngraphar"
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        nuevo, legado = base / "uxyngraphar-local", base / "uxyngraphar"
+    else:
+        nuevo, legado = Path.home() / ".uxyngraphar-local", Path.home() / ".uxyngraphar"
+    if nuevo.is_dir():
+        return nuevo.resolve()
+    if legado.is_dir() and any((legado / n).exists() for n in ("versiones", "actual", "casa.json", "instalacion.json")):
+        try:
+            legado.rename(nuevo)
+            return nuevo.resolve()
+        except OSError:
+            return legado.resolve()
+    return nuevo.resolve()
 
 
 def ruta_huella_flujo(raiz: Path) -> Path:

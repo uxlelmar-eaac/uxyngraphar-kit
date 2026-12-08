@@ -244,13 +244,30 @@ def tools_for_list() -> list[dict]:
     return out
 
 
+def _is_kit_home_marker(marker: Path) -> bool:
+    """True if this `.uxyngraphar` dir is (or was) the machine kit home, not a project."""
+    try:
+        import kit_home
+
+        if marker.resolve() == kit_home.carpeta().resolve():
+            return True
+    except (OSError, ValueError, ImportError):
+        pass
+    return any((marker / name).exists() for name in ("versiones", "actual", "casa.json", "instalacion.json"))
+
+
 def project_root(start: Path | None = None) -> Path | None:
-    """Walk upward from `start` (or UXYNGRAPHAR_PROJECT / cwd) to find `.uxyngraphar/`."""
+    """Walk upward from `start` (or UXYNGRAPHAR_PROJECT / cwd) to find project `.uxyngraphar/`.
+
+    Skips the machine kit home (`~/.uxyngraphar-local`, or a legacy `~/.uxyngraphar`
+    that holds versiones/casa.json) so MCP does not treat the user home as a project.
+    """
     import env_aliases
 
     current = (start or Path(env_aliases.env_get("UXYNGRAPHAR_PROJECT") or os.getcwd())).resolve()
     for folder in (current, *current.parents):
-        if (folder / base.CARPETA_RAIZ).is_dir():
+        marker = folder / base.CARPETA_RAIZ
+        if marker.is_dir() and not _is_kit_home_marker(marker):
             return folder
     return None
 

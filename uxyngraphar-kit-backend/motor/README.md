@@ -31,7 +31,7 @@ El instalador llega vacío. Los sistemas viven en el servidor (`/v1/sistemas`, A
 uxyngraphar buscar secretos          # busca en el servidor (sin red, en el último índice guardado)
 uxyngraphar info secretos-y-credenciales
 uxyngraphar instalar secretos-y-credenciales --repo .   # lo trae si hace falta y lo instala
-uxyngraphar cache                    # lo traído: ~/.uxyngraphar/sistemas-de-gobernanza/<editor>/<id>/<version>/
+uxyngraphar cache                    # lo traído: ~/.uxyngraphar-local/sistemas-de-gobernanza/<editor>/<id>/<version>/
 uxyngraphar sincronizar              # con sesión: trae tu biblioteca (lo obtenido, comprado y tuyo, ADR 0012)
 ```
 
@@ -42,7 +42,7 @@ cuando lo decides (`uxyngraphar actualizar` o el botón del panel, con respaldo 
 todo sigue funcionando con la caché.
 
 Quien escribe sistemas trabaja con un catálogo local (`UXYNGRAPHAR_CATALOGO`, `catalogo_local` en `casa.json` o, si
-no, `~/.uxyngraphar/catalogo/` con la herramienta instalada y este `sistemas-de-gobernanza/` en el repositorio; fuera de
+no, `~/.uxyngraphar-local/catalogo/` con la herramienta instalada y este `sistemas-de-gobernanza/` en el repositorio; fuera de
 `versiones/`, así que reparar, actualizar o cambiar de versión no lo tocan), conecta el equipo una vez con `uxyngraphar iniciar-sesion` (apruebas el código en la
 web; `uxyngraphar sesion` dice con qué cuenta y `cerrar-sesion` lo desconecta) y publica con `uxyngraphar publicar <id>`
 (o `--todos`, `--simular`). En CI, `UXYNGRAPHAR_TOKEN` con un token de automatización. Si un id está en local y en el servidor, se instala la versión más alta; a igual, la local.

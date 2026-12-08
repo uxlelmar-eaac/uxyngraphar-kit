@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.13.0
+
+- **Casa del kit → `~/.uxyngraphar-local`:** la instalación local del equipo (versiones, catálogo, recibos, alertas) deja de vivir en `~/.uxyngraphar` y pasa a `~/.uxyngraphar-local` (Windows: `%LOCALAPPDATA%/uxyngraphar-local`). Migra en caliente la carpeta legada y reescribe el lanzador. En cada **proyecto** la carpeta sigue siendo `.uxyngraphar/`.
+- **MCP / protecciones — sin falsos positivos en el home:** `project_root` y `comprobar` ignoran la casa del kit (y el home del usuario) al buscar `.uxyngraphar/`, para no alertar «faltan N reglas deny» cuando el cwd es `~`.
+
 ## 1.12.0
 
 - **Wire interno en inglés (ADR-0020):** cierra ADR-0017 — fachadas, parser CLI, registro MCP y rutas panel usan inglés canónico; el español queda solo como alias 1.x (`cli_aliases` / `mcp_aliases` / `api_aliases`) y en `locales/`. Protocolo de sistemas y layout `.uxyngraphar/` intactos.

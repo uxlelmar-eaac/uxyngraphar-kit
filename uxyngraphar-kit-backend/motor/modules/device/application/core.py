@@ -1,4 +1,4 @@
-"""Immutable core: external install receipts (`~/.uxyngraphar/recibos/`) and local alerts queue."""
+"""Immutable core: external install receipts (`~/.uxyngraphar-local/recibos/`) and local alerts queue."""
 from __future__ import annotations
 
 import hashlib

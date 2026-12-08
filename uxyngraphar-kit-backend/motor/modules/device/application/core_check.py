@@ -57,8 +57,27 @@ def _check_system(root: Path, folder: Path, *, network: bool = False) -> dict:
     }
 
 
-def _misaligned_protections(root: Path) -> str | None:
+def _looks_like_kit_home(marker: Path) -> bool:
+    """True if `marker` is the machine kit home (not a project's `.uxyngraphar/`)."""
     try:
+        import kit_home
+
+        if marker.resolve() == kit_home.carpeta().resolve():
+            return True
+    except (OSError, ValueError, ImportError):
+        pass
+    return any((marker / name).exists() for name in ("versiones", "actual", "casa.json", "instalacion.json"))
+
+
+def _misaligned_protections(root: Path) -> str | None:
+    """Compare expected deny rules; skip user home / kit home (not projects)."""
+    try:
+        root = Path(root).resolve()
+        marker = root / base.CARPETA_RAIZ
+        if not marker.is_dir() or _looks_like_kit_home(marker):
+            return None
+        if root == Path.home().resolve():
+            return None
         installed = generate.instalados(root)
         claude_path = root / protections.CLAUDE
         cfg = protections.leer_ajustes_claude(claude_path) if claude_path.is_file() else {}

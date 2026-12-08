@@ -1,4 +1,4 @@
-"""Local uxyngraphar home directory (`~/.uxyngraphar` or `UXYNGRAPHAR_HOME`) and JSON migrations."""
+"""Local uxyngraphar home directory (`~/.uxyngraphar-local` or `UXYNGRAPHAR_HOME`) and JSON migrations."""
 from __future__ import annotations
 
 import errno
@@ -145,8 +145,20 @@ def _compatible_backup(target_format: int) -> str:
     return ""
 
 
+def _rewrite_launchers_after_home_move(home: Path) -> None:
+    """Best-effort: bake the new home path into our launchers after a directory rename."""
+    try:
+        registro = read_json("instalacion.json", {}) or {}
+        ar.crear_lanzadores(str(home), registro if isinstance(registro, dict) else {})
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+
+
 def migrate() -> tuple[int, str]:
     """Bring home data to FORMATO_CASA (migrating forward or restoring backup on downgrade)."""
+    # Ensure kit home lives at ~/.uxyngraphar-local (may rename from ~/.uxyngraphar).
+    home = home_dir()
+    _rewrite_launchers_after_home_move(home)
     target_fmt = FORMATO_CASA
     current = current_format()
     if current > target_fmt:

@@ -14,19 +14,59 @@ import sys
 HOME = __HOME__
 
 
-def _leer(nombre):
+def _casa_por_defecto():
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+        return os.path.join(base, "uxyngraphar-local")
+    return os.path.join(os.path.expanduser("~"), ".uxyngraphar-local")
+
+
+def _casa_legada():
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+        return os.path.join(base, "uxyngraphar")
+    return os.path.join(os.path.expanduser("~"), ".uxyngraphar")
+
+
+def _parece_casa(path):
+    if not path or not os.path.isdir(path):
+        return False
+    for nombre in ("versiones", "actual", "casa.json", "instalacion.json"):
+        if os.path.exists(os.path.join(path, nombre)):
+            return True
+    return False
+
+
+def _resolver_home(home):
+    """Si el lanzador aún apunta a ~/.uxyngraphar (casa legada), pasa a ~/.uxyngraphar-local."""
+    legado = _casa_legada()
+    nuevo = _casa_por_defecto()
+    if os.path.normcase(os.path.abspath(home)) != os.path.normcase(os.path.abspath(legado)):
+        return home
+    if os.path.isdir(nuevo):
+        return nuevo
+    if _parece_casa(legado):
+        try:
+            os.rename(legado, nuevo)
+            return nuevo
+        except OSError:
+            return home
+    return home
+
+
+def _leer(raiz, nombre):
     try:
-        with open(os.path.join(HOME, nombre), encoding="utf-8") as f:
+        with open(os.path.join(raiz, nombre), encoding="utf-8") as f:
             return f.read()
     except OSError:
         return ""
 
 
-def _cli(version):
+def _cli(raiz, version):
     """motor/uxyngraphar.py de una versión completa de esta línea, o cadena vacía."""
     if not version:
         return ""
-    carpeta = os.path.join(HOME, "versiones", version)
+    carpeta = os.path.join(raiz, "versiones", version)
     try:
         with open(os.path.join(carpeta, ".completa"), encoding="utf-8") as f:
             marca = json.load(f)
@@ -45,37 +85,31 @@ def _clave(v):
         return ()
 
 
-def _casa_por_defecto():
-    if os.name == "nt":
-        base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
-        return os.path.join(base, "uxyngraphar")
-    return os.path.join(os.path.expanduser("~"), ".uxyngraphar")
-
-
 def main():
-    activa = _leer("actual").strip()
-    cli = _cli(activa)
+    home = _resolver_home(HOME)
+    activa = _leer(home, "actual").strip()
+    cli = _cli(home, activa)
     if not cli:   # plan B: la última versión buena, la anterior o la más reciente que esté completa
         try:
-            registro = json.loads(_leer("instalacion.json") or "{}")
+            registro = json.loads(_leer(home, "instalacion.json") or "{}")
         except ValueError:
             registro = {}
         try:
-            guardadas = sorted(os.listdir(os.path.join(HOME, "versiones")), key=_clave, reverse=True)
+            guardadas = sorted(os.listdir(os.path.join(home, "versiones")), key=_clave, reverse=True)
         except OSError:
             guardadas = []
         for v in [registro.get("ultima_buena"), registro.get("anterior")] + guardadas:
-            cli = _cli(v)
+            cli = _cli(home, v)
             if cli:
                 sys.stderr.write("Aviso: la versión activa de uxyngraphar ({}) no está completa; uso la {}. "
                                  "Ejecuta «uxyngraphar reparar» para dejarla bien.\\n".format(activa or "?", v))
                 break
     if not cli:
-        sys.stderr.write("uxyngraphar no está bien instalado en " + HOME + ". Vuelve a ejecutar el comando de instalación "
+        sys.stderr.write("uxyngraphar no está bien instalado en " + home + ". Vuelve a ejecutar el comando de instalación "
                          "de una línea: repara la herramienta sin tocar tus proyectos.\\n")
         return 1
-    if os.path.normcase(os.path.abspath(HOME)) != os.path.normcase(os.path.abspath(_casa_por_defecto())):
-        os.environ["UXYNGRAPHAR_HOME"] = HOME
+    if os.path.normcase(os.path.abspath(home)) != os.path.normcase(os.path.abspath(_casa_por_defecto())):
+        os.environ["UXYNGRAPHAR_HOME"] = home
     os.environ["UXYNGRAPHAR_LANZADOR"] = os.path.abspath(__file__)
     sys.argv[0] = cli
     runpy.run_path(cli, run_name="__main__")

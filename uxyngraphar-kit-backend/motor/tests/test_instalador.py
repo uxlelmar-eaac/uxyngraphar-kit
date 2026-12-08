@@ -71,7 +71,7 @@ class Entorno(unittest.TestCase):
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), manejador)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
-        self.uxy = self.home / ".uxyngraphar"
+        self.uxy = self.home / ".uxyngraphar-local"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("UXYNGRAPHAR_")}
         (self.t / "tmp").mkdir()
         self.env.update(HOME=str(self.home), USERPROFILE=str(self.home), SHELL="/bin/bash", UXYNGRAPHAR_URL_BASE=self.base, PYTHONIOENCODING="utf-8",

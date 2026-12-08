@@ -123,14 +123,70 @@ def python_issue(info=None):
     return "uxyngraphar necesita Python 3.10 o superior y este es {}.{}. {}".format(ver[0], ver[1], hint)
 
 
-def home_dir():
-    custom = os.environ.get("UXYNGRAPHAR_HOME")
-    if custom:
-        return os.path.abspath(os.path.expanduser(custom))
+# Machine kit home (versions, catalog, receipts). Distinct from per-project `.uxyngraphar/`.
+LOCAL_HOME = "uxyngraphar-local"
+LOCAL_HOME_DOT = "." + LOCAL_HOME
+LEGACY_HOME = "uxyngraphar"
+LEGACY_HOME_DOT = "." + LEGACY_HOME
+
+
+def _default_home():
     if IS_WINDOWS:
         base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
-        return os.path.join(base, "uxyngraphar")
-    return os.path.join(os.path.expanduser("~"), ".uxyngraphar")
+        return os.path.join(base, LOCAL_HOME)
+    return os.path.join(os.path.expanduser("~"), LOCAL_HOME_DOT)
+
+
+def _legacy_home():
+    if IS_WINDOWS:
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+        return os.path.join(base, LEGACY_HOME)
+    return os.path.join(os.path.expanduser("~"), LEGACY_HOME_DOT)
+
+
+def looks_like_kit_home(path):
+    """Return True if the folder looks like the machine kit home (not a project `.uxyngraphar/`)."""
+    if not path or not os.path.isdir(path):
+        return False
+    for name in ("versiones", "actual", "casa.json", "instalacion.json"):
+        if os.path.exists(os.path.join(path, name)):
+            return True
+    return False
+
+
+def _same_path(a, b):
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def _migrate_legacy_home(legacy, new):
+    if os.path.isdir(new):
+        return new
+    if not looks_like_kit_home(legacy):
+        return new
+    try:
+        os.rename(legacy, new)
+        return new
+    except OSError:
+        return legacy
+
+
+def home_dir():
+    """Kit data dir: `~/.uxyngraphar-local` (or `UXYNGRAPHAR_HOME`).
+
+    Hot-migrates from `~/.uxyngraphar` when that folder is the kit home, so it is not
+    mistaken for a project's `.uxyngraphar/`.
+    """
+    custom = os.environ.get("UXYNGRAPHAR_HOME")
+    new = _default_home()
+    legacy = _legacy_home()
+    if custom:
+        path = os.path.abspath(os.path.expanduser(custom))
+        if _same_path(path, legacy):
+            path = _migrate_legacy_home(legacy, new)
+            if _same_path(path, new):
+                os.environ["UXYNGRAPHAR_HOME"] = path
+        return path
+    return _migrate_legacy_home(legacy, new)
 
 
 def has_custom_home():
@@ -286,6 +342,8 @@ CATALOGO_AUTOR, RESPALDOS_CASA, PRIMERA_ATESTADA, OPCIONES = AUTHOR_CATALOG_NAME
 ErrorInstalacion, PASOS, MARCAS, MARCAS_ASCII, COLORES = InstallError, LOG_STEPS, BADGES, BADGES_ASCII, COLORS
 color_activo, formatear, decir, fallo, preparar_consola = is_color_enabled, format_message, say, fail, prepare_console
 problema_python, carpeta_home, home_propio, carpeta_bin = python_issue, home_dir, has_custom_home, bin_dir
+parece_casa_kit = looks_like_kit_home
+_casa_por_defecto, _casa_legada = _default_home, _legacy_home
 url_base, url_de, url_ultima, descargar, verificar_procedencia = base_url, release_url, latest_url, download_file, verify_provenance
 leer_sumas, version_de_sumas, ruta_segura, extraer_seguro = read_checksums, version_from_checksums, is_safe_zip_member, safe_extract
 

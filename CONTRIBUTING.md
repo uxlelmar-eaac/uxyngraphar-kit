@@ -14,7 +14,7 @@ python3 motor/uxyngraphar.py panel          # GUI del kit desde este árbol
 python3 motor/uxyngraphar.py panel --cerrar # cierra el panel abierto (libera el puerto)
 ```
 
-`sincronizar-comun` crea en cada sistema la copia local de `scripts/uxyn/` (git no la versiona: la fuente única es `governance-systems/_base/scripts/uxyn/`). Las pruebas usan una carpeta de uxyngraphar temporal: no tocan tu instalación. `motor/uxyngraphar.py panel` sí usa `~/.uxyngraphar` (o `UXYNGRAPHAR_HOME` si la defines).
+`sincronizar-comun` crea en cada sistema la copia local de `scripts/uxyn/` (git no la versiona: la fuente única es `governance-systems/_base/scripts/uxyn/`). Las pruebas usan una carpeta de uxyngraphar temporal: no tocan tu instalación. `motor/uxyngraphar.py panel` sí usa `~/.uxyngraphar-local` (o `UXYNGRAPHAR_HOME` si la defines).
 
 Opcional, como en CI (`.github/workflows/pruebas.yml`): `ruff check motor governance-systems/_base`, `mypy` sobre los módulos de la lista de CI (configuración en `pyproject.toml`) y la cobertura con su suelo (`motor/tests/cobertura.py`).
 

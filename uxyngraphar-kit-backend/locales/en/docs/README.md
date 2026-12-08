@@ -14,4 +14,4 @@ Single shared engine in `motor/`, governance protocol base in `governance-system
 
 ## Language Selection
 
-Set `UXYNGRAPHAR_LANG=en` (or `es`), pass `--lang en` on the CLI, or use the language selector in the panel sidebar (saved in `~/.uxyngraphar/casa.json`).
+Set `UXYNGRAPHAR_LANG=en` (or `es`), pass `--lang en` on the CLI, or use the language selector in the panel sidebar (saved in `~/.uxyngraphar-local/casa.json`).

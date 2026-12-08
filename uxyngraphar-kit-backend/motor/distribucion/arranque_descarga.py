@@ -135,14 +135,72 @@ def problema_python(info=None):
     return "uxyngraphar necesita Python 3.10 o superior y este es {}.{}. {}".format(v[0], v[1], como)
 
 
-def carpeta_home():
-    propia = os.environ.get("UXYNGRAPHAR_HOME")
-    if propia:
-        return os.path.abspath(os.path.expanduser(propia))
+# Casa del kit en el equipo (datos, versiones, catálogo). Distinta de la carpeta
+# `.uxyngraphar/` dentro de cada proyecto.
+CASA_LOCAL = "uxyngraphar-local"
+CASA_LOCAL_DOT = "." + CASA_LOCAL
+CASA_LEGADA = "uxyngraphar"
+CASA_LEGADA_DOT = "." + CASA_LEGADA
+
+
+def _casa_por_defecto():
     if ES_WINDOWS:
         base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
-        return os.path.join(base, "uxyngraphar")
-    return os.path.join(os.path.expanduser("~"), ".uxyngraphar")
+        return os.path.join(base, CASA_LOCAL)
+    return os.path.join(os.path.expanduser("~"), CASA_LOCAL_DOT)
+
+
+def _casa_legada():
+    if ES_WINDOWS:
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+        return os.path.join(base, CASA_LEGADA)
+    return os.path.join(os.path.expanduser("~"), CASA_LEGADA_DOT)
+
+
+def parece_casa_kit(path):
+    """True si la carpeta parece la casa del kit (no un `.uxyngraphar/` de proyecto)."""
+    if not path or not os.path.isdir(path):
+        return False
+    for nombre in ("versiones", "actual", "casa.json", "instalacion.json"):
+        if os.path.exists(os.path.join(path, nombre)):
+            return True
+    return False
+
+
+def _misma_ruta(a, b):
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def _migrar_casa_legada(legado, nuevo):
+    """Renombra ~/.uxyngraphar -> ~/.uxyngraphar-local si hace falta. Devuelve la ruta a usar."""
+    if os.path.isdir(nuevo):
+        return nuevo
+    if not parece_casa_kit(legado):
+        return nuevo
+    try:
+        os.rename(legado, nuevo)
+        return nuevo
+    except OSError:
+        return legado
+
+
+def carpeta_home():
+    """Carpeta de datos del kit: `~/.uxyngraphar-local` (o `UXYNGRAPHAR_HOME`).
+
+    Migra en caliente desde `~/.uxyngraphar` cuando esa carpeta es la casa del kit
+    (versiones/, casa.json, …), para no confundirla con `.uxyngraphar/` de un proyecto.
+    """
+    propio = os.environ.get("UXYNGRAPHAR_HOME")
+    nuevo = _casa_por_defecto()
+    legado = _casa_legada()
+    if propio:
+        path = os.path.abspath(os.path.expanduser(propio))
+        if _misma_ruta(path, legado):
+            path = _migrar_casa_legada(legado, nuevo)
+            if _misma_ruta(path, nuevo):
+                os.environ["UXYNGRAPHAR_HOME"] = path
+        return path
+    return _migrar_casa_legada(legado, nuevo)
 
 
 def home_propio():

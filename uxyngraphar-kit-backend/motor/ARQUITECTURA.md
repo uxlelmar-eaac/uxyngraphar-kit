@@ -42,7 +42,7 @@ El código de negocio vive en `modules/<área>/{application,shared,integrations}
 - **Proyecto.** `repo.py` es el único que cambia `.uxyngraphar/sistemas-de-gobernanza/`; todo cambio pasa por `transaccion.transaccion()`. `generar.py` escribe lo generado (indice.uxyn.md, bloque de agentes, flujo.uxyn.json inicial) y `protecciones.py` las barreras pasivas.
 - **Catálogo.** `catalogo.py` lista, crea, edita, versiona y construye sistemas (con `scripts/uxyn/` copiado de `_base`). La validación está en `especificacion.py` (estructura), `piezas.py` (una función por pieza) y `nomenclatura.py` (nombres y vocabulario).
 - **Proceso (núcleo motor, ADR-0018/0019).** `modules/process/` aporta el ciclo nativo completo: clasificar NL, PRE, PLN, INS, HER, ESTADO, PENDIENTES, AREAS y verificar-cierre (`vinculador` / `plan` / `instruccion` / … en CLI; MCP `classify_request`, `route_act`, `list_instructions`, `verify_close`…). Artefactos en `.uxyngraphar/proceso/`. No son sistemas de catálogo; el catálogo de dominio sigue opcional por proyecto.
-- **Equipo.** `casa.py` es la carpeta de datos (`~/.uxyngraphar` o `UXYNGRAPHAR_HOME`): proyectos, grupos, flujos guardados, respaldos, registros y huellas. Nada de esto vive en los repos.
+- **Equipo.** `kit_home` es la carpeta de datos (`~/.uxyngraphar-local` o `UXYNGRAPHAR_HOME`): proyectos, grupos, flujos guardados, respaldos, registros y huellas. Nada de esto vive en los repos (en cada proyecto la carpeta es `.uxyngraphar/`).
 
 ## Ciclo de vida de una transacción
 
