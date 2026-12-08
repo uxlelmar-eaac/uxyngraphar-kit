@@ -13,6 +13,8 @@ import _paths as _rutas  # noqa: F401
 import core
 import mcp_tools
 
+WINDOWS = os.name == "nt"
+
 
 class TestCasaLocal(unittest.TestCase):
     def test_carpeta_home_migra_legado_a_local(self):
@@ -21,15 +23,26 @@ class TestCasaLocal(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fake_home = Path(tmp) / "home"
             fake_home.mkdir()
-            legado = fake_home / ".uxyngraphar"
-            legado.mkdir()
+            if WINDOWS:
+                local = fake_home / "AppData" / "Local"
+                local.mkdir(parents=True)
+                legado = local / "uxyngraphar"
+                esperado = "uxyngraphar-local"
+            else:
+                legado = fake_home / ".uxyngraphar"
+                esperado = ".uxyngraphar-local"
+            legado.mkdir(parents=True)
             (legado / "casa.json").write_text('{"formato": 4}\n', encoding="utf-8")
             (legado / "versiones").mkdir()
             env = {k: v for k, v in os.environ.items() if not k.startswith("UXYNGRAPHAR_")}
-            env.update(HOME=str(fake_home), USERPROFILE=str(fake_home))
+            env.update(
+                HOME=str(fake_home),
+                USERPROFILE=str(fake_home),
+                LOCALAPPDATA=str(fake_home / "AppData" / "Local") if WINDOWS else env.get("LOCALAPPDATA", ""),
+            )
             with mock.patch.dict(os.environ, env, clear=True):
                 path = Path(ar.carpeta_home())
-                self.assertEqual(path.name, ".uxyngraphar-local")
+                self.assertEqual(path.name, esperado)
                 self.assertTrue(path.is_dir())
                 self.assertFalse(legado.exists())
                 self.assertTrue((path / "casa.json").is_file())
@@ -43,16 +56,15 @@ class TestCasaLocal(unittest.TestCase):
             kit.mkdir(parents=True)
             (kit / "versiones").mkdir()
             (kit / "casa.json").write_text("{}\n", encoding="utf-8")
-            proyecto = fake_home / "app"
+            proyecto = (fake_home / "app").resolve()
             (proyecto / ".uxyngraphar" / "sistemas-de-gobernanza").mkdir(parents=True)
-            cwd = fake_home / "Desktop"
-            cwd.mkdir()
             with mock.patch.dict(os.environ, {"UXYNGRAPHAR_HOME": str(kit)}, clear=False):
                 self.assertTrue(_is_kit_home_marker(kit))
                 self.assertFalse(_is_kit_home_marker(proyecto / ".uxyngraphar"))
                 # Desde el home (solo marca de kit): no debe devolver el home como proyecto.
-                self.assertIsNot(mcp_tools.raiz_proyecto(fake_home), fake_home)
-                self.assertEqual(mcp_tools.raiz_proyecto(proyecto), proyecto)
+                found_home = mcp_tools.raiz_proyecto(fake_home)
+                self.assertTrue(found_home is None or found_home.resolve() != fake_home.resolve())
+                self.assertEqual(mcp_tools.raiz_proyecto(proyecto).resolve(), proyecto)
 
     def test_comprobar_home_no_alerta_protecciones(self):
         with tempfile.TemporaryDirectory() as tmp:
