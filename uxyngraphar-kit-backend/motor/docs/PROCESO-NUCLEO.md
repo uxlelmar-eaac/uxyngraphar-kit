@@ -1,38 +1,54 @@
 # Proceso núcleo del motor
 
-El kit incluye un **núcleo de proceso** siempre activo (ADR-0018): vinculador de actos + planificador. No son sistemas de gobernanza instalables.
+El kit incluye un **núcleo de proceso** siempre activo (ADR-0018 + ADR-0019): ciclo nativo de trabajo con IA en lenguaje natural. No son sistemas de gobernanza instalables.
+
+```text
+NL → clasificar → (PRE si ambiguo) → ruta → PLN / INS / HER → ejecutar → verificar-cierre → ESTADO + PENDIENTES
+```
 
 ## Vinculador
 
 ```bash
+uxyngraphar vinculador clasificar --texto "…" [--repo .] [--json]
 uxyngraphar vinculador ruta --acto planificar [--repo .] [--json]
 uxyngraphar vinculador mapa [--escribir] [--repo .] [--json]
 ```
 
-- Clasifica el pedido en un `acto` canónico (`consultar`, `crear`, `planificar`, `continuar-plan`, …).
-- Capa 1: destino principal (`motor:planner` o un sistema instalado, con fallback).
-- Capa 2: sistemas instalados relevantes por momento (orientar, aclarar, implementar, cerrar…).
-- Escribe `.uxyngraphar/proceso/MAPA-DE-VINCULOS.md` con `--escribir`.
+- Clasifica el pedido (heurísticas deterministas) en un `acto` canónico.
+- Si la confianza es baja o hay dudas → clarificación (`PRE-*`), no improvisar.
+- Capa 1: destino motor (`planner`, `instructions`, `tools`, `inbox`…) o sistema instalado.
+- Capa 2: sistemas de catálogo del proyecto por momento (si existen).
 
-## Planificador
+## Planificador · Instrucciones · Herramientas
 
 ```bash
-uxyngraphar plan nuevo "Título" [--slug …] [--repo .] [--json]
-uxyngraphar plan aprobar PLN-… --humano [--repo .]
-uxyngraphar plan siguiente PLN-… [--repo .] [--json]
-uxyngraphar plan avanzar|bloquear|derivar-lote|cerrar|indice|estado …
+uxyngraphar plan nuevo|aprobar|siguiente|avanzar|derivar-lote|cerrar …
+uxyngraphar instruccion nuevo|aprobar|contexto|cerrar|listar|estado …
+uxyngraphar herramienta proponer|promover|retirar|listar …
 ```
 
-- Fichas `PLN-*` en `.uxyngraphar/proceso/planes/<estado>/`.
-- `paso_actual` + handoff para continuidad entre sesiones / modelos.
-- Aprobar exige `--humano` y plan sin marcadores `{{…}}` (≥2 pasos).
+- `PLN-*` en `.uxyngraphar/proceso/planes/`; `derivar-lote` abre un `INS-*` en propuesta.
+- `INS-*`: contrato de ejecución (anclas, acto, R-16). Aprobar exige `--humano`.
+- `HER-*` / `PRO-*`: atajos de procedimiento del proyecto (no sustituyen sistemas de dominio).
+
+## Clarificación · Sesión · Cierre · Bandeja · Áreas
+
+```bash
+uxyngraphar pregunta abrir|listar|resolver|descartar …
+uxyngraphar estado-sesion [--escribir]
+uxyngraphar verificar-cierre [--json]
+uxyngraphar pendientes [--json]
+uxyngraphar area nuevo|listar|indice …
+```
+
+- `ESTADO.md` / `PENDIENTES.md` / `AREAS.md` bajo `.uxyngraphar/proceso/`.
+- Antes de terminar un turno: `verificar-cierre` (R-16).
 
 ## Separación de roles
 
 | Capacidad | Hace | No hace |
 |-----------|------|---------|
-| Vinculador | Clasifica, enruta, acota | Planificar ni editar código |
-| Planificador | Planes estrictos y continuidad | Autorizar ediciones ni clasificar actos |
-| Sistemas instalados | Especialidad (INS, HER, …) | Sustituir al núcleo |
+| Núcleo motor | Cómo se trabaja con la IA (ciclo NL) | Imponer dominios (UI, pagos, legal…) |
+| Sistemas de catálogo | Qué se gobierna en *este* proyecto | Sustituir el ciclo nativo |
 
-Ids obsoletos como sistemas: `vinculador-de-procesos`, `planes-de-implementacion`.
+Ids obsoletos como *orquestación* de catálogo: `vinculador-de-procesos`, `planes-de-implementacion`, `instrucciones-aprobadas`, `preguntas-de-clarificacion`, `revision-humana`, `herramientas-autorizadas` (runtime). Un `mapa-de-modulos` rico puede coexistir con el mapa mínimo `ARE-*` del motor.

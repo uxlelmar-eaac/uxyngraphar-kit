@@ -9,10 +9,24 @@ PROCESS_DIR = "proceso"
 MAP_FILE = "MAPA-DE-VINCULOS.md"
 PLANS_INDEX = "PLANES.md"
 PLANS_DIR = "planes"
+INSTRUCTIONS_DIR = "instrucciones"
+QUESTIONS_DIR = "preguntas"
+TOOLS_DIR = "herramientas"
+TOOLS_ACTIVE = "vigentes"
+TOOLS_PROPOSALS = "propuestas"
+AREAS_DIR = "areas"
+AREAS_INDEX = "AREAS.md"
+SESSION_FILE = "ESTADO.md"
+INBOX_FILE = "PENDIENTES.md"
 SETTINGS_FILE = "ajustes.uxyn.json"
 PLAN_PREFIX = "PLN"
+INS_PREFIX = "INS"
+PRE_PREFIX = "PRE"
+HER_PREFIX = "HER"
+PRO_PREFIX = "PRO"
+ARE_PREFIX = "ARE"
 
-PLAN_STATES = {
+CARD_STATES = {
     "propuesta": "pendientes",
     "aprobada": "en-progreso",
     "en-curso": "en-progreso",
@@ -20,18 +34,32 @@ PLAN_STATES = {
     "archivada": "archivadas",
     "cancelada": "canceladas",
     "bloqueada": "en-progreso",
+    "abierta": "pendientes",
+    "resuelta": "completadas",
+    "descartada": "canceladas",
+    "vigente": "vigentes",
+    "retirada": "archivadas",
 }
+
+# Alias used by planner
+PLAN_STATES = CARD_STATES
 
 PROTECTED_REL = (
     f"{PROCESS_DIR}/{MAP_FILE}",
     f"{PROCESS_DIR}/{PLANS_INDEX}",
     f"{PROCESS_DIR}/{SETTINGS_FILE}",
+    f"{PROCESS_DIR}/{SESSION_FILE}",
+    f"{PROCESS_DIR}/{INBOX_FILE}",
+    f"{PROCESS_DIR}/{AREAS_INDEX}",
     f"{PROCESS_DIR}/{PLANS_DIR}/**",
+    f"{PROCESS_DIR}/{INSTRUCTIONS_DIR}/**",
+    f"{PROCESS_DIR}/{QUESTIONS_DIR}/**",
+    f"{PROCESS_DIR}/{TOOLS_DIR}/**",
+    f"{PROCESS_DIR}/{AREAS_DIR}/**",
 )
 
 
 def root_dir(app_root: Path) -> Path:
-    """Return `.uxyngraphar` under the project (creating the name via base when available)."""
     try:
         import specification as spec
 
@@ -48,12 +76,56 @@ def plans_root(app_root: Path) -> Path:
     return process_dir(app_root) / PLANS_DIR
 
 
+def instructions_root(app_root: Path) -> Path:
+    return process_dir(app_root) / INSTRUCTIONS_DIR
+
+
+def questions_root(app_root: Path) -> Path:
+    return process_dir(app_root) / QUESTIONS_DIR
+
+
+def tools_root(app_root: Path) -> Path:
+    return process_dir(app_root) / TOOLS_DIR
+
+
+def areas_root(app_root: Path) -> Path:
+    return process_dir(app_root) / AREAS_DIR
+
+
 def map_path(app_root: Path) -> Path:
     return process_dir(app_root) / MAP_FILE
 
 
 def plans_index_path(app_root: Path) -> Path:
     return process_dir(app_root) / PLANS_INDEX
+
+
+def areas_index_path(app_root: Path) -> Path:
+    return process_dir(app_root) / AREAS_INDEX
+
+
+def session_path(app_root: Path) -> Path:
+    return process_dir(app_root) / SESSION_FILE
+
+
+def estado_path(app_root: Path) -> Path:
+    return session_path(app_root)
+
+
+def inbox_path(app_root: Path) -> Path:
+    return process_dir(app_root) / INBOX_FILE
+
+
+def pendientes_path(app_root: Path) -> Path:
+    return inbox_path(app_root)
+
+
+def tools_vigentes(app_root: Path) -> Path:
+    return tools_root(app_root) / TOOLS_ACTIVE
+
+
+def tools_propuestas(app_root: Path) -> Path:
+    return tools_root(app_root) / TOOLS_PROPOSALS
 
 
 def settings_path(app_root: Path) -> Path:
@@ -64,23 +136,36 @@ def ensure_layout(app_root: Path) -> Path:
     """Create proceso/ layout and default settings; return proceso dir."""
     base = process_dir(app_root)
     base.mkdir(parents=True, exist_ok=True)
-    for folder in sorted(set(PLAN_STATES.values())):
+    for folder in sorted({v for k, v in CARD_STATES.items() if k not in {"vigente", "retirada"}}):
         (plans_root(app_root) / folder).mkdir(parents=True, exist_ok=True)
+        (instructions_root(app_root) / folder).mkdir(parents=True, exist_ok=True)
+        (questions_root(app_root) / folder).mkdir(parents=True, exist_ok=True)
+    (tools_root(app_root) / TOOLS_ACTIVE).mkdir(parents=True, exist_ok=True)
+    (tools_root(app_root) / TOOLS_PROPOSALS).mkdir(parents=True, exist_ok=True)
+    (tools_root(app_root) / "archivadas").mkdir(parents=True, exist_ok=True)
+    areas_root(app_root).mkdir(parents=True, exist_ok=True)
     settings = settings_path(app_root)
     if not settings.is_file():
         settings.write_text(
             json.dumps(_default_settings(), indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
-    index = plans_index_path(app_root)
-    if not index.is_file():
-        index.write_text("# Planes de implementación\n\n(sin planes)\n", encoding="utf-8")
+    for path, title in (
+        (plans_index_path(app_root), "# Planes de implementación\n\n(sin planes)\n"),
+        (areas_index_path(app_root), "# Áreas del proyecto\n\n(sin áreas)\n"),
+        (session_path(app_root), "# Estado de sesión\n\n(sin actividad)\n"),
+        (inbox_path(app_root), "# Pendientes humanos\n\n(sin pendientes)\n"),
+    ):
+        if not path.is_file():
+            path.write_text(title, encoding="utf-8")
     return base
 
 
 def _default_settings() -> dict:
     cfg = _load_acts_config()
-    return dict(cfg.get("planner_defaults") or {})
+    out = dict(cfg.get("planner_defaults") or {})
+    out.update(cfg.get("settings_defaults") or {})
+    return out
 
 
 def _load_acts_config() -> dict:
@@ -106,6 +191,6 @@ def load_settings(app_root: Path) -> dict:
 
 
 def state_folder(status: str) -> str:
-    if status not in PLAN_STATES:
-        raise ValueError(f"Estado de plan desconocido: {status}")
-    return PLAN_STATES[status]
+    if status not in CARD_STATES:
+        raise ValueError(f"Estado desconocido: {status}")
+    return CARD_STATES[status]

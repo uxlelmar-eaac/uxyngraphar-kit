@@ -25,8 +25,15 @@ FIXED_PATHS = (
     "indice.uxyn.md",
     "proceso/MAPA-DE-VINCULOS.md",
     "proceso/PLANES.md",
+    "proceso/AREAS.md",
+    "proceso/ESTADO.md",
+    "proceso/PENDIENTES.md",
     "proceso/ajustes.uxyn.json",
     "proceso/planes/**",
+    "proceso/instrucciones/**",
+    "proceso/preguntas/**",
+    "proceso/herramientas/**",
+    "proceso/areas/**",
 )
 _LEGACY_FIXED = ("trabajo/*/ajustes.uxyn.json",)
 _HUMAN_VARS = (base.VARIABLE_HUMANO, "UXYNGRAPHAR_HUMAN")
@@ -42,8 +49,15 @@ _SHELL_PATHS = (
     "indice.uxyn.md",
     "proceso/MAPA-DE-VINCULOS.md",
     "proceso/PLANES.md",
+    "proceso/AREAS.md",
+    "proceso/ESTADO.md",
+    "proceso/PENDIENTES.md",
     "proceso/ajustes.uxyn.json",
     "proceso/planes",
+    "proceso/instrucciones",
+    "proceso/preguntas",
+    "proceso/herramientas",
+    "proceso/areas",
 )
 BASH_WRITE_RULES = tuple(
     f"Bash({cmd} {base.CARPETA_RAIZ}/{path}:*)"

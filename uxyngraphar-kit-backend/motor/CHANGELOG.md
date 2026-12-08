@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.11.0
+
+- **Núcleo de proceso completo (ADR-0019):** cierra el ciclo nativo NL → clasificar → PRE → PLN/INS/HER → verificar-cierre → ESTADO + PENDIENTES + AREAS, todo bajo `.uxyngraphar/proceso/` y `modules/process/`. CLI (`vinculador clasificar`, `instruccion`, `pregunta`, `estado-sesion`, `verificar-cierre`, `pendientes`, `herramienta`, `area`) y MCP (`classify_request`, `list_instructions`, `approve_instruction`, `list_questions`, `resolve_question`, `list_pending`, `verify_close`, `session_state`, …). `plan derivar-lote` abre `INS-*`. Paso 0 del bloque de agentes describe el ciclo completo. Orquestación de ids de catálogo `instrucciones-aprobadas` / `preguntas-de-clarificacion` / `revision-humana` / `herramientas-autorizadas` pasa al motor (runtime); el catálogo de dominio del proyecto sigue flexible.
+
 ## 1.10.0
 
 - **Núcleo de proceso en el motor (ADR-0018):** el vinculador de actos y el planificador de implementación dejan de ser sistemas de gobernanza instalables y pasan al motor (`modules/process/`). Siempre activos vía bloque de agentes (paso 0), CLI (`uxyngraphar vinculador`, `uxyngraphar plan`) y MCP (`route_act`, `link_map`, `list_plans`, `plan_status`, `next_plan_step`, `approve_plan`, `advance_plan`). Artefactos en `.uxyngraphar/proceso/` (mapa, `PLN-*`, índice, ajustes), protegidos como núcleo. Los ids de catálogo `vinculador-de-procesos` y `planes-de-implementacion` quedan obsoletos como sistemas. `trabajar_con` pasa a ser sistema de catálogo adicional, no el «base del kit».

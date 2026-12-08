@@ -60,7 +60,7 @@ class TestMcpServidor(unittest.TestCase):
         self.assertEqual(r["result"]["serverInfo"]["name"], "uxyngraphar")
         self.assertIn("prompts", r["result"]["capabilities"])
         tools = {t["name"] for t in _rpc("tools/list")["result"]["tools"]}
-        self.assertEqual(len(tools), 28)  # 21 governance + 7 process-core
+        self.assertEqual(len(tools), 39)  # 21 governance + 18 process-core
         self.assertIn("verify_integrity", tools)
         self.assertIn("read_system", tools)
         self.assertIn("alerts", tools)

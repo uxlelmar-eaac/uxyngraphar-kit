@@ -25,12 +25,23 @@ TOOL_EN_TO_ES: dict[str, str] = {
     "regenerate_index": "regenerar_indice",
     "mark_alerts_seen": "marcar_alertas_vistas",
     "route_act": "enrutar_acto",
+    "classify_request": "clasificar_pedido",
     "link_map": "mapa_vinculos",
     "list_plans": "listar_planes",
     "plan_status": "estado_plan",
     "next_plan_step": "siguiente_paso_plan",
     "approve_plan": "aprobar_plan",
     "advance_plan": "avanzar_plan",
+    "list_instructions": "listar_instrucciones",
+    "instruction_status": "estado_instruccion",
+    "approve_instruction": "aprobar_instruccion",
+    "list_questions": "listar_preguntas",
+    "resolve_question": "resolver_pregunta",
+    "list_pending": "listar_pendientes",
+    "verify_close": "verificar_cierre",
+    "session_state": "estado_sesion",
+    "list_authorized_tools": "listar_herramientas_autorizadas",
+    "list_areas": "listar_areas",
 }
 
 TOOL_ES_TO_EN: dict[str, str] = {v: k for k, v in TOOL_EN_TO_ES.items()}
@@ -59,6 +70,9 @@ ARG_EN_TO_ES: dict[str, str] = {
     "act": "acto",
     "write": "escribir",
     "reason": "motivo",
+    "force": "forzar",
+    "answer": "respuesta",
+    "open_only": "abiertas",
 }
 
 ARG_ES_TO_EN: dict[str, str] = {v: k for k, v in ARG_EN_TO_ES.items()}
@@ -78,6 +92,8 @@ PHRASE_PREFIX_EN_TO_ES: dict[str, str] = {
     "REGENERATE_INDEX": "REGENERAR_INDICE",
     "MARK_ALERTS": "MARCAR_ALERTAS",
     "APPROVE_PLAN ": "APROBAR_PLAN ",
+    "APPROVE_INS ": "APROBAR_INS ",
+    "RESOLVE_PRE ": "RESOLVER_PRE ",
 }
 
 

@@ -296,23 +296,30 @@ def block_plan(app_root: Path, plan_id: str, reason: str) -> dict[str, Any]:
 
 
 def derive_batch(app_root: Path, plan_id: str) -> dict[str, Any]:
-    """Produce a minimal batch descriptor for instrucciones-aprobadas (if installed)."""
-    packet = next_step(app_root, plan_id)
-    installed = set()
-    try:
-        import generate
+    """Produce a batch packet and open a native INS-* in propuesta (motor instructions)."""
+    from . import instructions
 
-        installed = {m["id"] for m in generate.installed_systems(Path(app_root))}
+    packet = next_step(app_root, plan_id)
+    ins = instructions.from_plan_batch(
+        app_root, plan_id, packet["paso_actual"], packet["paquete"],
+    )
+    try:
+        from . import session_state
+
+        session_state.refresh(app_root)
     except Exception:
         pass
     return {
         **packet,
-        "derivar_a": "instrucciones-aprobadas" if "instrucciones-aprobadas" in installed else None,
+        "derivar_a": "motor:instructions",
+        "ins_id": ins["id"],
+        "ins_ruta": ins["ruta"],
         "lote": {
             "plan_id": plan_id,
             "paso": packet["paso_actual"],
             "max_archivos": wp.load_settings(app_root).get("max_archivos_por_lote", 5),
             "texto": packet["paquete"],
+            "ins_id": ins["id"],
         },
     }
 

@@ -69,6 +69,13 @@ CMD_EN_TO_ES: dict[str, str] = {
     "panel": "panel",
     "linker": "vinculador",
     "plan": "plan",
+    "instruction": "instruccion",
+    "question": "pregunta",
+    "session-state": "estado-sesion",
+    "verify-close": "verificar-cierre",
+    "pending": "pendientes",
+    "tool": "herramienta",
+    "area": "area",
 }
 
 ALL_EN_TO_ES: dict[str, str] = {**TOOL_EN_TO_ES, **CMD_EN_TO_ES}
@@ -166,12 +173,23 @@ SUBACTION_EN_TO_ES: dict[str, dict[str, str]] = {
     },
     "usar": {"previous": "anterior"},
     "_casa": {"migrate": "migrar"},
-    "vinculador": {"route": "ruta", "map": "mapa"},
+    "vinculador": {"route": "ruta", "map": "mapa", "classify": "clasificar"},
     "plan": {
         "new": "nuevo", "approve": "aprobar", "list": "listar", "status": "estado",
         "next": "siguiente", "advance": "avanzar", "block": "bloquear",
         "derive-batch": "derivar-lote", "close": "cerrar", "index": "indice",
     },
+    "instruccion": {
+        "new": "nuevo", "approve": "aprobar", "list": "listar", "status": "estado",
+        "context": "contexto", "close": "cerrar",
+    },
+    "pregunta": {
+        "open": "abrir", "list": "listar", "resolve": "resolver", "discard": "descartar",
+    },
+    "herramienta": {
+        "propose": "proponer", "promote": "promover", "retire": "retirar", "list": "listar",
+    },
+    "area": {"new": "nuevo", "list": "listar", "index": "indice"},
 }
 
 CHOICE_EN_TO_ES: dict[str, dict[str, str]] = {

@@ -19,6 +19,10 @@ spanish/                  (mapa completo: ../readme.uxyn.md)
   sistemas-de-gobernanza/ catálogo fuente (_base = protocolo; el resto se publica al servidor)
 ```
 
+## Núcleo de proceso (siempre activo)
+
+Sin instalar sistemas, el motor ya gobierna el ciclo de trabajo con IA (ADR-0018/0019): clasificar el pedido → aclarar (`PRE-*`) → planificar (`PLN-*`) o abrir instrucción (`INS-*`) / herramienta (`HER-*`) → verificar-cierre → `ESTADO.md` + `PENDIENTES.md`. Artefactos en `.uxyngraphar/proceso/`. Guía: [`docs/PROCESO-NUCLEO.md`](docs/PROCESO-NUCLEO.md). Los sistemas de catálogo siguen siendo opcionales y de dominio del proyecto.
+
 ## De dónde salen los sistemas
 
 El instalador llega vacío. Los sistemas viven en el servidor (`/v1/sistemas`, ADR 0007) y se traen al equipo:

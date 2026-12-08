@@ -17,7 +17,10 @@ from .mcp_tools_write import (
     _repair_project, _update_system,
 )
 from .mcp_tools_process import (
-    _advance_plan, _approve_plan, _link_map, _list_plans, _next_plan_step, _plan_status, _route_act,
+    _advance_plan, _approve_instruction, _approve_plan, _classify_request, _instruction_status,
+    _link_map, _list_areas, _list_authorized_tools, _list_instructions, _list_pending,
+    _list_plans, _list_questions, _next_plan_step, _plan_status, _resolve_question,
+    _route_act, _session_state, _verify_close,
 )
 
 _HANDLERS = {
@@ -36,12 +39,23 @@ _HANDLERS = {
     "diagnostico": _diagnostico,
     "guia_mcp": _guia_mcp,
     "enrutar_acto": _route_act,
+    "clasificar_pedido": _classify_request,
     "mapa_vinculos": _link_map,
     "listar_planes": _list_plans,
     "estado_plan": _plan_status,
     "siguiente_paso_plan": _next_plan_step,
     "aprobar_plan": _approve_plan,
     "avanzar_plan": _advance_plan,
+    "listar_instrucciones": _list_instructions,
+    "estado_instruccion": _instruction_status,
+    "aprobar_instruccion": _approve_instruction,
+    "listar_preguntas": _list_questions,
+    "resolver_pregunta": _resolve_question,
+    "listar_pendientes": _list_pending,
+    "verificar_cierre": _verify_close,
+    "estado_sesion": _session_state,
+    "listar_herramientas_autorizadas": _list_authorized_tools,
+    "listar_areas": _list_areas,
     "instalar_sistema": _install_system,
     "actualizar_sistema": _update_system,
     "quitar_sistema": _remove_system,

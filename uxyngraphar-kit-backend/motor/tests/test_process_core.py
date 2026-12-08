@@ -1,4 +1,4 @@
-"""Tests for the always-on process core (linker + planner)."""
+"""Tests for the always-on process core (full ADR-0019 cycle)."""
 
 from __future__ import annotations
 
@@ -28,46 +28,38 @@ class LinkerTests(unittest.TestCase):
         self.assertEqual(data["destino"]["type"], "motor")
         self.assertEqual(data["destino"]["id"], "planner")
 
-    def test_route_crear_without_system_falls_back_to_planner(self) -> None:
+    def test_route_crear_goes_to_motor_instructions(self) -> None:
         import vinculador as linker
 
         data = linker.route(self.root, "crear")
-        self.assertTrue(data["fallback_usado"])
         self.assertEqual(data["destino"]["type"], "motor")
+        self.assertEqual(data["destino"]["id"], "instructions")
 
-    def test_route_crear_with_installed_system(self) -> None:
+    def test_route_revisar_pendientes_goes_to_inbox(self) -> None:
         import vinculador as linker
 
-        sid = "instrucciones-aprobadas"
-        folder = self.root / ".uxyngraphar" / "sistemas-de-gobernanza" / sid
-        folder.mkdir(parents=True)
-        (folder / "sistema.uxyn.json").write_text(
-            json.dumps({
-                "manifiesto_formato": 1,
-                "id": sid,
-                "version": "1.0.0",
-                "titulo": "Instrucciones",
-                "descripcion": "x",
-                "familia": "proceso",
-                "motor": ">=1.0,<2",
-                "entrada": "readme.uxyn.md",
-                "verificaciones": [],
-                "alcance": {"problemas": [{"id": "p", "descripcion": "d"}], "fuera_de_alcance": [
-                    {"tema": "a", "derivar_a": None}, {"tema": "b", "derivar_a": None}
-                ]},
-                "activacion": [sid],
-            }),
-            encoding="utf-8",
-        )
-        data = linker.route(self.root, "crear")
-        self.assertFalse(data["fallback_usado"])
-        self.assertEqual(data["destino"]["id"], sid)
+        data = linker.route(self.root, "revisar-pendientes")
+        self.assertEqual(data["destino"]["id"], "inbox")
 
     def test_unknown_act_raises(self) -> None:
         import vinculador as linker
 
         with self.assertRaises(ValueError):
             linker.route(self.root, "no-existe")
+
+    def test_classify_planificar(self) -> None:
+        import vinculador as linker
+
+        data = linker.classify("planifica un módulo de pagos multi-sesión con varios archivos")
+        self.assertEqual(data["acto"], "planificar")
+        self.assertFalse(data["ambiguo"])
+
+    def test_classify_ambiguous_opens_gate(self) -> None:
+        import vinculador as linker
+
+        data = linker.classify_and_route(self.root, "xyz")
+        self.assertTrue(data["requiere_clarificacion"])
+        self.assertIsNone(data["ruta"])
 
     def test_write_map(self) -> None:
         import vinculador as linker
@@ -119,6 +111,17 @@ class PlannerTests(unittest.TestCase):
         self.assertTrue(done["cerrado"])
         self.assertEqual(done["estado"], "hecha")
 
+    def test_derive_batch_creates_ins(self) -> None:
+        import planificador as planner
+
+        created = planner.create_plan(self.root, "Batch", slug="batch")
+        self._fill_plan(Path(created["ruta"]))
+        planner.approve_plan(self.root, created["id"], human=True)
+        batch = planner.derive_batch(self.root, created["id"])
+        self.assertEqual(batch["derivar_a"], "motor:instructions")
+        self.assertTrue(batch["ins_id"].startswith("INS-"))
+        self.assertTrue(Path(batch["ins_ruta"]).is_file())
+
     def test_approve_requires_human(self) -> None:
         import planificador as planner
 
@@ -138,15 +141,104 @@ class PlannerTests(unittest.TestCase):
         self.assertIn("max_archivos_por_paso", settings)
 
 
+class InstructionsClarifyCloseTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def _fill_ins(self, path: Path) -> None:
+        text = path.read_text(encoding="utf-8")
+        for a, b in (
+            ("{{resultado verificable del lote}}", "DTO listo"),
+            ("{{por qué}}", "entrypoint"),
+            ("{{doc o área}}", "readme"),
+            ("{{qué no tocar}}", "auth"),
+            ("{{sí/no observable}}", "tests verdes"),
+            ("`comando exacto`", "`pytest -q`"),
+        ):
+            text = text.replace(a, b)
+        path.write_text(text, encoding="utf-8")
+
+    def test_instruction_lifecycle(self) -> None:
+        import instrucciones as instructions
+
+        created = instructions.create_instruction(self.root, "Fix login", acto="corregir", slug="login")
+        self._fill_ins(Path(created["ruta"]))
+        approved = instructions.approve(self.root, created["id"], human=True)
+        self.assertEqual(approved["estado"], "en-curso")
+        ctx = instructions.context_pack(self.root, created["id"])
+        self.assertIn("R-16", ctx["instruccion"])
+        closed = instructions.close(self.root, created["id"])
+        self.assertEqual(closed["estado"], "hecha")
+
+    def test_clarify_blocks_route(self) -> None:
+        import preguntas as clarify
+        import vinculador as linker
+
+        clarify.open_question(self.root, "¿Alcance?", question="¿Solo API?")
+        data = linker.classify_and_route(self.root, "arregla el bug del login")
+        self.assertTrue(data["requiere_clarificacion"])
+        self.assertTrue(data.get("pre_abiertas"))
+
+    def test_verify_close_and_inbox(self) -> None:
+        import instrucciones as instructions
+        import pendientes as inbox
+        import verificar_cierre as close_check
+        import estado_sesion as session_state
+
+        created = instructions.create_instruction(self.root, "Doc", acto="mejorar-docs", slug="doc")
+        self._fill_ins(Path(created["ruta"]))
+        instructions.approve(self.root, created["id"], human=True)
+        instructions.close(self.root, created["id"])
+        result = close_check.verify(self.root)
+        self.assertTrue(result["ok"])
+        self.assertTrue(Path(result["estado"]).is_file())
+        self.assertIn("ESTADO", session_state.read_or_create(self.root))
+        pending = inbox.list_pending(self.root)
+        self.assertIn("total", pending)
+
+
+class ToolsAreasTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_her_promote_and_match(self) -> None:
+        import herramientas_autorizadas as tools
+
+        pro = tools.propose(self.root, "Smoke deploy", scope="despliegue staging smoke")
+        her = tools.promote(self.root, pro["id"], human=True)
+        self.assertTrue(her["id"].startswith("HER-"))
+        match = tools.match_request(self.root, "usa la herramienta de despliegue smoke")
+        self.assertIsNotNone(match)
+        self.assertEqual(match["id"], her["id"])
+
+    def test_areas_index(self) -> None:
+        import areas
+
+        created = areas.upsert(self.root, "Motor proceso", purpose="ciclo nativo", slug="proceso")
+        self.assertTrue(created["id"].startswith("ARE-"))
+        idx = areas.refresh_index(self.root)
+        self.assertIn("ARE-", idx.read_text(encoding="utf-8"))
+
+
 class AgentBlockTests(unittest.TestCase):
     def test_agent_block_starts_with_motor_core(self) -> None:
         import generate
 
         block = generate.render_agent_block([])
         self.assertIn("Núcleo motor (siempre, cada pedido)", block)
-        self.assertIn("route_act", block)
-        self.assertIn("proceso/MAPA-DE-VINCULOS.md", block)
+        self.assertIn("classify_request", block)
+        self.assertIn("verify_close", block)
+        self.assertIn("proceso/ESTADO.md", block)
         self.assertIn("no sustituye al núcleo", block)
+        self.assertIn("ADR-0019", block)
 
 
 class ProtectionsProcessTests(unittest.TestCase):
@@ -157,6 +249,53 @@ class ProtectionsProcessTests(unittest.TestCase):
         joined = "\n".join(rules)
         self.assertIn(".uxyngraphar/proceso/MAPA-DE-VINCULOS.md", joined)
         self.assertIn(".uxyngraphar/proceso/planes/**", joined)
+        self.assertIn(".uxyngraphar/proceso/instrucciones/**", joined)
+        self.assertIn(".uxyngraphar/proceso/ESTADO.md", joined)
+
+
+class FullCycleTests(unittest.TestCase):
+    def test_nl_classify_pre_plan_ins_close(self) -> None:
+        import vinculador as linker
+        import preguntas as clarify
+        import planificador as planner
+        import instrucciones as instructions
+        import verificar_cierre as close_check
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+
+        classified = linker.classify_and_route(root, "tal vez algo")
+        self.assertTrue(classified["requiere_clarificacion"])
+        pre = clarify.open_question(root, "Qué acto?", question="¿Plan o fix?")
+        clarify.resolve(root, pre["id"], human=True, answer="planificar módulo pagos")
+
+        routed = linker.classify_and_route(root, "planifica el módulo de pagos multi-sesión")
+        self.assertFalse(routed["requiere_clarificacion"])
+        self.assertEqual(routed["ruta"]["destino"]["id"], "planner")
+
+        plan = planner.create_plan(root, "Pagos", slug="pagos-ciclo")
+        text = Path(plan["ruta"]).read_text(encoding="utf-8")
+        for a, b in (
+            ("{{describir el resultado verificable del plan}}", "API pagos"),
+            ("{{regla que no puede romperse durante la ejecución}}", "no auth"),
+            ("{{por qué ancla el diseño}}", "contrato"),
+            ("{{cambio concreto}}", "endpoint"),
+            ("{{sí/no observable}}", "ok"),
+            ("{{…}}", "ok"),
+            ("`comando exacto`", "`true`"),
+            ("`comando`", "`true`"),
+            ("{{qué no tocar}}", "otros"),
+        ):
+            text = text.replace(a, b)
+        Path(plan["ruta"]).write_text(text, encoding="utf-8")
+        planner.approve_plan(root, plan["id"], human=True)
+        batch = planner.derive_batch(root, plan["id"])
+        ins_id = batch["ins_id"]
+        instructions.approve(root, ins_id, human=True)
+        instructions.close(root, ins_id)
+        result = close_check.verify(root)
+        self.assertTrue(result["ok"])
 
 
 if __name__ == "__main__":
