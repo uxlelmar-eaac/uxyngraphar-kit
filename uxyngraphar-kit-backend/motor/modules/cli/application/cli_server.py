@@ -19,10 +19,10 @@ def cmd_server(args) -> int:
 
     if args.cmd == "pack":
         for sid in _ids_o_todos(args):
-            archive = artefacto.empaquetar(sid, Path(args.dest))
+            archive = artefacto.empaquetar(sid, Path(args.out))
             print(f"{archive}  sha256 {artefacto.sha256_de(archive)}")
     elif args.cmd == "search":
-        found = remoto.buscar(" ".join(args.text), args.family)
+        found = remote.buscar(" ".join(args.text), args.family)
         if args.json:
             _json(found)
         for item in [] if args.json else found:
@@ -31,7 +31,7 @@ def cmd_server(args) -> int:
         if not found and not args.json:
             print("sin resultados")
     elif args.cmd == "info":
-        card = remoto.ficha(args.ref)
+        card = remote.ficha(args.ref)
         if args.json:
             _json(card)
         else:
@@ -41,7 +41,7 @@ def cmd_server(args) -> int:
             print(f"para instalar: uxyngraphar instalar {card['id']}")
     elif args.cmd == "fetch":
         for ref in args.refs:
-            print(remoto.traer(ref))
+            print(remote.traer(ref))
     elif args.cmd == "publish":
         import publishing
 
@@ -49,7 +49,7 @@ def cmd_server(args) -> int:
         if not ids:
             raise ValueError("indica ids o --todos")
         for sid in ids:
-            res = publicacion.publicar_local(sid, simular=getattr(args, "dry_run", getattr(args, "simular", False)))
+            res = publishing.publicar_local(sid, simular=getattr(args, "dry_run", getattr(args, "simular", False)))
             if getattr(args, "dry_run", getattr(args, "simular", False)):
                 print(f"{sid}: {res['id']}-{res['version']}.zip listo ({res['tamano']} bytes, sha256 {res['sha256']}); no se subi\u00f3 (--simular)")
                 continue
@@ -58,15 +58,15 @@ def cmd_server(args) -> int:
         if args.action == "guardar":
             if not args.token:
                 raise ValueError("uso: uxyngraphar sesion guardar <token>")
-            print(f"token guardado en {remoto.guardar_token(args.token)}")
+            print(f"token guardado en {remote.guardar_token(args.token)}")
         elif args.action == "borrar":
-            print("token borrado" if remoto.borrar_token() else "no hab\u00eda token guardado")
+            print("token borrado" if remote.borrar_token() else "no hab\u00eda token guardado")
         else:
             return cmd_session_status(args)
     elif args.cmd == "login":
         return cmd_login(args)
     elif args.cmd == "logout":
-        res = remoto.cerrar_sesion()
+        res = remote.cerrar_sesion()
         if res["borrada"]:
             suffix = "" if res["revocada"] else " (sin red: rev\u00f3cala tambi\u00e9n en la web, \u00abEquipos conectados\u00bb)"
             print("sesi\u00f3n cerrada en este equipo" + suffix)
@@ -76,10 +76,10 @@ def cmd_server(args) -> int:
         return cmd_sync(args)
     elif args.cmd == "cache":
         if args.action == "limpiar":
-            print(f"cach\u00e9 vaciada ({remoto.limpiar_cache()} versiones)")
+            print(f"cach\u00e9 vaciada ({remote.limpiar_cache()} versiones)")
         else:
-            cache_dir = remoto.cache()
-            for marker in sorted(cache_dir.glob(f"*/*/*/{remoto.MARCA_COMPLETO}")) if cache_dir.is_dir() else []:
+            cache_dir = remote.cache()
+            for marker in sorted(cache_dir.glob(f"*/*/*/{remote.MARCA_COMPLETO}")) if cache_dir.is_dir() else []:
                 editor, sid, version = marker.parent.relative_to(cache_dir).parts
                 print(f"{editor}/{sid}@{version}")
             print(f"carpeta: {cache_dir}")
@@ -171,8 +171,8 @@ def cmd_login(args) -> int:
         print("comprueba que el c\u00f3digo coincide y pulsa \u00abAprobar\u00bb. Esperando\u2026", flush=True)
 
     try:
-        res = remoto.iniciar_sesion(args.equipo, notify)
-    except remoto.SesionRechazada as exc:
+        res = remote.iniciar_sesion(args.device, notify)
+    except remote.SesionRechazada as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
@@ -184,7 +184,7 @@ def cmd_login(args) -> int:
 
         synced = fuentes.sincronizar_biblioteca()
         print(f"Biblioteca sincronizada: {synced['descargados']} sistemas nuevos o actualizados.")
-    except (remoto.SinServidor, PermissionError, OSError) as exc:
+    except (remote.SinServidor, PermissionError, OSError) as exc:
         print(f"aviso: la biblioteca no se pudo sincronizar ahora ({exc})", file=sys.stderr)
     return 0
 
@@ -192,19 +192,19 @@ def cmd_login(args) -> int:
 def cmd_session_status(args) -> int:
     import remote
 
-    data = remoto.sesion()
-    out = {"servidor": remoto.servidor(), "tipo": "ninguna", "usuario": None}
+    data = remote.sesion()
+    out = {"servidor": remote.servidor(), "tipo": "ninguna", "usuario": None}
     if os.environ.get("UXYNGRAPHAR_TOKEN"):
         out["tipo"] = "variable UXYNGRAPHAR_TOKEN"
     elif data:
         out.update(tipo=data.get("tipo"), usuario=data.get("usuario"), equipo=data.get("equipo"))
         if data.get("tipo") == "session":
             try:
-                me = remoto.quien_soy()
+                me = remote.quien_soy()
                 out.update(usuario=me.get("usuario"), email=me.get("email"), equipo=me.get("equipo"), valida=True)
             except PermissionError:
                 out["valida"] = False
-            except remoto.SinServidor:
+            except remote.SinServidor:
                 out["valida"] = None
     if args.json:
         _json(out)

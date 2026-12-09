@@ -21,6 +21,7 @@ CMD_EN_TO_ES: dict[str, str] = {
     "generate": "generar",
     "naming": "nomenclatura",
     "validate": "validar",
+    "test": "pruebas",
     "piece": "pieza",
     "extension": "extension",
     "system-index": "indice-sistema",

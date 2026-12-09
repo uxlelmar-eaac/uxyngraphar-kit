@@ -180,6 +180,8 @@ def _write_from_spec(folder: Path, spec: dict, used_prefixes: dict[str, str]) ->
         "fuera_de_alcance": [{"tema": f["tema"], "derivar_a": f.get("derivar_a")} for f in spec["fuera_de_alcance"]],
     }
     manifest["piezas"] = sorted({*pieces_for_spec(spec), *(["pruebas"] if (folder / "pruebas").is_dir() else [])}, key=list(base.PIEZAS).index)
+    if spec.get("enrutamiento"):
+        manifest["enrutamiento"] = spec["enrutamiento"]
     if spec.get("ajustes"):
         manifest["ajustes"] = spec["ajustes"]
     manifest["permisos"] = json.loads(json.dumps(spec.get("permisos") or EMPTY_PERMISSIONS))
@@ -283,7 +285,7 @@ def pending_work(system_id: str, root: Path | None = None) -> dict:
     else:
         next_step = (
             f"Listo: anota el cambio en CHANGELOG.md, sube la versión si procede (uxyngraphar version {system_id} …) "
-            "y ejecuta las pruebas del sistema"
+            f"y ejecuta las pruebas del sistema (uxyngraphar pruebas {system_id})"
         )
     return {
         "id": system_id, "listo": not errors and not markers, "errores": errors, "marcadores": markers,

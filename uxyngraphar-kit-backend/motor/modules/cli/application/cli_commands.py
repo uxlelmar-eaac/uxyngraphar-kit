@@ -133,6 +133,66 @@ def cmd_verify(args) -> int:
     return code
 
 
+def cmd_test(args) -> int:
+    """Run unittest suites inside `pruebas/` for catalog or repo-installed systems."""
+    import subprocess
+
+    targets: list[tuple[str, Path]] = []
+    if args.repo:
+        base_dir = Path(args.repo).resolve() / ".uxyngraphar" / "sistemas-de-gobernanza"
+        if args.ids:
+            for sid in args.ids:
+                folder = base_dir / sid
+                if not folder.is_dir():
+                    raise FileNotFoundError(f"sistema «{sid}» no instalado en {base_dir}")
+                targets.append((sid, folder))
+        elif base_dir.is_dir():
+            for folder in sorted(base_dir.iterdir()):
+                if folder.is_dir() and (folder / "pruebas").is_dir():
+                    targets.append((folder.name, folder))
+    else:
+        if args.ids:
+            for sid in args.ids:
+                folder = catalog.system_dir(sid)
+                targets.append((sid, folder))
+        else:
+            for item in catalog.listar():
+                folder = catalog.system_dir(item["id"])
+                if (folder / "pruebas").is_dir():
+                    targets.append((item["id"], folder))
+
+    results: list[dict] = []
+    failed = 0
+    for sid, folder in targets:
+        tests_dir = folder / "pruebas"
+        if not tests_dir.is_dir():
+            results.append({"id": sid, "ok": True, "omitido": True, "motivo": "sin carpeta pruebas/"})
+            if not args.json:
+                print(f"{sid}: sin carpeta pruebas/ (omitido)")
+            continue
+        proc = subprocess.run(
+            [sys.executable, "-m", "unittest", "discover", "-s", str(tests_dir), "-t", str(tests_dir)],
+            capture_output=True,
+            text=True,
+        )
+        ok = proc.returncode == 0
+        if not ok:
+            failed += 1
+        output = (proc.stdout + "\n" + proc.stderr).strip()
+        results.append({"id": sid, "ok": ok, "codigo": proc.returncode, "salida": output})
+        if not args.json:
+            status = "OK" if ok else "FALLÓ"
+            print(f"{sid}: {status}")
+            if not ok and output:
+                print(output, file=sys.stderr)
+
+    if args.json:
+        _json({"resultados": results, "ok": failed == 0, "total": len(results), "fallidos": failed})
+    elif not targets:
+        print("No se encontraron sistemas con pruebas/ para ejecutar.")
+    return 1 if failed else 0
+
+
 def cmd_scaffold(args) -> int:
     root = Path(args.repo).resolve()
     if not args.variante:
@@ -142,16 +202,16 @@ def cmd_scaffold(args) -> int:
         if not variants:
             print(f"\u00ab{args.id}\u00bb no trae andamiaje: no hay variantes que crear en el proyecto.")
         return 0
-    if not args.nombre:
+    if not args.name:
         print("error: falta --nombre", file=sys.stderr)
         return 1
     if not (getattr(args, "apply", False) or getattr(args, "aplicar", False)):
-        for rel, exists in scaffolding.simular(root, args.id, args.variante, args.nombre):
+        for rel, exists in scaffolding.simular(root, args.id, args.variante, args.name):
             verb = "existe, se omitir\u00eda" if exists else "crear\u00eda"
             print(f"{verb}: {rel}")
         print("(simulaci\u00f3n: a\u00f1ade --aplicar para crear)")
         return 0
-    created, skipped = scaffolding.aplicar(root, args.id, args.variante, args.nombre)
+    created, skipped = scaffolding.aplicar(root, args.id, args.variante, args.name)
     print("\n".join([*(f"creado: {r}" for r in created), *(f"omitido (ya existe): {r}" for r in skipped)]) or "(nada que crear)")
     return 0
 

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -19,21 +21,135 @@ _MOTOR_IDS = {
     "motor:close": ("close", "motor-close", "verificar cierre"),
 }
 
+_FAMILY_DEFAULT_MOMENTS: dict[str, list[str]] = {
+    "proceso": ["orient", "plan", "close"],
+    "codigo": ["implement", "close"],
+    "arquitectura": ["clarify", "implement"],
+    "documentacion": ["clarify", "close"],
+    "seguridad": ["implement", "health"],
+    "producto": ["clarify", "implement"],
+    "plataforma": ["orient", "health"],
+}
+
+_STOPWORDS = {
+    "de", "la", "el", "en", "y", "a", "los", "las", "del", "un", "una",
+    "por", "para", "con", "sin", "sobre", "al", "se", "su", "sus", "que",
+    "sistema", "gobernanza", "proyecto", "repo", "repositorio",
+}
+
 _CLASSIFY_RULES: list[tuple[str, float, list[str]]] = [
     ("continuar-plan", 0.95, [r"\bcontinuar\s+plan\b", r"\bretomar\s+plan\b", r"\bsiguiente\s+paso\b", r"\bpln-"]),
     ("usar-herramienta", 0.9, [r"\busa(r)?\s+la\s+herramienta\b", r"\bherramienta\s+autorizada\b", r"\bher-"]),
     ("revisar-pendientes", 0.9, [r"\bpendientes\b", r"\bbandeja\b", r"\brevisi[oó]n\s+humana\b", r"\bqu[eé]\s+falta\s+aprobar\b"]),
-    ("crear-sistema", 0.9, [r"\bcrear\s+(un\s+)?sistema\b", r"\bnuevo\s+sistema\s+de\s+gobernanza\b", r"\bsd g-", r"\bgenerar\s+sistema\b"]),
+    ("crear-sistema", 0.9, [r"\bcrear\s+(un\s+)?sistema\b", r"\bnuevo\s+sistema\s+de\s+gobernanza\b", r"\bsdg-", r"\bgenerar\s+sistema\b"]),
     ("planificar", 0.85, [r"\bplanifica", r"\bplan\s+t[eé]cnico\b", r"\bmulti[- ]?sesi[oó]n\b", r"\bvarios\s+m[oó]dulos\b", r"\bm[aá]s\s+de\s+5\s+archivos\b"]),
-    ("auditar", 0.85, [r"\baudita", r"\binvestiga(r)?\b", r"\bcausa\s+ra[ií]z\b", r"\bcontrasta(r)?\s+docs\b"]),
-    ("operar", 0.8, [r"\bdespliega", r"\bmigra(r|ci[oó]n)\b", r"\bincidente\b", r"\brunbook\b"]),
-    ("adoptar", 0.8, [r"\badopta(r)?\b", r"\bgobernanza\s+inicial\b", r"\bmapa\s+inicial\b"]),
-    ("mejorar-docs", 0.8, [r"\bsolo\s+docs?\b", r"\bdocumentaci[oó]n\b", r"\breadme\b", r"\bsin\s+tocar\s+c[oó]digo\b"]),
-    ("corregir", 0.75, [r"\barregla", r"\bcorrige", r"\bbug\b", r"\berror\b", r"\bfalla\b", r"\bfix\b"]),
-    ("editar", 0.7, [r"\bcambia", r"\bmodifica", r"\bactualiza", r"\bedita"]),
-    ("crear", 0.7, [r"\ba[nñ]ade", r"\bcrea\b", r"\bnuev[oa]\b", r"\bimplementa"]),
-    ("consultar", 0.65, [r"\bqu[eé]\s+es\b", r"\bc[oó]mo\s+funciona\b", r"\bexplica", r"\bd[oó]nde\s+est[aá]\b", r"\bsolo\s+lectura\b", r"\?\s*$"]),
+    ("auditar", 0.85, [
+        r"\baudita", r"\binvestiga(r)?\b", r"\bcausa\s+ra[ií]z\b", r"\bcontrasta(r)?\s+docs\b",
+        r"\bseguridad\b", r"\bsecretos?\b", r"\bcredenciales?\b", r"\bvulnerabilidad(es)?\b",
+        r"\beval[uú]a(r)?\b", r"\banaliza(r)?\b", r"\bdiagnostica(r)?\b",
+    ]),
+    ("operar", 0.8, [r"\bdespliega", r"\bmigra(r|ci[oó]n)\b", r"\bincidente\b", r"\brunbook\b", r"\bpublica(r)?\b", r"\brollback\b", r"\bbackup\b", r"\brespaldo\b"]),
+    ("adoptar", 0.8, [r"\badopta(r)?\b", r"\binstala(r|ci[oó]n)?\b", r"\bconfigura(r)?\b", r"\binicializa(r)?\b", r"\bgobernanza\s+inicial\b", r"\bmapa\s+inicial\b"]),
+    ("mejorar-docs", 0.8, [r"\bsolo\s+docs?\b", r"\bdocumenta(r|ndo|ci[oó]n)?\b", r"\breadme\b", r"\bmanual\b", r"\bgu[ií]a\b", r"\bsin\s+tocar\s+c[oó]digo\b"]),
+    ("corregir", 0.75, [r"\barregla", r"\bcorrige", r"\bbug\b", r"\berror\b", r"\bfalla\b", r"\bfix\b", r"\bresuelve\b", r"\brepara(r)?\b", r"\bsoluciona(r)?\b", r"\bdepura(r)?\b"]),
+    ("editar", 0.7, [r"\bcambia", r"\bmodifica", r"\bactualiza", r"\bedita", r"\brefactoriza(r)?\b", r"\bajusta(r)?\b", r"\brenombra(r)?\b", r"\belimina(r)?\b", r"\bborra(r)?\b"]),
+    ("crear", 0.7, [r"\ba[nñ]ade", r"\bagrega(r)?\b", r"\bcrea(r)?\b", r"\bnuev[oa]\b", r"\bimplementa", r"\bgenera(r)?\b", r"\bconstruye\b"]),
+    ("consultar", 0.65, [
+        r"\bqu[eé]\s+es\b", r"\bc[oó]mo\s+funciona\b", r"\bexplica", r"\bd[oó]nde\s+est[aá]\b",
+        r"\bsolo\s+lectura\b", r"\brevisa(r)?\b", r"\bbusca(r)?\b", r"\bconsulta(r)?\b",
+        r"\blee(r)?\b", r"\bmuestra\b", r"\bmu[eé]strame\b", r"\blista(r)?\b", r"\bencuentra\b",
+        r"\bcomprueba\b", r"\bverifica(r)?\b", r"\?\s*$",
+    ]),
 ]
+
+
+def _ascii_fold(text: str) -> str:
+    nfkd = unicodedata.normalize("NFKD", (text or "").lower())
+    return "".join(ch for ch in nfkd if not unicodedata.combining(ch))
+
+
+def _installed_systems(app_root: Path) -> dict[str, dict[str, Any]]:
+    """Read metadata (including activation phrases and routing declarations) for installed systems."""
+    systems_dir = Path(app_root) / ".uxyngraphar" / "sistemas-de-gobernanza"
+    result: dict[str, dict[str, Any]] = {}
+    if systems_dir.is_dir():
+        for folder in sorted(systems_dir.iterdir()):
+            if not folder.is_dir() or folder.name.startswith("."):
+                continue
+            sid = folder.name
+            manifest: dict[str, Any] = {}
+            mpath = folder / "sistema.uxyn.json"
+            if mpath.is_file():
+                try:
+                    raw = json.loads(mpath.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        manifest = raw
+                except Exception:
+                    manifest = {}
+            routing = manifest.get("enrutamiento") if isinstance(manifest.get("enrutamiento"), dict) else {}
+            acts = [str(a).strip() for a in (routing.get("actos") or manifest.get("actos") or []) if str(a).strip()]
+            moments = [str(m).strip() for m in (routing.get("momentos") or manifest.get("momentos") or []) if str(m).strip()]
+            family = str(manifest.get("familia") or "").strip().lower()
+            if not moments:
+                moments = list(_FAMILY_DEFAULT_MOMENTS.get(family, ["implement"]))
+            activation = [str(p).strip() for p in (manifest.get("activacion") or []) if str(p).strip()]
+            if sid not in activation:
+                activation.insert(0, sid)
+            spaced = sid.replace("-", " ")
+            if spaced not in activation:
+                activation.append(spaced)
+            result[sid] = {
+                "id": sid,
+                "titulo": str(manifest.get("titulo") or sid),
+                "descripcion": str(manifest.get("descripcion") or ""),
+                "familia": family,
+                "activacion": activation,
+                "actos": acts,
+                "momentos": moments,
+            }
+    if not result:
+        for sid in _installed_ids(app_root):
+            result[sid] = {
+                "id": sid,
+                "titulo": sid,
+                "descripcion": "",
+                "familia": "",
+                "activacion": [sid, sid.replace("-", " ")],
+                "actos": [],
+                "momentos": ["implement"],
+            }
+    return result
+
+
+def _match_installed_system(app_root: Path, text: str) -> tuple[str, str, float] | None:
+    """Return `(system_id, reason, score)` if `text` clearly matches an installed system."""
+    folded = _ascii_fold(text)
+    if not folded.strip():
+        return None
+    text_tokens = {tok for tok in re.findall(r"[a-z0-9]{3,}", folded) if tok not in _STOPWORDS}
+    best: tuple[float, str, str] | None = None
+    for sid, meta in _installed_systems(app_root).items():
+        # 1. Exact activation phrase match (highest confidence)
+        for phrase in meta["activacion"]:
+            p_fold = _ascii_fold(phrase).strip()
+            if len(p_fold) >= 3 and re.search(rf"\b{re.escape(p_fold)}\b", folded):
+                cand = (0.92, sid, f"frase de activación «{phrase}»")
+                if best is None or cand[0] > best[0]:
+                    best = cand
+        # 2. Keyword overlap against id, title, activation, family
+        sys_text = " ".join([sid.replace("-", " "), meta["titulo"], meta["familia"], *meta["activacion"]])
+        sys_tokens = {tok for tok in re.findall(r"[a-z0-9]{3,}", _ascii_fold(sys_text)) if tok not in _STOPWORDS}
+        overlap = text_tokens & sys_tokens
+        if overlap:
+            ratio = len(overlap) / max(1, min(len(text_tokens), len(sys_tokens)))
+            score = 0.85 if len(overlap) >= 2 else (0.72 if ratio >= 0.5 else 0.0)
+            if score > 0:
+                cand = (score, sid, f"coincidencia con sistema instalado ({', '.join(sorted(overlap))})")
+                if best is None or cand[0] > best[0]:
+                    best = cand
+    if best is None:
+        return None
+    return best[1], best[2], best[0]
 
 
 def _installed_ids(app_root: Path) -> set[str]:
@@ -124,7 +240,8 @@ def route(app_root: Path, act: str) -> dict[str, Any]:
         known = ", ".join(list_acts())
         raise ValueError(f"Acto desconocido: {act}. Actos: {known}")
 
-    installed = _installed_ids(app_root)
+    installed_meta = _installed_systems(app_root)
+    installed = set(installed_meta.keys())
     entry = acts[act]
     primary = entry.get("primary")
     kind = entry.get("kind") or "system"
@@ -132,8 +249,17 @@ def route(app_root: Path, act: str) -> dict[str, Any]:
     used_fallback = False
     reason = ""
 
+    # Sistemas propios/instalados que declaran explícitamente este acto en
+    # `sistema.uxyn.json` (`enrutamiento.actos`) reciben prioridad cuando el
+    # acto espera un sistema o no tiene destino motor fijo.
+    declared_handlers = [sid for sid, meta in installed_meta.items() if act in (meta.get("actos") or [])]
+
     destination: dict[str, Any]
-    if kind == "exception" or primary is None:
+    if declared_handlers and kind == "system":
+        handler_id = declared_handlers[0]
+        destination = {"type": "system", "id": handler_id, "label": handler_id}
+        reason = f"sistema instalado declara el acto «{act}»: {handler_id}"
+    elif kind == "exception" or primary is None:
         destination = {"type": "exception", "id": None, "label": "documented-read-only"}
         reason = "consulta de solo lectura; cero ediciones"
     elif kind == "motor" or (isinstance(primary, str) and primary.startswith("motor:")):
@@ -149,7 +275,12 @@ def route(app_root: Path, act: str) -> dict[str, Any]:
     moments = []
     for moment_id in entry.get("moments") or []:
         moment = (cfg.get("moments") or {}).get(moment_id) or {}
-        systems = [s for s in (moment.get("systems") or []) if s in installed]
+        canonical = [s for s in (moment.get("systems") or []) if s in installed]
+        dynamic = [
+            sid for sid, meta in installed_meta.items()
+            if moment_id in (meta.get("momentos") or []) and sid not in canonical
+        ]
+        systems = canonical + dynamic
         motor = list(moment.get("motor") or [])
         moments.append({
             "id": moment_id,
@@ -190,6 +321,34 @@ def classify_and_route(app_root: Path, text: str, *, force: bool = False) -> dic
             "pre_abiertas": open_pre,
             "siguiente": "resolver PRE abiertas antes de planificar/ejecutar (o autorizar --force)",
         }
+    matched_system = _match_installed_system(app_root, text)
+    if (classification.get("ambiguo") or not classification.get("acto")) and matched_system:
+        sys_id, sys_reason, sys_score = matched_system
+        meta = _installed_systems(app_root).get(sys_id, {})
+        declared_acts = meta.get("actos") or []
+        chosen_act = classification.get("acto") or (declared_acts[0] if declared_acts and declared_acts[0] in (wp.load_acts_config().get("acts") or {}) else "auditar")
+        classification = {
+            **classification,
+            "acto": chosen_act,
+            "confianza": round(max(float(classification.get("confianza") or 0.0), sys_score), 3),
+            "ambiguo": False,
+            "dudas": [],
+            "sistema_coincidente": sys_id,
+        }
+        routed = route(app_root, chosen_act)
+        routed = {
+            **routed,
+            "destino": {"type": "system", "id": sys_id, "label": sys_id},
+            "fallback_usado": False,
+            "motivo": f"sistema instalado «{sys_id}»: {sys_reason}",
+        }
+        return {
+            "clasificacion": classification,
+            "requiere_clarificacion": False,
+            "ruta": routed,
+            "pre_abiertas": open_pre,
+            "siguiente": f"seguir destino system:{sys_id}",
+        }
     if classification.get("ambiguo") or not classification.get("acto"):
         return {
             "clasificacion": classification,
@@ -199,6 +358,21 @@ def classify_and_route(app_root: Path, text: str, *, force: bool = False) -> dic
             "siguiente": "abrir PRE o pedir acto explícito a la persona",
         }
     routed = route(app_root, classification["acto"])
+    # Si además coincide directamente con un sistema instalado y el destino era
+    # un fallback o no enrutado (o la frase menciona explícitamente el sistema),
+    # enruta a ese sistema instalado.
+    if matched_system and (
+        routed["destino"].get("type") == "unrouted"
+        or routed.get("fallback_usado")
+        or matched_system[2] >= 0.9
+    ):
+        sys_id, sys_reason, _ = matched_system
+        routed = {
+            **routed,
+            "destino": {"type": "system", "id": sys_id, "label": sys_id},
+            "fallback_usado": False,
+            "motivo": f"sistema instalado «{sys_id}»: {sys_reason}",
+        }
     # Tool act: try to match a HER card
     if classification["acto"] == "usar-herramienta":
         try:

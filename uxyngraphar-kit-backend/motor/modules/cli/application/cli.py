@@ -99,7 +99,7 @@ import transaction  # noqa: E402
 from .cli_parser import analizador, build_parser  # noqa: E402, F401
 from .cli_commands import (  # noqa: E402, F401
     CON_REPO, _implementado, _imprimir_pendientes, _json, _lista, _repo_inexistente, _responde_si,
-    cmd_andamiar, cmd_creador, cmd_estado, cmd_flujo, cmd_generar, cmd_grupos, cmd_validar, cmd_verificar, cmd_vocabulario,
+    cmd_andamiar, cmd_creador, cmd_estado, cmd_flujo, cmd_generar, cmd_grupos, cmd_test, cmd_validar, cmd_verificar, cmd_vocabulario,
 )
 from .cli_device import (  # noqa: E402, F401
     _ayuda_token, _ids_o_todos, _no_reconocidos, _subanalizador, _token_github,
@@ -191,6 +191,8 @@ def _dispatch(args) -> int:
     try:
         if args.cmd in ("catalog", "validate"):
             return cmd_validar(args)
+        if args.cmd == "test":
+            return cmd_test(args)
         if args.cmd == "create":
             path = catalog.crear(args.id, args.title, args.description, familia=args.family, piezas=_lista(args.pieces))
             if args.json:
@@ -238,12 +240,12 @@ def _dispatch(args) -> int:
                 else i18n.t("cli.out.sync_shared_clean", domain="cli")
             )
         elif args.cmd == "version":
-            print(catalog.versionar(args.id, args.level, nota=args.note))
+            print(catalog.versionar(args.id, args.nivel, nota=args.note))
         elif args.cmd in ("my-systems", "delete", "trash", "restore", "duplicate", "rename", "archive", "unarchive"):
             return cmd_mis_sistemas(args)
         elif args.cmd == "build":
             for sid in _ids_o_todos(args):
-                print(catalog.construir(sid, Path(args.dest)))
+                print(catalog.construir(sid, Path(args.out)))
         elif args.cmd in ("pack", "search", "info", "fetch", "publish", "session", "cache",
                           "login", "logout", "sync"):
             return cmd_servidor(args)
@@ -277,7 +279,7 @@ def _dispatch(args) -> int:
         elif args.cmd == "completion":
             import completion
 
-            print(completado.script(args.shell), end="")
+            print(completion.script(args.shell), end="")
         elif args.cmd == "diagnostics":
             import diagnostics
 

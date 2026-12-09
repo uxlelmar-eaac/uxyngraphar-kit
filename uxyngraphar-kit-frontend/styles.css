@@ -379,7 +379,7 @@ label.casilla input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
 .banda.acento { background: var(--acento-suave); }
 .banda.mal { background: var(--mal-suave); color: var(--mal); }
 .banda.bien { background: var(--bien-suave); color: var(--bien); }
-.pestanas { display: flex; gap: 4px; border-bottom: 1px solid var(--borde); margin-bottom: 20px; overflow-x: auto; }
+.pestanas { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--borde); margin-bottom: 20px; overflow-x: visible; }
 .pestanas button { font: inherit; font-weight: var(--font-weight-medium); background: none; border: none; padding: 10px 16px; color: var(--tenue); border-bottom: 3px solid transparent; cursor: pointer; }
 .pestanas button[aria-selected=true] { color: var(--acento); border-bottom-color: var(--acento); }
 .vacio { text-align: center; padding: 40px 20px; color: var(--tenue); }
@@ -1426,8 +1426,8 @@ dialog:has(.asistente-crear) { width: min(880px, 96vw); }
     justify-content: flex-start; gap: 0.75rem; width: auto; min-height: 0; padding: var(--esp-2) var(--esp-3);
   }
   #navegacion {
-    flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: var(--esp-1);
-    padding: 0 var(--esp-3) var(--esp-3); scrollbar-width: thin;
+    flex-direction: row; flex-wrap: wrap; overflow-x: visible; gap: var(--esp-1);
+    padding: 0 var(--esp-3) var(--esp-3);
   }
   #navegacion a { flex: none; white-space: nowrap; padding: var(--esp-2) var(--esp-3); }
   .pie-lateral { display: none; }

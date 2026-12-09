@@ -324,8 +324,10 @@ def cmd_import(args) -> int:
         files = importar.desde_zip(paths[0].read_bytes())
     else:
         files = {p.name: p.read_bytes() for p in paths}
+    mode_map = {"create": "crear", "adapt": "adaptar"}
+    mode = mode_map.get(args.mode, args.mode)
     res = importar.importar(files, pid=args.id, titulo=args.title, familia=args.family,
-                            aplicar=not args.comprobar, nombre_origen=paths[0].name, modo=args.modo)
+                            aplicar=not args.check, nombre_origen=paths[0].name, modo=mode)
     if args.json:
         _json(res)
         return 0

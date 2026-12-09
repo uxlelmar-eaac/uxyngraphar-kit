@@ -162,7 +162,20 @@ function showDisconnected(reason = "closed") {
   const [titleKey, textKey] = DISCONNECT_KEYS[reason] || DISCONNECT_KEYS.closed;
   const layer = document.getElementById("desconectado");
   const card = layer.querySelector(".tarjeta");
-  clear(card, h("h2", { text: t(titleKey) }), h("p", { text: t(textKey) }));
+  const nodes = [h("h2", { text: t(titleKey) }), h("p", { text: t(textKey) })];
+  if (reason === "no_session" || reason === "down") {
+    nodes.push(
+      h("div", { class: "fila" },
+        h("button", {
+          type: "button",
+          class: "primario",
+          text: t("app.disconnect.retry", {}, "Reintentar conexión"),
+          onclick: () => location.reload(),
+        }),
+      ),
+    );
+  }
+  clear(card, ...nodes);
   layer.dataset.reason = reason;
   layer.hidden = false;
 }

@@ -70,6 +70,57 @@ class LinkerTests(unittest.TestCase):
         self.assertIn("Mapa de vínculos", text)
         self.assertIn("`planificar`", text)
 
+    def test_classify_common_spanish_verbs_and_security(self) -> None:
+        import linker
+
+        cases = [
+            ("revisa el estado del repo", "consultar"),
+            ("busca dónde está el token", "consultar"),
+            ("consulta la configuración actual", "consultar"),
+            ("lee el archivo de entrada", "consultar"),
+            ("instala el kit en este proyecto", "adoptar"),
+            ("documenta el flujo de autenticación", "mejorar-docs"),
+            ("seguridad secretos", "auditar"),
+        ]
+        for prompt, expected in cases:
+            res = linker.classify(prompt)
+            self.assertEqual(res["acto"], expected, f"Failed for prompt: {prompt!r} -> {res}")
+            self.assertGreaterEqual(res["confianza"], 0.65)
+            self.assertFalse(res["ambiguo"], f"Unexpected ambiguity for {prompt!r}: {res}")
+
+    def test_routes_to_installed_custom_system_and_populates_moments(self) -> None:
+        import linker
+
+        sys_dir = self.root / ".uxyngraphar" / "sistemas-de-gobernanza" / "mi-seguridad"
+        sys_dir.mkdir(parents=True)
+        (sys_dir / "sistema.uxyn.json").write_text(
+            json.dumps({
+                "manifiesto_formato": 1,
+                "id": "mi-seguridad",
+                "version": "1.0.0",
+                "titulo": "Seguridad y secretos",
+                "descripcion": "Protege secretos y credenciales.",
+                "familia": "seguridad",
+                "motor": ">=1.0,<2",
+                "activacion": ["mi-seguridad", "mi seguridad", "seguridad secretos"],
+                "enrutamiento": {"actos": ["auditar"], "momentos": ["implement", "health"]},
+                "entrada": "readme.uxyn.md",
+                "verificaciones": ["scripts/uxyn/verificar.py"],
+            }),
+            encoding="utf-8",
+        )
+        # 1. Explicit act routing hits the custom system instead of unrouted:ask-human
+        routed = linker.route(self.root, "auditar")
+        self.assertEqual(routed["destino"]["type"], "system")
+        self.assertEqual(routed["destino"]["id"], "mi-seguridad")
+        # 2. NL classify_and_route hits the custom system
+        nl = linker.classify_and_route(self.root, "seguridad secretos")
+        self.assertFalse(nl["requiere_clarificacion"])
+        self.assertEqual(nl["ruta"]["destino"]["id"], "mi-seguridad")
+        # 3. Capa 2 moments include the installed custom system
+        md = linker.render_map_markdown(linker.build_map(self.root))
+        self.assertIn("`mi-seguridad`", md)
+
 
 class PlannerTests(unittest.TestCase):
     def setUp(self) -> None:

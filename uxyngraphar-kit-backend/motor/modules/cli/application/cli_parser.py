@@ -73,6 +73,13 @@ def build_parser() -> argparse.ArgumentParser:
     val_cmd.add_argument("--completeness", action="store_true")
     val_cmd.add_argument("--implemented", action="store_true", help="adem\u00e1s del formato, exige el contenido de un sistema implementado (no un esqueleto)")
     val_cmd.add_argument("--json", action="store_true")
+    test_cmd = sub.add_parser(
+        "test",
+        help="ejecuta las pruebas (pruebas/test_*.py) de uno o todos los sistemas del cat\u00e1logo o de un repo",
+    )
+    test_cmd.add_argument("ids", nargs="*", help="ids de sistemas a probar (vac\u00edo = todos los que tengan pruebas/)")
+    test_cmd.add_argument("--repo", default="", help="probar sistemas instalados en este repositorio")
+    test_cmd.add_argument("--json", action="store_true")
     piece_cmd = sub.add_parser("piece")
     piece_cmd.add_argument("id")
     piece_cmd.add_argument("action", choices=("add", "remove"))

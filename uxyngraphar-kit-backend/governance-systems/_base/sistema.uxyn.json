@@ -9,6 +9,10 @@
   "activacion": [
     "plantilla"
   ],
+  "enrutamiento": {
+    "actos": [],
+    "momentos": []
+  },
   "entrada": "readme.uxyn.md",
     "verificaciones": [
     "scripts/uxyn/verificar.py"

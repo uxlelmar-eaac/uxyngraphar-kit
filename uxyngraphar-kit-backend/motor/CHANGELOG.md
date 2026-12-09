@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.13.1
+
+- **CLI / argumentos y referencias ES→EN:** corrige `args.comprobar`/`args.modo` en `import` (`args.check`/`args.mode` con mapeo `create`/`adapt`), `args.equipo` en `login` (`args.device`), `args.nombre` en `scaffold` (`args.name`), `args.level`/`args.dest` en `version`/`build`/`pack` y referencias residuales `remoto`/`publicacion`/`completado` en `cli_server.py` y `cli.py`.
+- **Enrutador NL y sistemas propios:** amplía el clasificador NL (`revisa`, `busca`, `consulta`, `lee`, `instala`, `documenta`, `seguridad`, `secretos`, etc.), permite declarar `enrutamiento: { actos, momentos }` en `sistema.uxyn.json` y enruta dinámicamente a sistemas instalados (también puebla «Capa 2 — momentos»).
+- **CLI / `uxyngraphar pruebas` (`test`):** nuevo comando para ejecutar `pruebas/test_*.py` de sistemas del catálogo o de un `--repo`, alineado con el mensaje final de `generar pendientes`.
+- **Panel:** evita el desborde horizontal de pestañas a 780 px (`flex-wrap: wrap`), añade botón «Reintentar conexión» en el modal de sesión caducada y aclara al guardar flujos que hace falta pulsar «Aplicar a proyectos» para actualizar `.uxyngraphar/flujo.uxyn.json`.
+
 ## 1.13.0
 
 - **Casa del kit → `~/.uxyngraphar-local`:** la instalación local del equipo (versiones, catálogo, recibos, alertas) deja de vivir en `~/.uxyngraphar` y pasa a `~/.uxyngraphar-local` (Windows: `%LOCALAPPDATA%/uxyngraphar-local`). Migra en caliente la carpeta legada y reescribe el lanzador. En cada **proyecto** la carpeta sigue siendo `.uxyngraphar/`.
