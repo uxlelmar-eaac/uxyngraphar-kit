@@ -150,16 +150,15 @@ def cmd_test(args) -> int:
             for folder in sorted(base_dir.iterdir()):
                 if folder.is_dir() and (folder / "pruebas").is_dir():
                     targets.append((folder.name, folder))
+    elif args.ids:
+        for sid in args.ids:
+            folder = catalog.system_dir(sid)
+            targets.append((sid, folder))
     else:
-        if args.ids:
-            for sid in args.ids:
-                folder = catalog.system_dir(sid)
-                targets.append((sid, folder))
-        else:
-            for item in catalog.listar():
-                folder = catalog.system_dir(item["id"])
-                if (folder / "pruebas").is_dir():
-                    targets.append((item["id"], folder))
+        for item in catalog.listar():
+            folder = catalog.system_dir(item["id"])
+            if (folder / "pruebas").is_dir():
+                targets.append((item["id"], folder))
 
     results: list[dict] = []
     failed = 0
