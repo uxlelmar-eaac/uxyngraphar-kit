@@ -15,11 +15,13 @@ from .mcp_tools_core import (
 
 
 def _search_systems(args: dict) -> str:
-    query = str(args.get("texto") or "")[:200]
+    raw_query = args.get("text") if args.get("text") is not None else args.get("texto")
+    query = str(raw_query or "")[:200]
     if not query.strip():
-        raise ValueError("Indica \u00abtexto\u00bb con el problema a buscar.")
+        raise ValueError("Indica \u00abtext\u00bb con el problema a buscar.")
+    raw_limit = args.get("limit") if args.get("limit") is not None else args.get("limite")
     try:
-        limit = int(args.get("limite") or 15)
+        limit = int(raw_limit or 15)
     except (TypeError, ValueError):
         limit = 15
     limit = max(1, min(MAX_BUSCAR, limit))
@@ -67,7 +69,7 @@ def _read_system(args: dict) -> str:
     system_id = str(args.get("id") or "")
     folder = _carpeta_sistema(root, system_id)
     _exigir_integro(root, system_id)
-    pieces = args.get("piezas")
+    pieces = args.get("pieces") if "pieces" in args else args.get("piezas")
     if isinstance(pieces, list) and pieces:
         parts = [f"=== {rel} ===\n{_resolver_pieza(folder, str(rel)).read_text(encoding='utf-8')}" for rel in pieces]
         return "\n\n".join(parts)[:MAX_TEXTO]
@@ -118,12 +120,13 @@ def _project_status(_args: dict) -> str:
 
 
 def _alerts(args: dict) -> str:
+    raw_limit = args.get("limit") if args.get("limit") is not None else args.get("limite")
     try:
-        limit = int(args.get("limite") or 30)
+        limit = int(raw_limit or 30)
     except (TypeError, ValueError):
         limit = 30
     limit = max(1, min(100, limit))
-    unread_only = args.get("solo_no_vistas")
+    unread_only = args.get("unseen_only") if "unseen_only" in args else args.get("solo_no_vistas")
     if unread_only is None:
         unread_only = True
     rows = core.alertas(limite=limit, solo_no_vistas=bool(unread_only))
@@ -162,7 +165,8 @@ def _read_piece(args: dict) -> str:
     system_id = str(args.get("id") or "")
     folder = _carpeta_sistema(root, system_id)
     _exigir_integro(root, system_id)
-    path = _resolver_pieza(folder, str(args.get("ruta") or ""))
+    rel = args.get("path") if args.get("path") is not None else args.get("ruta")
+    path = _resolver_pieza(folder, str(rel or ""))
     return f"=== {path.relative_to(folder).as_posix()} ===\n{path.read_text(encoding='utf-8')}"[:MAX_TEXTO]
 
 

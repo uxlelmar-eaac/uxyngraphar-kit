@@ -105,7 +105,7 @@ class TestNomenclatura(unittest.TestCase):
     def test_readme(self):
         (self.dir / "readme.uxyn.md").write_text(README.replace("pruebas de nombres", "nombres raros").replace("# Pruebas", "# Otras"), encoding="utf-8")
         errores = self.errores()
-        self.assertTrue(any("primera línea" in e for e in errores))
+        self.assertTrue(any("primera línea" in e and "# Pruebas de nombres" in e and "# Otras de nombres" in e for e in errores), errores)
         self.assertTrue(any("«nombres raros»" in e for e in errores))
 
     def test_scripts_y_documentos(self):

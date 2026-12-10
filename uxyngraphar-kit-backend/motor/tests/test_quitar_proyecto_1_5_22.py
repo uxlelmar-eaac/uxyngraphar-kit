@@ -57,7 +57,7 @@ class TestQuitarSinRestos(ConProyecto):
                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=entorno,
                                 check=False).stdout.decode("utf-8", errors="replace")
         self.assertIn("Quitar todo lo de uxyngraphar", salida)
-        self.assertIn("añade --si", salida)
+        self.assertIn("añade --yes", salida)
         self.assertLess(salida.index("Quitar todo lo de uxyngraphar"), salida.index("error:"), salida)
         self.assertTrue((r / SISTEMAS / "pruebas-demo").is_dir(), "sin --si no se toca nada")
 
@@ -76,7 +76,7 @@ class TestQuitarSinRestos(ConProyecto):
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
             codigo = cli.main(["proyectos", "quitar", str(r), "--todo"])
         self.assertNotEqual(codigo, 0)
-        self.assertIn("añade --si", err.getvalue())
+        self.assertIn("añade --yes", err.getvalue())
         self.assertTrue((r / SISTEMAS / "pruebas-demo").is_dir())
 
 

@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.13.2
+
+- **MCP / lectura (`search_systems`, `read_system`, `read_piece`, `alerts`):** los handlers leen los parámetros canónicos en inglés (`text`, `limit`, `pieces`, `path`, `unseen_only`) que produce `normalize_arguments` (con respaldo a las claves en español). Corrige `search_systems` devolviendo `Indica «texto»` con cualquier clave y corrige `required` de `read_piece` (`path`).
+- **Catálogo y publicación (`create` → `publish`):** `create` acepta `--editor` y, si se omite, hereda automáticamente el usuario de la sesión local; `publish` alinea automáticamente `editor` con la sesión activa cuando el manifiesto no declara `editor` (sin mutar en `--dry-run` ni pisar un `editor` explícito ajeno).
+- **CLI / flags canónicos en mensajes:** corrige los mensajes que nombraban flags heredados (`--todos` → `--all`, `--simular` → `--dry-run`, `--si` → `--yes`, `--aplicar` → `--apply`, `--tipo`/`--texto`/`--mejora` → `--type`/`--text`/`--improvement`, etc.) y corrige `validate --implemented` / `--completeness` en modo texto.
+- **Nomenclatura / título de `readme.uxyn.md`:** el error de primera línea muestra el encabezado esperado real y el encontrado (p. ej. `debe ser «# Auditoría secretos» (encontrada: «# Auditoria secretos»)`) en lugar de la plantilla genérica `«# <título>»`.
+
 ## 1.13.1
 
 - **CLI / argumentos y referencias ES→EN:** corrige `args.comprobar`/`args.modo` en `import` (`args.check`/`args.mode` con mapeo `create`/`adapt`), `args.equipo` en `login` (`args.device`), `args.nombre` en `scaffold` (`args.name`), `args.level`/`args.dest` en `version`/`build`/`pack` y referencias residuales `remoto`/`publicacion`/`completado` en `cli_server.py` y `cli.py`.

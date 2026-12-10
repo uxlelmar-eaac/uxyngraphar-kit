@@ -44,9 +44,9 @@ def _missing_sections(rel_path: str, text: str, required: tuple[str, ...]) -> li
 def _check_title(rel_path: str, text: str, expected: str | None = None) -> list[str]:
     first_line = text.lstrip().split("\n", 1)[0]
     if not first_line.startswith("# "):
-        return [f"{rel_path}: la primera línea es «# {expected or '<título>'}»"]
+        return [f"{rel_path}: la primera línea debe ser «# {expected or '<título>'}» (encontrada: «{first_line}»)"]
     if expected and first_line[2:].strip() != expected:
-        return [f"{rel_path}: la primera línea es «# {expected}»"]
+        return [f"{rel_path}: la primera línea debe ser «# {expected}» (encontrada: «{first_line}»)"]
     return []
 
 

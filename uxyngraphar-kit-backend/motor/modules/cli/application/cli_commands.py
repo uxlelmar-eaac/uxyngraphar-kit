@@ -202,13 +202,13 @@ def cmd_scaffold(args) -> int:
             print(f"\u00ab{args.id}\u00bb no trae andamiaje: no hay variantes que crear en el proyecto.")
         return 0
     if not args.name:
-        print("error: falta --nombre", file=sys.stderr)
+        print("error: falta --name", file=sys.stderr)
         return 1
     if not (getattr(args, "apply", False) or getattr(args, "aplicar", False)):
         for rel, exists in scaffolding.simular(root, args.id, args.variante, args.name):
             verb = "existe, se omitir\u00eda" if exists else "crear\u00eda"
             print(f"{verb}: {rel}")
-        print("(simulaci\u00f3n: a\u00f1ade --aplicar para crear)")
+        print("(simulaci\u00f3n: a\u00f1ade --apply para crear)")
         return 0
     created, skipped = scaffolding.aplicar(root, args.id, args.variante, args.name)
     print("\n".join([*(f"creado: {r}" for r in created), *(f"omitido (ya existe): {r}" for r in skipped)]) or "(nada que crear)")
@@ -269,7 +269,7 @@ def cmd_generate(args) -> int:
             print(f"creado: {res['ruta']}\nsiguiente: uxyngraphar generar pendientes {res['id']}")
         else:
             print("\n".join(f"crear\u00eda: {res['id']}/{x}" for x in res["archivos"]))
-            print("(simulaci\u00f3n: a\u00f1ade --aplicar para crearlo)")
+            print("(simulaci\u00f3n: a\u00f1ade --apply para crearlo)")
     return 1 if res["errores"] else 0
 
 
@@ -286,7 +286,7 @@ def _check_implemented(sid: str) -> dict:
 
 def cmd_validate(args) -> int:
     rows = [m for m in catalog.listar() if args.cmd == "catalog" or not args.ids or m["id"] in args.ids]
-    require_impl = getattr(args, "implementado", False)
+    require_impl = bool(getattr(args, "implemented", False) or getattr(args, "implementado", False))
     impl_map = {m["id"]: _check_implemented(m["id"]) for m in rows} if require_impl else {}
     failed = any(m["errores"] for m in rows) or any(not r["implementado"] for r in impl_map.values())
     if getattr(args, "json", False):
@@ -305,15 +305,15 @@ def cmd_validate(args) -> int:
     if unknown:
         print(f"no est\u00e1n en el cat\u00e1logo local: {', '.join(unknown)} (m\u00edralos con: uxyngraphar catalogo)", file=sys.stderr)
     if not rows and not requested:
-        print("El cat\u00e1logo local est\u00e1 vac\u00edo: crea un sistema con \u00abuxyngraphar crear <id> --titulo \u2026 --familia \u2026\u00bb "
-              "o trae uno con \u00abuxyngraphar creador bajar <borrador>\u00bb.")
+        print("El cat\u00e1logo local est\u00e1 vac\u00edo: crea un sistema con \u00abuxyngraphar create <id> --title \u2026 --family \u2026\u00bb "
+              "o trae uno con \u00abuxyngraphar creator pull <borrador>\u00bb.")
     for item in rows:
         err_part = "" if not item["errores"] else "\n  ERRORES: " + "; ".join(item["errores"])
         warn_part = "".join(f"\n  aviso: {x}" for x in item.get("avisos", []))
         ver_str = item.get("version") or "\u2014"
         title_str = item.get("titulo") or "(sin t\u00edtulo)"
         print(f"{item['id']}\t{ver_str}\t{title_str}{err_part}{warn_part}")
-        if getattr(args, "completitud", False):
+        if getattr(args, "completeness", False) or getattr(args, "completitud", False):
             comp = catalog.completitud(item["id"])
             missing_rec = f"\n  recomendadas que faltan: {', '.join(comp['faltan_recomendadas'])}" if comp["faltan_recomendadas"] else ""
             exts = f"\n  extensiones: {', '.join(comp['extensiones'])}" if comp["extensiones"] else ""
@@ -392,7 +392,7 @@ def cmd_vocabulary(args) -> int:
         for change in changes:
             moved = f" \u2192 {change['destino']}" if change["destino"] != change["origen"] else ""
             print(f"{change['sistema']}: {change['ficha']} \u00ab{change['antes']}\u00bb \u2192 \u00ab{change['despues']}\u00bb{moved}")
-        suffix = "\n(simulaci\u00f3n: a\u00f1ade --aplicar)" if changes else " (todo est\u00e1 en el vocabulario nuevo)"
+        suffix = "\n(simulaci\u00f3n: a\u00f1ade --apply)" if changes else " (todo est\u00e1 en el vocabulario nuevo)"
         print(f"{len(changes)} fichas por migrar{suffix}")
         return 0
     res = vocabulario.aplicar(root)

@@ -47,11 +47,11 @@ def cmd_server(args) -> int:
 
         ids = [m["id"] for m in catalog.listar() if not m["errores"]] if (getattr(args, "all", False) or getattr(args, "todos", False)) else args.ids
         if not ids:
-            raise ValueError("indica ids o --todos")
+            raise ValueError("indica ids o --all")
         for sid in ids:
             res = publishing.publicar_local(sid, simular=getattr(args, "dry_run", getattr(args, "simular", False)))
             if getattr(args, "dry_run", getattr(args, "simular", False)):
-                print(f"{sid}: {res['id']}-{res['version']}.zip listo ({res['tamano']} bytes, sha256 {res['sha256']}); no se subi\u00f3 (--simular)")
+                print(f"{sid}: {res['id']}-{res['version']}.zip listo ({res['tamano']} bytes, sha256 {res['sha256']}); no se subi\u00f3 (--dry-run)")
                 continue
             print(f"{sid}: publicado {res.get('editor', '')}/{res.get('id', sid)}@{res.get('version', '')}")
     elif args.cmd == "session":
@@ -118,13 +118,13 @@ def cmd_report(args) -> int:
     proposal = None
     if improvement:
         if text_arg:
-            print("error: usa --mejora o --texto, no ambos", file=sys.stderr)
+            print("error: usa --improvement o --text, no ambos", file=sys.stderr)
             return 2
         _, proposal = reports.propuesta_instalada(args.ref, improvement, Path(args.repo) if args.repo else None)
         report_type, text = "mejora", f"[{proposal.id}] " + proposal.cuerpo.strip()
     else:
         if not report_type or text_arg is None:
-            print("error: indica --tipo y --texto (o --mejora PMS-\u2026)", file=sys.stderr)
+            print("error: indica --type y --text (o --improvement PMS-\u2026)", file=sys.stderr)
             return 2
         report_type = type_map.get(report_type, report_type)
         text = sys.stdin.read() if text_arg == "-" else text_arg
@@ -135,13 +135,13 @@ def cmd_report(args) -> int:
     if not args.json:
         print(reports.vista_previa(payload))
     if dry_run:
-        print("(--simular: no se envi\u00f3 nada)")
+        print("(--dry-run: no se envi\u00f3 nada)")
         return 0
     if not yes:
         if not sys.stdin.isatty() or text_arg == "-":
-            print("error: a\u00f1ade --si para enviarlo sin preguntar", file=sys.stderr)
+            print("error: a\u00f1ade --yes para enviarlo sin preguntar", file=sys.stderr)
             return 1
-        if not _responde_si("\u00bfEnviar esto al autor? [s/N] ", "a\u00f1ade --si para enviarlo sin preguntar"):
+        if not _responde_si("\u00bfEnviar esto al autor? [s/N] ", "a\u00f1ade --yes para enviarlo sin preguntar"):
             print("no se envi\u00f3 nada")
             return 0
     res = reports.enviar(payload)
@@ -245,10 +245,10 @@ def cmd_my_systems(args) -> int:
             print(f"aviso: {sid} est\u00e1 instalado en {', '.join(where)}; esos proyectos lo conservan (qu\u00edtalo all\u00ed si quieres).")
         if installed and not (getattr(args, "yes", False) or getattr(args, "si", False)):
             if not sys.stdin.isatty():
-                raise ValueError("est\u00e1 instalado en proyectos: a\u00f1ade --si para eliminarlo igualmente del cat\u00e1logo local")
+                raise ValueError("est\u00e1 instalado en proyectos: a\u00f1ade --yes para eliminarlo igualmente del cat\u00e1logo local")
             if not _responde_si(
                 "\u00bfLo mueves a la papelera igualmente? [s/N] ",
-                "est\u00e1 instalado en proyectos: a\u00f1ade --si para eliminarlo igualmente del cat\u00e1logo local",
+                "est\u00e1 instalado en proyectos: a\u00f1ade --yes para eliminarlo igualmente del cat\u00e1logo local",
             ):
                 print("No he tocado nada.")
                 return 1
@@ -257,7 +257,7 @@ def cmd_my_systems(args) -> int:
         print("Un borrador web o lo publicado en el servidor no se tocan.")
     elif args.cmd == "trash" and args.action in ("empty", "vaciar"):
         if not (getattr(args, "yes", False) or getattr(args, "si", False)):
-            raise ValueError("vaciar la papelera borra para siempre: a\u00f1ade --si para confirmarlo")
+            raise ValueError("vaciar la papelera borra para siempre: a\u00f1ade --yes para confirmarlo")
         count = ms.vaciar(args.entrada)
         print(f"Borrado para siempre: {count} {'entrada' if count == 1 else 'entradas'} de la papelera.")
     elif args.cmd == "trash":
@@ -269,7 +269,7 @@ def cmd_my_systems(args) -> int:
             clash = "  \u00b7 ya hay otro sistema con ese id" if entry["choca"] else ""
             print(f"{entry['entrada']}  {entry['id']} {entry.get('version', '')}  {entry.get('titulo', '')}  (eliminado {entry.get('eliminado', '')[:16]}){clash}")
         print(
-            "Restaurar: uxyngraphar restaurar <entrada|id> \u00b7 vaciar: uxyngraphar papelera vaciar [ENTRADA] --si"
+            "Restaurar: uxyngraphar restore <entrada|id> \u00b7 vaciar: uxyngraphar trash empty [ENTRADA] --yes"
             if entries else f"La papelera est\u00e1 vac\u00eda ({ms.carpeta_papelera()})."
         )
     elif args.cmd == "restore":

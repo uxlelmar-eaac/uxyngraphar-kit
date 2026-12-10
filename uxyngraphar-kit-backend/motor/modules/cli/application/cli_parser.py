@@ -35,6 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--pieces",
         help=f"piezas est\u00e1ndar separadas por comas (por defecto: {','.join(catalog.PIEZAS_AL_CREAR)})",
     )
+    create_cmd.add_argument("--editor", default=None, help="editor del sistema (por defecto, el usuario de la sesi\u00f3n activa)")
     create_cmd.add_argument("--json", action="store_true", help="ruta y pendientes en JSON")
     imp_cmd = sub.add_parser(
         "import",
@@ -157,7 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     rep_cmd.add_argument("ref", help="sistema: id, editor/id o editor/id@versi\u00f3n")
     rep_cmd.add_argument("--type", choices=("issue", "improvement", "question"))
     rep_cmd.add_argument("--text", help="qu\u00e9 pas\u00f3 o qu\u00e9 falta (\u00ab-\u00bb lo lee de la entrada est\u00e1ndar)")
-    rep_cmd.add_argument("--improvement", metavar="PMS-\u2026", help="env\u00eda una propuesta de mejora escrita por el agente en .uxyngraphar/trabajo/<id>/propuestas-de-mejora/ (implica --tipo mejora)")
+    rep_cmd.add_argument("--improvement", metavar="PMS-\u2026", help="env\u00eda una propuesta de mejora escrita por el agente en .uxyngraphar/trabajo/<id>/propuestas-de-mejora/ (implica --type improvement)")
     rep_cmd.add_argument("--repo", help="proyecto donde lo usas (para indicar la versi\u00f3n instalada)")
     rep_cmd.add_argument("--yes", action="store_true", help="enviar sin preguntar (tras mostrar la vista previa)")
     rep_cmd.add_argument("--dry-run", action="store_true", help="solo la vista previa; no env\u00eda nada")

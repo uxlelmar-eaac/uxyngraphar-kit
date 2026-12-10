@@ -84,6 +84,17 @@ def _write_manifest(folder: Path, manifest: dict) -> None:
     )
 
 
+def _default_session_editor() -> str | None:
+    """Return the local signed-in session user slug without hitting the network, or None."""
+    try:
+        import remote
+
+        user = str((remote.sesion() or {}).get("usuario") or "").strip().lstrip("@")
+    except (ImportError, OSError, ValueError):
+        return None
+    return user if user and base.ID_VALIDO.match(user) else None
+
+
 def create_system(
     system_id: str,
     title: str,
@@ -91,6 +102,7 @@ def create_system(
     root: Path | None = None,
     family: str = "proceso",
     pieces: list[str] | tuple[str, ...] | None = None,
+    editor: str | None = None,
 ) -> Path:
     """Create a new system (version 0.1.0) from `_base` plus requested `pieces` following NOMENCLATURA.md.
 
@@ -101,6 +113,13 @@ def create_system(
     if family not in naming.NORMA["familias"]:
         errors.append(f"familia «{family}»: una de {', '.join(naming.NORMA['familias'])}")
     errors += [f"pieza «{piece}»: una de {', '.join(base.PIEZAS)}" for piece in selected_pieces if piece not in base.PIEZAS]
+    publisher: str | None = None
+    if editor is not None:
+        publisher = editor.strip().lstrip("@")
+        if publisher and not base.ID_VALIDO.match(publisher):
+            errors.append(f"editor inválido «{publisher}»")
+    else:
+        publisher = _default_session_editor()
     systems = _systems(root)
     errors += [
         f"id «{system_id}»: choca con «{other}» (uno es prefijo del otro)"
@@ -116,7 +135,7 @@ def create_system(
     shutil.copytree(spec.PLANTILLA, folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "piezas"))
     try:
         manifest = base.leer_manifiesto(folder)
-        rest = {k: v for k, v in manifest.items() if k not in ("id", "titulo", "descripcion", "familia", "activacion")}
+        rest = {k: v for k, v in manifest.items() if k not in ("id", "titulo", "descripcion", "familia", "editor", "activacion")}
         _write_manifest(
             folder,
             {
@@ -126,6 +145,7 @@ def create_system(
                 "titulo": title,
                 "descripcion": description or title,
                 "familia": family,
+                **({"editor": publisher} if publisher else {}),
                 **rest,
                 "activacion": [system_id, system_id.replace("-", " ")],
             },
@@ -269,8 +289,9 @@ def crear(
     raiz: Path | None = None,
     familia: str = "proceso",
     piezas: list[str] | tuple[str, ...] | None = None,
+    editor: str | None = None,
 ) -> Path:
-    return create_system(pid, titulo, description=descripcion, root=raiz, family=familia, pieces=piezas)
+    return create_system(pid, titulo, description=descripcion, root=raiz, family=familia, pieces=piezas, editor=editor)
 
 
 from .catalog_normalize import normalizar_extensiones, indice_sistema, declarar_extension, completitud, _ruta_segura, archivos, leer_archivo, abrir_archivo, abrir_en, reloj, reloj_en, guardar_archivo, borrar_archivo, _protegido, renombrar_archivo, borrar_carpeta_de_sistema, anotar_version, versionar, sincronizar_comun, construir  # noqa: E402, F401

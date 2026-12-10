@@ -452,6 +452,79 @@ class TestRemoto(unittest.TestCase):
         self.assertIsNone(remote.servidor())
         self.assertEqual(fuentes.versiones(), {})
 
+    def test_create_chains_into_publish_with_session_editor(self):
+        import contextlib
+        import io
+        from unittest import mock
+        import catalog
+        import cli
+        import kit_home
+        import publishing
+        from _systems import completar
+
+        os.environ.pop("UXYNGRAPHAR_TOKEN", None)
+        with tempfile.TemporaryDirectory() as cat_tmp:
+            cat_root = Path(cat_tmp)
+            # 1) Created while signed in -> inherits session user as editor
+            remote.guardar_token(TOKEN)
+            s = kit_home.leer_json("sesion.json", {})
+            s["usuario"] = "hermes-qa"
+            kit_home.escribir_json("sesion.json", s, privado=True)
+            folder = catalog.create_system("auditoria-secretos", "Auditoría secretos", root=cat_root, family="seguridad")
+            completar(folder)
+            manifest = json.loads((folder / "sistema.uxyn.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest.get("editor"), "hermes-qa")
+            res = publishing.publish_local("auditoria-secretos", root=cat_root)
+            self.assertEqual(res["id"], "auditoria-secretos")
+            _, uploaded_manifest = artefacto.leer(Falso.publicados[-1])
+            self.assertEqual(uploaded_manifest.get("editor"), "hermes-qa")
+
+            # 2) Created BEFORE signing in (no editor in manifest) -> publish aligns automatically
+            remote.borrar_token()
+            folder2 = catalog.create_system("control-cambios", "Control cambios", root=cat_root, family="proceso")
+            completar(folder2)
+            manifest2 = json.loads((folder2 / "sistema.uxyn.json").read_text(encoding="utf-8"))
+            self.assertNotIn("editor", manifest2)
+            # Dry-run does not mutate manifest on disk
+            dry = publishing.publish_local("control-cambios", dry_run=True, root=cat_root)
+            self.assertTrue(dry["simulado"])
+            self.assertNotIn("editor", json.loads((folder2 / "sistema.uxyn.json").read_text(encoding="utf-8")))
+            # Now sign in and publish -> auto-aligns editor to session user
+            remote.guardar_token(TOKEN)
+            s2 = kit_home.leer_json("sesion.json", {})
+            s2["usuario"] = "hermes-qa"
+            kit_home.escribir_json("sesion.json", s2, privado=True)
+            res2 = publishing.publish_local("control-cambios", root=cat_root)
+            self.assertTrue(res2["alineado"])
+            _, uploaded_manifest2 = artefacto.leer(Falso.publicados[-1])
+            self.assertEqual(uploaded_manifest2.get("editor"), "hermes-qa")
+            self.assertEqual(json.loads((folder2 / "sistema.uxyn.json").read_text(encoding="utf-8")).get("editor"), "hermes-qa")
+
+            # 3) Explicit foreign editor is NOT overwritten silently without align_publisher=True
+            folder3 = catalog.create_system("guia-estilo", "Guía estilo", root=cat_root, family="codigo", editor="otro-autor")
+            completar(folder3)
+            res3 = publishing.publish_local("guia-estilo", root=cat_root)
+            self.assertFalse(res3["alineado"])
+            _, uploaded_manifest3 = artefacto.leer(Falso.publicados[-1])
+            self.assertEqual(uploaded_manifest3.get("editor"), "otro-autor")
+            self.assertEqual(json.loads((folder3 / "sistema.uxyn.json").read_text(encoding="utf-8")).get("editor"), "otro-autor")
+
+            # 4) CLI publish messages reference canonical flags (--all, --dry-run)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = cli.main(["publish"])
+            self.assertEqual(code, 1)
+            self.assertIn("--all", err.getvalue())
+            self.assertNotIn("--todos", err.getvalue())
+
+            out = io.StringIO()
+            with mock.patch.object(catalog, "catalogo", return_value=cat_root), contextlib.redirect_stdout(out):
+                code2 = cli.main(["publish", "auditoria-secretos", "--dry-run"])
+            self.assertEqual(code2, 0)
+            self.assertIn("--dry-run", out.getvalue())
+            self.assertNotIn("--simular", out.getvalue())
+            remote.borrar_token()
+
 
 if __name__ == "__main__":
     unittest.main()

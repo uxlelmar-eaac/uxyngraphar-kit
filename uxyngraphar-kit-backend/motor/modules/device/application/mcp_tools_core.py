@@ -89,7 +89,7 @@ TOOLS: list[dict] = [
           "Lee un archivo relativo de un sistema \u00edntegro (sin path escape; solo texto).",
           "read",
           {"id": {"type": "string"}, "path": {"type": "string", "description": "Ruta relativa dentro del sistema"}},
-          ["id", "ruta"]),
+          ["id", "path"]),
     _tool("active_memories",
           "Memorias del proyecto (.uxyngraphar/trabajo/*/memorias/), solo lectura.",
           "read",

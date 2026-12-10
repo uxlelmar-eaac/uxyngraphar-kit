@@ -104,6 +104,42 @@ class TestMcpServidor(unittest.TestCase):
         r = _call("leer_pieza", {"id": "mcp-demo", "ruta": "../fuera.md"})
         self.assertTrue(r["result"]["isError"])
 
+    def test_read_tools_accept_canonical_english_schema_params(self):
+        # search_systems: text + limit
+        fake = [
+            {"editor": "uxy", "id": "uno", "titulo": "Uno", "descripcion": "Desc", "familia": "proceso", "version": "1.0.0"},
+            {"editor": "uxy", "id": "dos", "titulo": "Dos", "descripcion": "Desc", "familia": "proceso", "version": "1.0.0"},
+        ]
+        with mock.patch("remote.buscar", return_value=fake) as buscar:
+            res = _call("search_systems", {"text": "secretos", "limit": 1})
+        self.assertFalse(res["result"]["isError"], res)
+        buscar.assert_called_once_with("secretos")
+        items = json.loads(res["result"]["content"][0]["text"])
+        self.assertEqual([i["id"] for i in items], ["uno"])
+
+        # Legacy ES args still work via normalize_arguments
+        with mock.patch("remote.buscar", return_value=fake):
+            res_es = _call("buscar_sistemas", {"texto": "secretos", "limite": 1})
+        self.assertFalse(res_es["result"]["isError"], res_es)
+        self.assertEqual(len(json.loads(res_es["result"]["content"][0]["text"])), 1)
+
+        # read_piece: path
+        rp = _call("read_piece", {"id": "mcp-demo", "path": "readme.uxyn.md"})
+        self.assertFalse(rp["result"]["isError"], rp)
+        self.assertIn("=== readme.uxyn.md ===", rp["result"]["content"][0]["text"])
+
+        # read_system: pieces
+        rs = _call("read_system", {"id": "mcp-demo", "pieces": ["permisos.uxyn.md"]})
+        self.assertFalse(rs["result"]["isError"], rs)
+        self.assertIn("=== permisos.uxyn.md ===", rs["result"]["content"][0]["text"])
+        self.assertNotIn("=== readme.uxyn.md ===", rs["result"]["content"][0]["text"])
+
+        # alerts: limit + unseen_only
+        with mock.patch("core.alertas", return_value=[]) as mock_alertas:
+            al = _call("alerts", {"limit": 5, "unseen_only": False})
+        self.assertFalse(al["result"]["isError"], al)
+        mock_alertas.assert_called_once_with(limite=5, solo_no_vistas=False)
+
     def test_leer_indice_y_guia(self):
         self.assertFalse(_call("leer_indice")["result"]["isError"])
         g = _call("guia_mcp")

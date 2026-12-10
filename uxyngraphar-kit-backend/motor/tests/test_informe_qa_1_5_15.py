@@ -249,7 +249,7 @@ class TestSinSilencios(Entorno):
         for cmd in ("construir", "empaquetar"):
             codigo, _, err = salida(cli.main, [cmd, "--destino", str(self.t / cmd)])
             self.assertEqual(codigo, 1, cmd)
-            self.assertIn("--todos", err)
+            self.assertIn("--all", err)
         app = self.repo_git("app")
         repo.instalar(app, ["pruebas-demo"])
         codigo, out, _ = salida(cli.main, ["andamiar", "pruebas-demo", "--repo", str(app)])

@@ -122,8 +122,12 @@ def system_issues(folder: Path, manifest: dict) -> tuple[list[str], list[str]]:
     entry_file = Path(folder) / "readme.uxyn.md"
     if entry_file.is_file():
         content = entry_file.read_text(encoding="utf-8")
-        if content.split("\n", 1)[0] != f"# {manifest.get('titulo')}":
-            errors.append("readme.uxyn.md: la primera línea es «# <título>»")
+        expected_heading = f"# {manifest.get('titulo')}"
+        first_line = content.split("\n", 1)[0]
+        if first_line != expected_heading:
+            errors.append(
+                f"readme.uxyn.md: la primera línea debe ser «{expected_heading}» (encontrada: «{first_line}»)"
+            )
         for phrase in README_PHRASES_PATTERN.findall(content.split("\n## ", 1)[0]):
             if phrase not in activation:
                 errors.append(f"readme.uxyn.md cita «{phrase}», que no está en activacion")

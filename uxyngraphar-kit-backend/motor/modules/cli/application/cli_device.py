@@ -49,8 +49,8 @@ def cmd_projects(args) -> int:
                     print("  la carpeta ya no existe: solo se quita de la lista")
                 if not getattr(args, "yes", getattr(args, "si", False)):
                     if not sys.stdin.isatty():
-                        raise ValueError("quitar todo cambia archivos del proyecto: a\u00f1ade --si para confirmarlo")
-                    if not _responde_si("\u00bfLo quito todo? [s/N] ", "quitar todo cambia archivos del proyecto: a\u00f1ade --si para confirmarlo"):
+                        raise ValueError("quitar todo cambia archivos del proyecto: a\u00f1ade --yes para confirmarlo")
+                    if not _responde_si("\u00bfLo quito todo? [s/N] ", "quitar todo cambia archivos del proyecto: a\u00f1ade --yes para confirmarlo"):
                         print("No he tocado nada.")
                         return 1
             res = remove_proj.quitar(path, bool(getattr(args, "todo", False)))
@@ -130,7 +130,7 @@ def cmd_shortcuts(args) -> int:
     if getattr(args, "remove", getattr(args, "quitar", False)) or args.tipos is not None:
         types = [] if getattr(args, "remove", getattr(args, "quitar", False)) else (_lista(args.tipos) or [])
         if not getattr(args, "remove", getattr(args, "quitar", False)) and not types:
-            raise ValueError("indica qu\u00e9 accesos quieres (menu, escritorio, barra) o --quitar para retirarlos todos")
+            raise ValueError("indica qu\u00e9 accesos quieres (menu, escritorio, barra) o --remove para retirarlos todos")
         res = herramienta.cambiar_accesos(types)
         print("\n".join(res["avisos"]) or "accesos directos actualizados")
     else:
@@ -197,7 +197,7 @@ def cmd_git(args) -> int:
         print(f"{res['carpeta']}/: " + ("git la ignora (no se sube)" if res["ignorado"] else "se sube a git"))
     if res["ignorado"] and res.get("seguidos"):
         print(f"Aviso: git ya segu\u00eda {res['seguidos']} archivo(s) de {res['carpeta']}/; para que dejen de subirse: "
-              f"uxyngraphar git ignorar --dejar-de-seguir --repo {root}")
+              f"uxyngraphar git ignore --untrack --repo {root}")
     if not res["git"]:
         print("(Esta carpeta a\u00fan no es un repositorio git: el ajuste se aplicar\u00e1 cuando lo sea.)")
     return 0
@@ -283,12 +283,12 @@ def cmd_backup(args) -> int:
 
 
 def _ids_or_all(args) -> list[str]:
-    """Return requested ids or all local catalog ids when --todos is set."""
+    """Return requested ids or all local catalog ids when --all is set."""
     if not (getattr(args, "all", False) or getattr(args, "todos", False)) and not args.ids:
-        raise ValueError(f"{args.cmd}: indica los ids de los sistemas o --todos")
+        raise ValueError(f"{args.cmd}: indica los ids de los sistemas o --all")
     ids = [m["id"] for m in catalog.listar()] if (getattr(args, "all", False) or getattr(args, "todos", False)) else list(args.ids)
     if not ids:
-        raise ValueError(f"{args.cmd} --todos: el cat\u00e1logo local est\u00e1 vac\u00edo ({catalog.catalogo()})")
+        raise ValueError(f"{args.cmd} --all: el cat\u00e1logo local est\u00e1 vac\u00edo ({catalog.catalogo()})")
     return ids
 
 
@@ -353,7 +353,7 @@ def cmd_import(args) -> int:
         print(f"Pendiente de completar ({len(res['errores'])}); \u00abuxyngraphar generar pendientes {res['id']}\u00bb dice d\u00f3nde.")
     impl = res.get("implementado")
     if impl:
-        print("Implementado \u2713" if impl["implementado"] else f"A\u00fan no implementado ({len(impl['errores'])} pendiente(s)): \u00abuxyngraphar validar {res['id']} --implementado\u00bb")
+        print("Implementado \u2713" if impl["implementado"] else f"A\u00fan no implementado ({len(impl['errores'])} pendiente(s)): \u00abuxyngraphar validate {res['id']} --implemented\u00bb")
     return 0
 
 

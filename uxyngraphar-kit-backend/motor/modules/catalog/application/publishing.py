@@ -59,7 +59,7 @@ def session_user() -> str | None:
         return None
     try:
         profile = remote.quien_soy()
-    except (PermissionError, remote.SinServidor):
+    except (PermissionError, remote.SinServidor, remote.NoEncontrado):
         return None
     return (profile.get("usuario") or "").strip().lstrip("@") or None
 
@@ -74,16 +74,26 @@ def publish_local(
     """Package the system and, unless `dry_run` is True, publish it to the marketplace.
 
     When `align_publisher` is True, updates `editor` in `sistema.uxyn.json` with the active
-    session `@user` before packaging.
+    session `@user` before packaging. If `editor` is omitted from the manifest and there is an
+    active session user, aligns it automatically on publish so `create` -> `publish` chains cleanly.
     """
     _require_no_errors(system_id, root)
-    publisher = current_publisher(system_id, root)
+    _, manifest = _load_manifest(system_id, root)
+    declared_editor = str(manifest.get("editor") or "").strip()
+    publisher = declared_editor or artifact.EDITOR_POR_DEFECTO
     aligned = False
     if align_publisher:
         user = session_user()
         if not user:
             raise PermissionError("sin sesión: inicia sesión en Herramienta")
         if publisher != user:
+            set_publisher(system_id, user, root)
+            publisher = user
+            aligned = True
+            _require_no_errors(system_id, root)
+    elif not declared_editor and not dry_run:
+        user = session_user()
+        if user and base.ID_VALIDO.match(user):
             set_publisher(system_id, user, root)
             publisher = user
             aligned = True

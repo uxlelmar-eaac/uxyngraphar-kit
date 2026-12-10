@@ -198,7 +198,7 @@ class TestVocabulario(unittest.TestCase):
         salida = io.StringIO()
         with contextlib.redirect_stdout(salida):
             self.assertEqual(cli.main(["actualizar", "--repo", str(self.app)]), 0)
-        self.assertIn("nomenclatura migrar", salida.getvalue())
+        self.assertIn("naming migrate", salida.getvalue())
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(cli.main(["nomenclatura", "migrar", "--repo", str(self.app), "--aplicar"]), 0)
         self.assertIn("status: cerrada", self.ins.read_text(encoding="utf-8"))

@@ -194,7 +194,10 @@ def _dispatch(args) -> int:
         if args.cmd == "test":
             return cmd_test(args)
         if args.cmd == "create":
-            path = catalog.crear(args.id, args.title, args.description, familia=args.family, piezas=_lista(args.pieces))
+            path = catalog.crear(
+                args.id, args.title, args.description,
+                familia=args.family, piezas=_lista(args.pieces), editor=getattr(args, "editor", None),
+            )
             if args.json:
                 pend = generator.pendientes(args.id)
                 _json({"ruta": str(path), "pending": pend, "pendientes": pend, "id": args.id})
@@ -264,7 +267,7 @@ def _dispatch(args) -> int:
             pending = vocabulario.pendientes(Path(args.repo).resolve())
             if pending:
                 print(f"aviso: {pending} fichas usan status que los sistemas ya no tienen; para pasarlas al vocabulario nuevo:\n"
-                      f"  uxyngraphar nomenclatura migrar --repo {Path(args.repo).resolve()}   (simula; a\u00f1ade --aplicar)")
+                      f"  uxyngraphar naming migrate --repo {Path(args.repo).resolve()}   (simula; a\u00f1ade --apply)")
         elif args.cmd == "remove":
             import i18n
 
