@@ -41,16 +41,16 @@ def id_issues(system_id: str) -> list[str]:
     errors: list[str] = []
     if not ID_PATTERN.match(system_id) or len(system_id) > MAX_ID_LENGTH:
         return [
-            f"id «{system_id}»: de 2 a 5 palabras en minúsculas ASCII sin dígitos, unidas por guiones, máximo {MAX_ID_LENGTH} caracteres"
+            f"id «{system_id}»: de 2 a 5 palabras en minúsculas ASCII sin dígitos, unidas por guiones, máximo {MAX_ID_LENGTH} caracteres (p. ej. «revision-de-commits»)"
         ]
     words = system_id.split("-")
     if words[0] in STANDARD["verbos"] or words[0].startswith("uxyn"):
-        errors.append(f"id «{system_id}»: empieza por el objeto gobernado, no por un verbo ni por el nombre del kit")
+        errors.append(f"id «{system_id}»: empieza por el objeto gobernado, no por un verbo ni por el nombre del kit (p. ej. «limpieza-de-commits», no «limpiar-commits»)")
     if words[0] in STANDARD["palabras_funcion"] or words[-1] in STANDARD["palabras_funcion"]:
-        errors.append(f"id «{system_id}»: no empieza ni termina con un enlace")
+        errors.append(f"id «{system_id}»: no empieza ni termina con un enlace (el enlace va entre palabras, como en «rutas-de-api»)")
     for word in words:
         if word in STANDARD["abreviaturas"]:
-            errors.append(f"id «{system_id}»: sin abreviaturas («{word}»)")
+            errors.append(f"id «{system_id}»: sin abreviaturas («{word}»; escríbela completa o elige otra palabra)")
         elif word in STANDARD["palabras_funcion"] and word not in STANDARD["enlaces"]:
             errors.append(f"id «{system_id}»: enlace «{word}» no permitido (usa {', '.join(STANDARD['enlaces'])})")
     return errors
@@ -89,7 +89,7 @@ def system_issues(folder: Path, manifest: dict) -> tuple[list[str], list[str]]:
     declared_legacy = set(STANDARD["status"]["heredados"].get(system_id, []))
     for card_type, card_spec in manifest.get("fichas", {}).items():
         if not PREFIX_PATTERN.match(card_spec.get("prefijo", "")):
-            errors.append(f"fichas.{card_type}.prefijo «{card_spec.get('prefijo')}»: exactamente 3 letras mayúsculas")
+            errors.append(f"fichas.{card_type}.prefijo «{card_spec.get('prefijo')}»: exactamente 3 letras mayúsculas (p. ej. «PRN»; único en todo el catálogo)")
         elif card_spec["prefijo"] in STANDARD["prefijos_reservados"]:
             errors.append(f"fichas.{card_type}.prefijo «{card_spec['prefijo']}»: reservado")
         if card_spec.get("carpeta") in STANDARD.get("carpetas_reservadas", []):

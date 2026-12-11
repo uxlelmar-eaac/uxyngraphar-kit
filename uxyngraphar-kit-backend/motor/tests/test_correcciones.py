@@ -308,7 +308,7 @@ class TestApi(ConServidor):
             except Exception as e:  # noqa: BLE001
                 with e:
                     datos = json.loads(e.read())
-        self.assertEqual(datos["error"], {"codigo": "error_interno", "mensaje": "error interno", "accion": "ver_registro"})
+        self.assertEqual(datos["error"], {"codigo": "error_interno", "mensaje": "error interno", "accion": "ver_registro", "pista": ""})
         self.assertIn("KeyError", datos["detalle"], "un KeyError interno ya no se disfraza de error de usuario (C-17)")
         registro = Path(datos["registro"]).read_text(encoding="utf-8")
         self.assertIn("RuntimeError: fallo raro", registro)

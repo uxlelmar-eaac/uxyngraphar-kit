@@ -209,7 +209,7 @@ def fetch_flow(ref: str) -> str:
 
     match = re.fullmatch(r"([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)", str(ref or "").strip())
     if not match:
-        raise ValueError(f"flujo inv\u00e1lido \u00ab{ref}\u00bb (usa editor/flujo)")
+        raise ValueError(f"flujo inv\u00e1lido \u00ab{ref}\u00bb (usa editor/flujo, p. ej. \u00abana/mi-flujo\u00bb)")
     data = remoto._json(f"/flujos/{match.group(1)}/{match.group(2)}")  # noqa: SLF001
     ids = []
     for item in data.get("sistemas") or []:

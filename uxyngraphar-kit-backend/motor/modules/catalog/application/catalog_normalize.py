@@ -62,7 +62,7 @@ def declare_extension(system_id: str, name: str, purpose: str, root: Path | None
     name = (name or "").strip().strip("/")
     purpose = " ".join((purpose or "").split())
     if not base._nombre_extension(name):
-        raise ValueError(f"«{name}»: tiene que ser una carpeta o archivo de primer nivel que no sea del núcleo ni una pieza estándar")
+        raise ValueError(f"«{name}»: tiene que ser una carpeta o archivo de primer nivel, en kebab-case ASCII, que no sea del núcleo ni una pieza estándar")
     if not (folder / name).exists():
         raise ValueError(f"«{name}» no existe en el sistema; solo se declaran carpetas o archivos que ya están")
     if not purpose:
@@ -155,7 +155,7 @@ def save_file(system_id: str, rel_path: str, content: str, root: Path | None = N
     """Write a file into the catalog system and return the resulting validation errors."""
     target = _safe_path(system_id, rel_path, root)
     if not rel_path.isascii() or " " in rel_path:
-        raise ValueError("nombre de archivo: ASCII y sin espacios")
+        raise ValueError("nombre de archivo: ASCII y sin espacios (kebab-case, p. ej. «docs/notas-de-reunion.md»)")
     if target.name == base.MANIFIESTO:
         errors = base.validar_manifiesto(json.loads(content))
         if errors:
@@ -184,7 +184,7 @@ def rename_file(system_id: str, src_rel: str, dst_rel: str, root: Path | None = 
     if not src_rel or not dst_rel or src_rel == dst_rel:
         raise ValueError("indica la ruta actual y la nueva")
     if not dst_rel.isascii() or " " in dst_rel:
-        raise ValueError("nombre de archivo: ASCII y sin espacios")
+        raise ValueError("nombre de archivo: ASCII y sin espacios (kebab-case, p. ej. «docs/notas-de-reunion.md»)")
     source = _safe_path(system_id, src_rel, root)
     _safe_path(system_id, dst_rel, root)
     all_files = list_files(system_id, root)
@@ -279,7 +279,7 @@ def build_system(system_id: str, destination: Path, root: Path | None = None) ->
     source = system_dir(system_id, root)
     errors = spec.validate_system(source)
     if errors:
-        raise ValueError(f"{system_id}: el catálogo no valida: {'; '.join(errors)}")
+        raise ValueError(f"{system_id}: el catálogo no valida:\n" + "\n".join(f"  - {e}" for e in errors))
     output = Path(destination) / system_id
     if output.exists():
         shutil.rmtree(output)
@@ -300,7 +300,7 @@ def build_system(system_id: str, destination: Path, root: Path | None = None) ->
     )
     errors = spec.validate_system(output, built=True)
     if errors:
-        raise ValueError(f"{system_id}: la construcción no valida: {'; '.join(errors)}")
+        raise ValueError(f"{system_id}: la construcción no valida:\n" + "\n".join(f"  - {e}" for e in errors))
     return output
 
 

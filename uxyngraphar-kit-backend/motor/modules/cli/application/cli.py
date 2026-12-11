@@ -345,11 +345,17 @@ def _dispatch(args) -> int:
 
 
 def _print_error(exc: BaseException) -> None:
-    """Print `error: ...` and AI setup hints when applicable."""
+    """Print `error: ...` with next-step hints (known message + AI setup) when applicable."""
+    import error_hints
     import local_ai
 
     message = home_mod.mensaje_de_error(exc)
     print(f"error: {message}", file=sys.stderr)
+    pista, doc = error_hints.hint_for(message)
+    if pista:
+        print(f"pista: {pista}", file=sys.stderr)
+        if doc:
+            print(f"más: {doc}", file=sys.stderr)
     hint = local_ai.ayuda_sin_ia(message)
     if hint:
         print(hint, file=sys.stderr)

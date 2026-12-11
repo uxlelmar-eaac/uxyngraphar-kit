@@ -308,7 +308,7 @@ def cmd_validate(args) -> int:
         print("El cat\u00e1logo local est\u00e1 vac\u00edo: crea un sistema con \u00abuxyngraphar create <id> --title \u2026 --family \u2026\u00bb "
               "o trae uno con \u00abuxyngraphar creator pull <borrador>\u00bb.")
     for item in rows:
-        err_part = "" if not item["errores"] else "\n  ERRORES: " + "; ".join(item["errores"])
+        err_part = "" if not item["errores"] else "\n  ERRORES:" + "".join(f"\n    - {e}" for e in item["errores"])
         warn_part = "".join(f"\n  aviso: {x}" for x in item.get("avisos", []))
         ver_str = item.get("version") or "\u2014"
         title_str = item.get("titulo") or "(sin t\u00edtulo)"

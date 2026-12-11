@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.14.0
+
+- **Pistas de siguiente paso en los errores (nuevo `error_hints`):** el registro `modules/device/application/error_hints.py` mapea mensajes de error conocidos a una pista accionable (qué se espera + comando de arreglo) y su doc (`motor/docs/…`). La CLI lo imprime tras el `error:` («pista: …» y «más: …») y el panel lo añade a su contrato de error (`{"error": {codigo, mensaje, accion, pista}}`), que la SPA del panel muestra junto al mensaje. Cada patrón lleva un mensaje real de `ejemplo` verificado por `test_error_hints.py` para que no se desfasen; alias español 1.x (`pista_para`/`PISTAS`).
+- **Mensajes de validación más claros (contrato intacto):** id, enlace y prefijo de ficha ahora muestran ejemplo válido («revision-de-commits», «PRN», …); `editor inválido` indica el campo del manifiesto; `flujo inválido` muestra el formato `editor/flujo`; `nombre de archivo` y `declarar extension` precisan el formato kebab-case esperado.
+- **Errores compuestos en varias líneas:** «el catálogo no valida», «la construcción no valida» (catálogo y artefacto) y el listado de `validar`/`catalogo` pasan de unir errores con `; ` a un error por línea con viñeta, igual que ya hacía la publicación.
+- **Panel SPA (`js/api.js`):** la clase `ApiError` incorpora `hint` (accesor `pista`) y lo muestra junto al mensaje del servidor.
+
 ## 1.13.2
 
 - **MCP / lectura (`search_systems`, `read_system`, `read_piece`, `alerts`):** los handlers leen los parámetros canónicos en inglés (`text`, `limit`, `pieces`, `path`, `unseen_only`) que produce `normalize_arguments` (con respaldo a las claves en español). Corrige `search_systems` devolviendo `Indica «texto»` con cualquier clave y corrige `required` de `read_piece` (`path`).

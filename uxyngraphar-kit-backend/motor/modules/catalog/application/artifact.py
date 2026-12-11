@@ -50,7 +50,7 @@ def pack_folder(built_dir: Path, destination: Path) -> Path:
     built_dir = Path(built_dir)
     errors = spec.validar_sistema(built_dir, construido=True)
     if errors:
-        raise InvalidArtifact(f"{built_dir.name}: la construcción no valida: {'; '.join(errors)}")
+        raise InvalidArtifact(f"{built_dir.name}: la construcción no valida:\n" + "\n".join(f"  - {e}" for e in errors))
     manifest = base.leer_manifiesto(built_dir)
     Path(destination).mkdir(parents=True, exist_ok=True)
     output_path = Path(destination) / archive_name(manifest["id"], manifest["version"])

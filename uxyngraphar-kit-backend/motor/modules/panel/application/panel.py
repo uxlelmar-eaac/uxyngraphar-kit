@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 import audit
+import error_hints
 import kit_home as home_mod
 import procesos as procs
 import rutas_panel as panel_routes
@@ -67,9 +68,11 @@ HTTP_ERRORS = {
 }
 
 
-def _code_and_message(exc: BaseException) -> tuple[str, str, str]:
+def _code_and_message(exc: BaseException) -> tuple[str, str, str, str]:
     code, action = panel_routes.codigo_error(exc)
-    return code, home_mod.mensaje_de_error(exc), action
+    message = home_mod.mensaje_de_error(exc)
+    pista, _doc = error_hints.hint_for(message)
+    return code, message, action, pista
 
 
 def log_error(context: str) -> str:
@@ -115,8 +118,8 @@ def make_handler(server_ref: dict):
         def _json(self, status: int, data, extra: dict | None = None) -> None:
             self._respond(status, json.dumps(data, ensure_ascii=False, default=str).encode("utf-8"), extra=extra)
 
-        def _error(self, status: int, code: str, message: str, action: str = "", **more) -> None:
-            self._json(status, {"error": {"codigo": code, "mensaje": message, "accion": action}, **more})
+        def _error(self, status: int, code: str, message: str, action: str = "", pista: str = "", **more) -> None:
+            self._json(status, {"error": {"codigo": code, "mensaje": message, "accion": action, "pista": pista}, **more})
 
         def _valid_host(self) -> bool:
             port = server_ref["servidor"].server_address[1]

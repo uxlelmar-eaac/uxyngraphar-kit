@@ -28,7 +28,7 @@ def set_publisher(system_id: str, publisher: str, root: Path | None = None) -> s
     """Write `editor` into `sistema.uxyn.json` and return the previous value (or default)."""
     publisher = (publisher or "").strip().lstrip("@")
     if not publisher or not base.ID_VALIDO.match(publisher):
-        raise ValueError(f"editor inválido «{publisher}»")
+        raise ValueError(f"editor inválido «{publisher}» (kebab-case, p. ej. «ana»; vive en sistema.uxyn.json, campo «editor»)")
     folder, manifest = _load_manifest(system_id, root)
     previous = manifest.get("editor") or artifact.EDITOR_POR_DEFECTO
     if previous == publisher:

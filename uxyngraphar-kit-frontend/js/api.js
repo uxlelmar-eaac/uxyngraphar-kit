@@ -21,13 +21,15 @@ export async function redeemCode() {
   }
 }
 
-// API errors (M-25): {"error": {code, message, action}}. `action` suggests what the person can do.
+// API errors (M-25): {"error": {code, message, action, pista}}. `action` suggests what the person can do
+// and `pista` explains the next step when the message is technical.
 // The `codigo`/`accion`/`mensaje` accessors keep the legacy Spanish fields readable from the views.
 export class ApiError extends Error {
-  constructor(message, code = "", action = "") { super(message); this.code = code; this.action = action; }
+  constructor(message, code = "", action = "", hint = "") { super(message); this.code = code; this.action = action; this.hint = hint; }
   get codigo() { return this.code; }
   get accion() { return this.action; }
   get mensaje() { return this.message; }
+  get pista() { return this.hint; }
 }
 
 let disconnectCallback = () => {};
@@ -79,6 +81,7 @@ export async function api(path, data, method) {
     message: rawErr.message || rawErr.mensaje || "",
     code: rawErr.code || rawErr.codigo || "",
     action: rawErr.action || rawErr.accion || "",
+    hint: rawErr.pista || "",
   };
   if (!quiet) {
     record({
@@ -103,7 +106,8 @@ export async function api(path, data, method) {
       return api(path, { ...data, _retry: true }, method);
     }
   }
-  throw new ApiError(err.message || t("common.error.generic"), err.code, err.action);
+  const full = err.hint ? `${err.message}\npista: ${err.hint}` : err.message;
+  throw new ApiError(full || t("common.error.generic"), err.code, err.action, err.hint);
 }
 
 export const get = (path, data) => api(path, data, "GET");
