@@ -86,10 +86,15 @@ La calidad esperada de cada skill (contrato de intención, anti-señales, valida
 - `errores`: los de `validar`, incluida la nomenclatura;
 - `marcadores`: cada `{{…}}` con `archivo`, `linea` y el texto de la línea (las plantillas de fichas en `plantillas/` los
   llevan a propósito y no cuentan);
+- `implementado`: la evaluación completa de la compuerta de contenido (ESPECIFICACION §2.6), que además bloquea publicar;
 - `faltan_recomendadas` y `avisos`;
-- `listo`: sin errores ni marcadores;
-- `siguiente`: una sola acción concreta, por prioridad: marcadores del núcleo, errores, otros marcadores, piezas
-  recomendadas, avisos y, al final, cerrar (CHANGELOG, versión y pruebas).
+- `listo`: sin errores ni marcadores (desarrollo completo);
+- `publicable`: `listo` y, además, la compuerta «implementado» superada (listo para `publicar`);
+- `siguiente`: una sola acción concreta, por prioridad: marcadores del núcleo, errores, otros marcadores, la compuerta
+  «implementado», piezas recomendadas, avisos y, al final, publicar (CHANGELOG, versión y `publicar`).
+
+`validar` acompaña cada sistema con una línea «camino a publicar» (pendientes por compuerta: estructura, nomenclatura y
+contenido) y, en `--json`, un resumen `compuertas` con lo que bloquea cada una.
 
 La secuencia de comandos, como skill para quien crea sistemas: [`skills/crear-sistema/SKILL.md`](../skills/crear-sistema/SKILL.md).
 Para revisar las skills de un sistema ya creado: [`skills/auditar-skill/SKILL.md`](../skills/auditar-skill/SKILL.md).

@@ -229,11 +229,16 @@ def _print_json(data) -> None:
 
 
 def _print_pending(report: dict) -> None:
-    print(f"{report['id']}: {'listo' if report['listo'] else 'pendiente'}")
+    estado = "listo para publicar" if report.get("publicable") else "listo (falta la compuerta «implementado» para publicar)" if report["listo"] else "pendiente"
+    print(f"{report['id']}: {estado}")
     for err in report["errores"]:
         print(f"  error: {err}")
     for item in report["marcadores"]:
         print(f"  rellenar {item['archivo']}:{item['linea']}  {item['marcador']}")
+    gate = report.get("implementado") or {}
+    if not gate.get("implementado"):
+        for err in gate.get("errores") or []:
+            print(f"  para publicar: {err}")
     for piece in report["faltan_recomendadas"]:
         print(f"  pieza recomendada: {piece}")
     for warning in report["avisos"]:
@@ -287,13 +292,14 @@ def _check_implemented(sid: str) -> dict:
 def cmd_validate(args) -> int:
     rows = [m for m in catalog.listar() if args.cmd == "catalog" or not args.ids or m["id"] in args.ids]
     require_impl = bool(getattr(args, "implemented", False) or getattr(args, "implementado", False))
-    impl_map = {m["id"]: _check_implemented(m["id"]) for m in rows} if require_impl else {}
-    failed = any(m["errores"] for m in rows) or any(not r["implementado"] for r in impl_map.values())
+    impl_map = {m["id"]: _check_implemented(m["id"]) for m in rows}
+    failed = any(m["errores"] for m in rows) or (require_impl and any(not r["implementado"] for r in impl_map.values()))
     if getattr(args, "json", False):
         _print_json([
             {
                 "id": m["id"], "version": m["version"], "titulo": m["titulo"],
                 "errores": m["errores"], "avisos": m.get("avisos", []),
+                "compuertas": _gates_summary(m, impl_map[m["id"]]),
                 **({"completitud": catalog.completitud(m["id"])} if getattr(args, "completeness", getattr(args, "completitud", False)) else {}),
                 **({"implementado": impl_map[m["id"]]} if require_impl else {}),
             }
@@ -325,7 +331,30 @@ def cmd_validate(args) -> int:
                   + "".join(f"\n    - {x}" for x in res["errores"]))
             for warn in res["avisos"]:
                 print(f"  aviso de calidad: {warn}")
+        print(_road_to_publish(item, impl_map[item["id"]]))
     return 1 if unknown or failed else 0
+
+
+def _gates_summary(manifest: dict, gate: dict) -> dict:
+    """Per-publish-gate error counts for `validar --json` (structure, naming, implemented gate)."""
+    counts = catalog.gate_counts(manifest["errores"])
+    return {
+        "estructura": {"errores": counts["estructura"], "bloquea": ["instalar", "publicar"]},
+        "nomenclatura": {"errores": counts["nomenclatura"], "bloquea": ["publicar"]},
+        "contenido": {"errores": 0 if gate.get("implementado") else len(gate.get("errores") or []), "bloquea": ["publicar"]},
+    }
+
+
+def _road_to_publish(manifest: dict, gate: dict) -> str:
+    """One-line «camino a publicar» summary: pending count per gate plus the concrete next step."""
+    counts = catalog.gate_counts(manifest["errores"])
+    content = 0 if gate.get("implementado") else len(gate.get("errores") or [])
+    pending = counts["estructura"] + counts["nomenclatura"] + content
+    if not pending:
+        return f"  camino a publicar: listo (publica con: uxyngraphar publicar {manifest['id']})"
+    resumen = f"estructura {counts['estructura']}, nomenclatura {counts['nomenclatura']}, contenido {content}"
+    siguiente = generator.pendientes(manifest["id"])["siguiente"]
+    return f"  camino a publicar: {pending} pendientes ({resumen}) — siguiente: {siguiente}"
 
 
 def cmd_groups(args) -> int:

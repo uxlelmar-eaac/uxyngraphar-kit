@@ -15,6 +15,15 @@ import specification as spec
 
 base = spec.base
 VERSION_LEVELS = ("mayor", "menor", "parche")
+# Prefix added to naming-convention errors so they can be told apart from structure errors:
+# structure blocks `instalar` and `publicar`; naming only blocks `publicar` (ESPECIFICACION §2.2).
+NAMING_PREFIX = "nomenclatura: "
+
+
+def gate_counts(errors: list[str]) -> dict[str, int]:
+    """Count validation `errors` per publish gate: `estructura` (install+publish) and `nomenclatura` (publish)."""
+    naming = sum(1 for err in errors or [] if err.startswith(NAMING_PREFIX))
+    return {"estructura": len(errors or []) - naming, "nomenclatura": naming}
 
 
 def is_installed_kit() -> bool:
@@ -55,7 +64,7 @@ def list_systems(root: Path | None = None) -> list[dict]:
     result = []
     for system_id, (folder, manifest) in systems.items():
         errors, inherited = name_checks[system_id]
-        manifest["errores"] = spec.validar_sistema(folder) + [f"nomenclatura: {err}" for err in errors]
+        manifest["errores"] = spec.validar_sistema(folder) + [f"{NAMING_PREFIX}{err}" for err in errors]
         manifest["avisos"] = spec.avisos_sistema(folder)
         manifest["heredados"] = inherited
         result.append(manifest)
@@ -280,6 +289,8 @@ listar = list_systems
 carpeta = system_dir
 agregar_pieza = add_piece
 quitar_pieza = remove_piece
+prefijo_nomenclatura = NAMING_PREFIX
+conteo_compuertas = gate_counts
 
 
 def crear(

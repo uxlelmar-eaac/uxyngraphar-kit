@@ -217,7 +217,7 @@ def _final_errors(folder: Path, root: Path | None) -> list[str]:
     systems = catalog._systems(root)
     systems[folder.name] = (folder, base.leer_manifiesto(folder))
     naming_errors = naming.check_catalog(systems)[folder.name][0]
-    return spec_mod.validate_system(folder) + [f"nomenclatura: {err}" for err in naming_errors]
+    return spec_mod.validate_system(folder) + [f"{catalog.NAMING_PREFIX}{err}" for err in naming_errors]
 
 
 def generate_from_spec(spec: dict, apply: bool = False, root: Path | None = None) -> dict:
@@ -260,7 +260,13 @@ def list_placeholders(folder: Path) -> list[dict]:
 
 
 def pending_work(system_id: str, root: Path | None = None) -> dict:
-    """Return prioritized remaining work and the concrete next action for a catalog system."""
+    """Return prioritized remaining work and the concrete next action for a catalog system.
+
+    `listo` = development complete (no errors, no `{{…}}` markers); `publicable` adds the
+    `implementado` content gate (ESPECIFICACION §2.6). The gate joins the next-step chain
+    between markers and recommended pieces, so `siguiente` always points at what stands
+    between the system and publishing.
+    """
     folder = catalog.system_dir(system_id, root)
     manifest = base.leer_manifiesto(folder)
     errors = _final_errors(folder, root)
@@ -268,6 +274,9 @@ def pending_work(system_id: str, root: Path | None = None) -> dict:
     comp = pieces.completitud(folder, manifest)
     warnings = [w for w in spec_mod.system_warnings(folder) if "marcadores sin rellenar" not in w]
     real_errors = [e for e in errors if "marcadores sin rellenar" not in e]
+    import implementado
+    gate = implementado.evaluate(folder)
+    gate_errors = [] if gate["implementado"] else [f"implementado: {err}" for err in gate["errores"]]
     in_core = [item for item in markers if item["archivo"] in CORE_FILES]
     if in_core:
         first = in_core[0]
@@ -277,6 +286,8 @@ def pending_work(system_id: str, root: Path | None = None) -> dict:
     elif markers:
         first = markers[0]
         next_step = f"Rellena {first['marcador']} en {first['archivo']}:{first['linea']}"
+    elif gate_errors:
+        next_step = f"Para publicar, completa la compuerta «implementado»: {gate_errors[0].removeprefix('implementado: ')}"
     elif comp["faltan_recomendadas"]:
         piece = comp["faltan_recomendadas"][0]
         next_step = f"Valora la pieza recomendada «{piece}»: uxyngraphar pieza {system_id} agregar {piece}"
@@ -284,11 +295,12 @@ def pending_work(system_id: str, root: Path | None = None) -> dict:
         next_step = f"Revisa el aviso: {warnings[0]}"
     else:
         next_step = (
-            f"Listo: anota el cambio en CHANGELOG.md, sube la versión si procede (uxyngraphar version {system_id} …) "
-            f"y ejecuta las pruebas del sistema (uxyngraphar pruebas {system_id})"
+            f"Listo para publicar: anota el cambio en CHANGELOG.md, sube la versión si procede (uxyngraphar version {system_id} …) "
+            f"y publica con uxyngraphar publicar {system_id}"
         )
     return {
-        "id": system_id, "listo": not errors and not markers, "errores": errors, "marcadores": markers,
+        "id": system_id, "listo": not errors and not markers, "publicable": not errors and not markers and gate["implementado"],
+        "errores": errors, "marcadores": markers, "implementado": gate,
         "faltan_recomendadas": comp["faltan_recomendadas"], "avisos": warnings, "siguiente": next_step,
     }
 

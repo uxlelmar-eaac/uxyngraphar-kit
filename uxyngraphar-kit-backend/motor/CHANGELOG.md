@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.15.0
+
+- **Camino a publicar en `validar`:** cada sistema muestra una línea «camino a publicar: N pendientes (estructura X, nomenclatura Y, contenido Z) — siguiente: …» con el primer paso concreto; cuando no queda nada: «listo (publica con: uxyngraphar publicar <id>)». En `--json`, nuevo resumen `compuertas` por sistema con los errores de cada compuerta y lo que bloquea (estructura → instalar+publicar; nomenclatura y contenido → publicar). `--implemented` sigue incluyendo la evaluación completa; los códigos de salida no cambian.
+- **`generar pendientes` cubre todo el camino:** ahora incluye la compuerta «implementado» (ESPECIFICACION §2.6) en su informe (`implementado`) y en la cadena del «siguiente» (tras marcadores y errores, antes de piezas recomendadas). Contrato previo intacto: `listo` sigue significando desarrollo completo; nueva clave `publicable` = `listo` + compuerta superada. El cierre pasa a decir «Listo para publicar … publica con uxyngraphar publicar <id>».
+- **Salida normal de `generar pendientes`:** estado en tres niveles (pendiente / listo (falta la compuerta «implementado» para publicar) / listo para publicar) y los errores de la compuerta listados como líneas «para publicar: …».
+- **Constante compartida:** el prefijo «nomenclatura: » centralizado en `catalog.NAMING_PREFIX` con `catalog.gate_counts()` (conteo por compuerta); usado por catálogo, generador y CLI.
+- **Docs:** GENERADOR.md documenta las claves nuevas de `pendientes` y el resumen de compuertas de `validar`.
+
 ## 1.14.0
 
 - **Pistas de siguiente paso en los errores (nuevo `error_hints`):** el registro `modules/device/application/error_hints.py` mapea mensajes de error conocidos a una pista accionable (qué se espera + comando de arreglo) y su doc (`motor/docs/…`). La CLI lo imprime tras el `error:` («pista: …» y «más: …») y el panel lo añade a su contrato de error (`{"error": {codigo, mensaje, accion, pista}}`), que la SPA del panel muestra junto al mensaje. Cada patrón lleva un mensaje real de `ejemplo` verificado por `test_error_hints.py` para que no se desfasen; alias español 1.x (`pista_para`/`PISTAS`).
