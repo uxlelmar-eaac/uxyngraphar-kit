@@ -25,7 +25,7 @@ Sin instalar sistemas, el motor ya gobierna el ciclo de trabajo con IA (ADR-0018
 
 ## De dónde salen los sistemas
 
-El instalador llega vacío. Los sistemas viven en el servidor (`/v1/sistemas`, ADR 0007) y se traen al equipo:
+El instalador llega vacío. Los sistemas viven en el servidor (`/v1/sistemas`) y se traen al equipo:
 
 ```
 uxyngraphar buscar secretos          # busca en el servidor (sin red, en el último índice guardado)

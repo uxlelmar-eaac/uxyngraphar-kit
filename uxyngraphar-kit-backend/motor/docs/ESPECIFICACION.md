@@ -4,6 +4,16 @@ Esta es la versión 1 del **protocolo** de sistemas de gobernanza (manifiesto `m
 
 Validadores: [`especificacion.py`](../facades/catalog/especificacion.py) (sistema y flujo), [`piezas.py`](../facades/catalog/piezas.py) (una función por pieza estándar) y [`sistemas-de-gobernanza/_base/scripts/uxyn/uxyn_base.py`](../../governance-systems/_base/scripts/uxyn/uxyn_base.py) (manifiesto e integridad; cada sistema lleva su propia copia en `scripts/uxyn/`).
 
+**Cómo leer esto.** La validación distingue tres compuertas y cada una bloquea una cosa distinta:
+
+| Compuerta       | Qué revisa                                        | Qué bloquea            |
+| --------------- | ------------------------------------------------- | ---------------------- |
+| **Estructura**  | Manifiesto, archivos del núcleo, formas y rutas    | Instalar **y** publicar |
+| **Nomenclatura**| Ids, títulos, prefijos, activación, nombres        | Publicar               |
+| **Contenido** («implementado», §2.6) | Mínimos de contenido real    | Publicar               |
+
+Un **error** (bloquea) no es lo mismo que un **aviso** (solo recomienda, §2.2). En la CLI, `uxyngraphar validar <id>` resume el «camino a publicar» por compuerta y `uxyngraphar generar pendientes <id>` da la siguiente acción concreta; los errores traen una pista con el paso siguiente. El recorrido completo para quien crea sistemas está en el manual web, sección «Crear».
+
 ## 1. Estructura en un repo
 
 ```
@@ -233,7 +243,7 @@ Cubre todos los archivos del sistema salvo el propio `integridad.uxyn.json`, `__
 Reproducible: fecha 1980-01-01, entradas en orden, permisos 0644 (0755 los `.py`). Quien lo recibe rechaza rutas
 absolutas o con `..`, `\`, enlaces, nombres no ASCII o con espacios, más de una raíz, cifrado, más de 2000 archivos o
 más de 50 MB descomprimido, y lo valida como construido. La sha256 del zip es la que publica el índice del servidor
-(ADR 0007 y 0008).
+y la que devuelve cada descarga (cabecera `X-Uxyn-Sha256`); el servidor aplica este mismo contrato (`system-artifact.ts`).
 
 ## 5. `flujo.uxyn.json`
 

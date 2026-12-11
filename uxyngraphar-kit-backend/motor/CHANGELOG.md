@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.15.1
+
+- **Docs del motor:** «cómo leer esto» al inicio de ESPECIFICACION.md (las tres compuertas, qué bloquea cada una, error vs aviso y los comandos que guían) y glosario de términos en NOMENCLATURA.md; se corrigieron las citas colgantes a ADR 0007/0008 (no existen en este repo) por material verificable (`X-Uxyn-Sha256`, contrato espejo del servidor). Crear sistemas desde cero se documenta ahora en el manual web, sección «Crear».
+
 ## 1.15.0
 
 - **Camino a publicar en `validar`:** cada sistema muestra una línea «camino a publicar: N pendientes (estructura X, nomenclatura Y, contenido Z) — siguiente: …» con el primer paso concreto; cuando no queda nada: «listo (publica con: uxyngraphar publicar <id>)». En `--json`, nuevo resumen `compuertas` por sistema con los errores de cada compuerta y lo que bloquea (estructura → instalar+publicar; nomenclatura y contenido → publicar). `--implemented` sigue incluyendo la evaluación completa; los códigos de salida no cambian.

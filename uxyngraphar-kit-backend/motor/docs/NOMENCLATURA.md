@@ -6,6 +6,8 @@ Norma **propia del kit uxyngraphar**: rige solo lo que pertenece al kit (ids, t�
 - Comprobación: `motor/nomenclatura.py`. La ejecutan `uxyngraphar validar` (errores con prefijo `nomenclatura:`), `uxyngraphar crear` (rechaza nombres que no cumplen) y el panel.
 - Pendientes heredados: `uxyngraphar nomenclatura`.
 
+**Cómo leer esto.** Cada término con nombre propio: el **id** es el nombre de la carpeta y la identidad pública del sistema; el **título** es ese id en lenguaje natural (con tildes); las **fichas** son los documentos que el sistema produce y ordena en estados, cada tipo con un **prefijo** de 3 letras que identifica sus fichas; las **frases de activación** son con las que una persona o agente invoca el sistema. Los errores de esta norma llevan el prefijo `nomenclatura:` y bloquean publicar, no instalar; cada uno trae una pista con el siguiente paso. La versión de bolsillo, con ejemplos válidos e inválidos, está en el manual web: «Guía rápida de nomenclatura» (sección Crear).
+
 ## 1. Id del sistema (= nombre de la carpeta)
 
 ```
